@@ -229,5 +229,7 @@
     <p>&copy; {{ now()->year }} Money Record — Aplikasi pencatat keuangan pribadi.</p>
 </footer>
 
+<script src="{{ asset('js/app.js') }}" defer></script>
+@include('partials.pwa')
 </body>
 </html>

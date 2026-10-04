@@ -195,6 +195,181 @@
             if (chip) send(chip.dataset.prompt || '');
         });
 
+
+    // ------------------------------------------------------- receipt scan
+
+    const scanBtn = document.getElementById('ai-scan-btn');
+    const scanFile = document.getElementById('ai-scan-file');
+    const scanStatus = document.getElementById('ai-scan-status');
+    const scanModal = document.getElementById('ai-scan-result');
+    const scanRows = document.getElementById('scan-rows');
+    const scanForm = document.getElementById('scan-form');
+    const scanSave = document.getElementById('scan-save');
+
+    function rupiah(v) {
+        return 'Rp ' + Math.round(Number(v) || 0).toLocaleString('id-ID');
+    }
+
+    function setScanStatus(text, tone) {
+        if (!scanStatus) return;
+        scanStatus.textContent = text;
+        scanStatus.className = 'ai-scan-status text-xs' + (tone ? ' is-' + tone : '');
+    }
+
+    /** Render the editable review rows for the detected items. */
+    function renderScanRows(items) {
+        if (!scanRows) return;
+        scanRows.innerHTML = '';
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        items.forEach(function (item, i) {
+            const row = document.createElement('div');
+            row.className = 'ai-scan-row is-selected';
+            row.dataset.index = i;
+
+            row.innerHTML =
+                '<div class="ai-scan-row-head">' +
+                    '<input type="checkbox" class="scan-check" checked aria-label="Pilih baris ini">' +
+                    '<select class="select scan-type" style="padding:4px 26px 4px 8px;font-size:.78rem">' +
+                        '<option value="expense">Pengeluaran</option>' +
+                        '<option value="income">Pemasukan</option>' +
+                    '</select>' +
+                    '<button type="button" class="btn btn-ghost btn-icon btn-sm ml-auto" data-drop aria-label="Hapus baris">' +
+                        '<i class="fa-solid fa-xmark"></i>' +
+                    '</button>' +
+                '</div>' +
+                '<div class="grid-2" style="gap:6px">' +
+                    '<input type="text" inputmode="numeric" class="input scan-amount" ' +
+                        'style="padding:6px 10px;font-size:.82rem" aria-label="Nominal">' +
+                    '<input type="date" class="input scan-date" ' +
+                        'style="padding:6px 10px;font-size:.82rem" aria-label="Tanggal">' +
+                '</div>' +
+                '<input type="text" class="input scan-desc" ' +
+                    'style="padding:6px 10px;font-size:.82rem" aria-label="Keterangan" placeholder="Keterangan">' +
+                '<input type="hidden" class="scan-hint" value="">';
+
+            row.querySelector('.scan-type').value = item.type === 'income' ? 'income' : 'expense';
+            row.querySelector('.scan-amount').value = Math.round(Number(item.amount) || 0);
+            row.querySelector('.scan-date').value = item.date || today;
+            row.querySelector('.scan-desc').value = item.description || '';
+            row.querySelector('.scan-hint').value = item.category_hint || '';
+
+            const check = row.querySelector('.scan-check');
+            check.addEventListener('change', function () {
+                row.classList.toggle('is-selected', check.checked);
+            });
+
+            row.querySelector('[data-drop]').addEventListener('click', function () {
+                row.remove();
+            });
+
+            scanRows.appendChild(row);
+        });
+    }
+
+    scanBtn?.addEventListener('click', function () { scanFile?.click(); });
+
+    scanFile?.addEventListener('change', async function () {
+        const file = scanFile.files[0];
+        if (!file) return;
+
+        if (file.size > 8 * 1024 * 1024) {
+            setScanStatus('Gambar terlalu besar (maks 8 MB).', 'error');
+            scanFile.value = '';
+            return;
+        }
+
+        setScanStatus('Membaca struk… biasanya 5–20 detik.', 'busy');
+        scanBtn.disabled = true;
+
+        const body = new FormData();
+        body.append('image', file);
+        body.append('_token', App.config.csrf);
+
+        try {
+            const res = await fetch('/api/ai/scan-struk', {
+                method: 'POST',
+                body,
+                headers: {
+                    'X-CSRF-TOKEN': App.config.csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                },
+                credentials: 'same-origin',
+            });
+
+            const data = await res.json().catch(function () { return null; });
+
+            if (!data) {
+                setScanStatus('Gagal memproses gambar. Coba lagi.', 'error');
+            } else if (!data.ok) {
+                setScanStatus(data.message || 'Pindai struk gagal.', 'error');
+                App.toast(data.message || 'Pindai struk gagal.', 'error', 8000);
+            } else {
+                setScanStatus('', '');
+                renderScanRows(data.items || []);
+                App.openModal(scanModal);
+                if (!(data.items || []).length) {
+                    App.toast('Tidak ada transaksi yang terbaca dari gambar ini.', 'warning');
+                }
+            }
+        } catch (_) {
+            setScanStatus('Tidak bisa menghubungi server. Cek koneksimu.', 'error');
+        } finally {
+            scanBtn.disabled = false;
+            scanFile.value = '';
+        }
+    });
+
+    // Save only the ticked rows, through the standard transaction endpoint.
+    scanForm?.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const assetId = scanForm.querySelector('#scan-asset').value;
+        if (!assetId) {
+            App.toast('Pilih aset dulu.', 'error');
+            return;
+        }
+
+        const rows = Array.from(scanForm.querySelectorAll('.ai-scan-row'))
+            .filter(function (r) { return r.querySelector('.scan-check').checked; })
+            .map(function (r) {
+                const amount = Number(String(r.querySelector('.scan-amount').value).replace(/\D/g, ''));
+                return {
+                    type: r.querySelector('.scan-type').value,
+                    date: r.querySelector('.scan-date').value,
+                    amount: amount > 0 ? amount : 0,
+                    asset_id: assetId,
+                    description: r.querySelector('.scan-desc').value || 'Dari struk',
+                };
+            })
+            .filter(function (r) { return r.amount > 0; });
+
+        if (!rows.length) {
+            App.toast('Centang minimal satu transaksi.', 'warning');
+            return;
+        }
+
+        scanSave.disabled = true;
+        scanSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan…';
+
+        App.request('/transaksi', { method: 'POST', body: { rows: rows } }).then(function (res) {
+            scanSave.disabled = false;
+            scanSave.innerHTML = '<i class="fa-solid fa-check"></i> Simpan Terpilih';
+
+            if (res.ok && res.data && res.data.success) {
+                App.closeModal(scanModal);
+                App.toast(res.data.message || 'Transaksi tersimpan.', 'success');
+                window.location.href = '/transaksi';
+            } else {
+                const msg = (res.data && res.data.message)
+                    || 'Gagal menyimpan. Periksa kembali isianmu.';
+                App.toast(msg, 'error', 7000);
+            }
+        });
+    });
+
         // Open automatically the first time, once, so the feature is discoverable.
         if (!sessionStorage.getItem('mr_ai_seen')) {
             sessionStorage.setItem('mr_ai_seen', '1');

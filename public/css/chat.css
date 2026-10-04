@@ -236,3 +236,14 @@
         inset-inline-end: 16px;
     }
 }
+
+/* --- receipt scan row in the composer area --- */
+.ai-scan {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 0 16px 8px; flex-shrink: 0;
+}
+.ai-scan .ai-chip i { margin-inline-end: 6px; }
+.ai-scan-status { color: var(--text-muted); }
+.ai-scan-status.is-error { color: var(--expense); font-weight: 600; }
+.ai-scan-status.is-ok { color: var(--income); font-weight: 600; }
+.ai-scan-status.is-busy { color: var(--brand-600); font-weight: 600; }

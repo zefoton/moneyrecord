@@ -484,3 +484,23 @@ img { max-width: 100%; display: block; }
     .app-main { margin: 0 !important; }
     body { background: #fff; }
 }
+
+/* ============================================================ install bar */
+.install-bar {
+    position: fixed; z-index: 110;
+    inset-block-end: 16px; inset-inline: 16px;
+    max-width: 460px; margin-inline: auto;
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    animation: modal-in .25s var(--ease);
+}
+.install-bar img { border-radius: 9px; }
+.install-bar strong { font-size: .9rem; }
+
+@media (min-width: 640px) {
+    .install-bar { inset-inline: auto 16px; inset-block-end: 88px; }
+}

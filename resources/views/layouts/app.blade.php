@@ -56,6 +56,11 @@
     {{-- AI assistant: left drawer on desktop, bottom-right FAB on mobile --}}
     @include('partials.ai-chat')
 
+    {{-- Receipt scan review sheet (only when the AI is usable) --}}
+    @if (($aiState['ready'] ?? false))
+        @include('partials.ai-scan-result', ['scanAssets' => auth()->user()->assets])
+    @endif
+
     {{-- Toast host --}}
     <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
@@ -64,6 +69,7 @@
 
     <script src="{{ asset('js/app.js') }}" defer></script>
     <script src="{{ asset('js/ai-chat.js') }}" defer></script>
+    @include('partials.pwa')
     @stack('scripts')
 </body>
 </html>

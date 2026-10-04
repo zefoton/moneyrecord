@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\AiChat;
+use App\Models\ReceiptScan;
 use App\Services\AiClient;
 use App\Services\FinancialContext;
 use App\Services\MarkdownSanitizer;
+use App\Services\ReceiptScanner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -125,6 +127,69 @@ class AiController extends Controller
         $request->user()->aiChats()->delete();
 
         return response()->json(['ok' => true, 'message' => 'Percakapan baru dimulai.']);
+    }
+
+    /**
+     * Receipt scan. Returns draft rows only — nothing is written. The client
+     * shows them for review, then posts the chosen ones through the normal
+     * transaction endpoint.
+     */
+    public function scanReceipt(Request $request, ReceiptScanner $scanner): JsonResponse
+    {
+        $user = $request->user();
+        $setting = $user->aiSetting;
+
+        if ($setting === null || ! $setting->enabled) {
+            return response()->json([
+                'ok' => false,
+                'status' => 'disabled',
+                'message' => 'Pindai struk hanya aktif kalau Asisten AI dinyalakan.',
+            ], 403);
+        }
+
+        $this->throttleScan($user->id);
+
+        $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.config('security.upload_max_kb')],
+        ], [
+            'image.required' => 'Pilih foto struk atau screenshot rekening dulu.',
+            'image.mimes'    => 'Format harus JPG, PNG, atau WEBP.',
+            'image.max'      => 'Ukuran gambar maksimal 8 MB.',
+        ], [], ['image' => 'gambar']);
+
+        $path = $request->file('image')->store('struk', 'public');
+
+        $scan = $scanner->scan($setting, $path);
+
+        if (! $scan['ok']) {
+            return response()->json([
+                'ok' => false,
+                'status' => $scan['status'],
+                'message' => $scan['message'],
+            ], 422);
+        }
+
+        ReceiptScan::create([
+            'user_id'    => $user->id,
+            'image_path' => $path,
+            'status'     => $scan['items'] !== [] ? 'review' : 'failed',
+            'extracted'  => $scan['items'],
+            'error_message' => $scan['items'] === [] ? $scan['message'] : null,
+        ]);
+
+        return response()->json($scan);
+    }
+
+    /** Keeps one user's scanning from burning through their own API key. */
+    private function throttleScan(string $userId): void
+    {
+        $key = 'ai-scan:'.$userId;
+
+        if (RateLimiter::tooManyAttempts($key, 6)) {
+            abort(429, 'Terlalu banyak pemindaian. Tunggu satu menit lalu coba lagi.');
+        }
+
+        RateLimiter::hit($key, 60);
     }
 
     /**

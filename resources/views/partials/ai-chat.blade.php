@@ -4,6 +4,7 @@
      * never meet a dead button. $aiState is prepared by the AppViewComposer.
      */
     $ai = $aiState ?? null;
+    $scanAssets = $scanAssets ?? collect();
     $aiEnabled = (bool) ($ai['enabled'] ?? false);
     $aiReady   = (bool) ($ai['ready'] ?? false);
     $aiStatus  = $ai['status'] ?? 'unknown';
@@ -65,6 +66,15 @@
             <button type="button" class="ai-chip" data-prompt="Ke mana uang saya paling banyak pengeluaran?">Ke mana uang keluar?</button>
             <button type="button" class="ai-chip" data-prompt="Bantu saya buat anggaran pengeluaran yang realistis.">Saran anggaran</button>
             <button type="button" class="ai-chip" data-prompt="Ada transaksi yang mencurigakan atau tidak wajar?">Cek transaksi aneh</button>
+        </div>
+
+        {{-- Receipt scan: only rendered when the AI is usable --}}
+        <div class="ai-scan">
+            <input type="file" id="ai-scan-file" accept="image/jpeg,image/png,image/webp" hidden>
+            <button type="button" class="ai-chip" id="ai-scan-btn">
+                <i class="fa-solid fa-camera" aria-hidden="true"></i> Pindai struk
+            </button>
+            <span class="ai-scan-status text-xs" id="ai-scan-status" aria-live="polite"></span>
         </div>
     @endif
 
