@@ -28,6 +28,8 @@ class BalanceService
      * Apply a signed delta to an asset balance, locking the row.
      *
      * @param  int|float|string  $delta  Positive adds, negative subtracts.
+     *                                  Always in WHOLE UNITS (50000 = Rp 50.000),
+     *                                  never in cents.
      */
     public function adjust(Asset $asset, int|float|string $delta): Asset
     {
@@ -122,21 +124,24 @@ class BalanceService
     // --------------------------------------------------------------- conversion
 
     /**
-     * Convert a user-facing amount (possibly "1.234.567,50") to integer cents.
+     * Convert a human-facing amount to integer cents.
+     *
+     * The input is ALWAYS interpreted as whole currency units, regardless of
+     * whether it arrives as an int, float, or string. That single rule is what
+     * prevents the classic 100x bug where toCents(500000) returned 500000 while
+     * toCents('500000') returned 50000000.
      */
     public static function toCents(int|float|string $value): int
     {
         if (is_int($value)) {
-            return $value;
+            return $value * 100;
         }
 
         if (is_float($value)) {
             return (int) round($value * 100);
         }
 
-        $normalized = self::normalizeNumericString((string) $value);
-
-        return (int) round(((float) $normalized) * 100);
+        return (int) round(((float) self::normalizeNumericString((string) $value)) * 100);
     }
 
     public static function fromCents(int $cents): string

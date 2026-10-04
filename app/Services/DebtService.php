@@ -112,8 +112,12 @@ class DebtService
             $payment->save();
 
             // Hutang: money leaves us. Piutang: money comes back.
+            // adjust() takes WHOLE UNITS, so convert back from cents here.
             $direction = $debt->type === Debt::TYPE_PIUTANG ? 1 : -1;
-            $this->balances->applyDebtPayment($debt, $direction * $paymentCents);
+            $this->balances->applyDebtPayment(
+                $debt,
+                BalanceService::fromCents($direction * $paymentCents)
+            );
 
             $newPaid = BalanceService::toCents($debt->paid_amount) + $paymentCents;
             $debt->paid_amount = BalanceService::fromCents($newPaid);
@@ -140,7 +144,7 @@ public function delete(Debt $debt): void
 
         if ($paidCents > 0) {
             $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
-            $this->balances->applyDebtPayment($debt, $direction * $paidCents);
+            $this->balances->applyDebtPayment($debt, BalanceService::fromCents($direction * $paidCents));
         }
 
         $debt->payments()->delete();
@@ -177,7 +181,7 @@ public function deletePayment(DebtPayment $payment): void
         $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
         $this->balances->applyDebtPayment(
             $debt,
-            $direction * BalanceService::toCents($payment->amount)
+            BalanceService::fromCents($direction * BalanceService::toCents($payment->amount))
         );
 
         $newPaid = max(0, BalanceService::toCents($debt->paid_amount)
