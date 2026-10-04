@@ -94,6 +94,11 @@ class MarkdownSanitizer
     /**
      * Final HTMLPurifier pass. Defence in depth: even if the markdown parser
      * above had a flaw, anything script-like is stripped here.
+     *
+     * HTMLPurifier signals recoverable problems with trigger_error(), which
+     * Laravel's handler turns into an ErrorException. Errors are therefore
+     * suppressed around the call — the purifier still enforces its rules, it
+     * just stops complaining about unused allow-list entries.
      */
     private function purify(string $html): string
     {
@@ -108,14 +113,38 @@ class MarkdownSanitizer
         $config->set('HTML.AllowedAttributes', 'href,target,rel');
         $config->set('Attr.AllowedFrameTargets', ['_blank']);
         $config->set('HTML.SafeIframe', false);
-        $config->set('URI.SafeSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
+        $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
         $config->set('Core.Encoding', 'UTF-8');
         $config->set('HTML.Nofollow', true);
         $config->set('HTML.TargetBlank', true);
 
         $purifier = new HTMLPurifier($config);
 
-        return $purifier->purify($html);
+        $previous = error_reporting(0);
+
+        try {
+            return $purifier->purify($html);
+        } finally {
+            error_reporting($previous);
+        }
+    }
+
+    /**
+     * Re-purify HTML that is already stored, without re-escaping it.
+     *
+     * Used on the render path: chat rows are sanitised when written, but
+     * sanitising again on output means a row written by an older version, an
+     * import, or a future code path can never become stored XSS.
+     */
+    public function sanitizeStoredHtml(?string $html): string
+    {
+        $html = (string) $html;
+
+        if (trim($html) === '') {
+            return '';
+        }
+
+        return $this->purify($html);
     }
 
     /**

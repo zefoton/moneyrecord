@@ -9,8 +9,11 @@
         </span>
         <div class="ai-msg-bubble">
             @if ($message->role === 'assistant')
-                {!! $message->content !!}
+                {{-- Assistant text is sanitised on write AND re-purified here,
+                     so no stored row can ever inject markup. --}}
+                {!! app(\App\Services\MarkdownSanitizer::class)->sanitizeStoredHtml($message->content) !!}
             @else
+                {{-- The user's own message is plain text: always escape it. --}}
                 {{ $message->content }}
             @endif
         </div>
