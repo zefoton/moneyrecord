@@ -23,6 +23,10 @@ class SecurityHeaders
     {
         $nonce = base64_encode(random_bytes(16));
 
+        // Registered BEFORE $next() runs so Blade views rendered downstream
+        // (including error pages rendered by the exception handler) can read it.
+        $request->attributes->set('csp_nonce', $nonce);
+
         $connect = array_merge(
             ["'self'"],
             config('security.csp_connect', [])
@@ -30,7 +34,8 @@ class SecurityHeaders
 
         $csp = implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'nonce-{$nonce}' ".$this->allowCdn(),
+            // Turnstile injects its own script, so its origin must be allowed.
+            "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://challenges.cloudflare.com",
             "style-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com 'unsafe-inline'",
             "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
             "img-src 'self' data: blob: https:",
@@ -57,18 +62,6 @@ class SecurityHeaders
         $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
         $response->headers->set('Pragma', 'no-cache');
 
-        // Expose the nonce so Blade can stamp it onto inline scripts/styles.
-        $request->attributes->set('csp_nonce', $nonce);
-
         return $response;
-    }
-
-    /**
-     * Chart.js and SortableJS are loaded lazily from jsDelivr, so that host has
-     * to be script-src allowed. Nothing else external is.
-     */
-    private function allowCdn(): string
-    {
-        return 'https://cdn.jsdelivr.net';
     }
 }

@@ -12,13 +12,14 @@
     </div>
 @endif
 
-@if ($errors->any() && ! isset($suppressDefaultErrors))
+@php $errorBag = $errors ?? null; @endphp
+@if ($errorBag?->any() && ! isset($suppressDefaultErrors))
     <div class="alert alert-error mb-4" role="alert">
         <i class="fa-solid fa-triangle-exclamation alert-icon" aria-hidden="true"></i>
         <div>
             <strong>Periksa kembali isianmu:</strong>
             <ul class="mt-2" style="padding-inline-start:18px;list-style:disc">
-                @foreach ($errors->all() as $message)
+                @foreach ($errorBag->all() as $message)
                     <li>{{ $message }}</li>
                 @endforeach
             </ul>

@@ -70,7 +70,7 @@
     <a href="{{ route('legal.contact') }}">Kontak</a>
 </footer>
 
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
     const input = document.getElementById('help-search');
     const cards = Array.from(document.querySelectorAll('.help-card'));

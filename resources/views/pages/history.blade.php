@@ -162,7 +162,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
     // Show the date inputs only for the custom period.
     const customFields = document.querySelectorAll('[data-custom-only]');

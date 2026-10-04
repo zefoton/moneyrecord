@@ -124,7 +124,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
     // Password visibility toggles
     document.addEventListener('click', function (e) {

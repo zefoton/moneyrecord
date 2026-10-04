@@ -19,18 +19,24 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ThrottleAuth
 {
+    /** Set by the controller when a login attempt actually failed. */
+    public const FAILED_FLAG = '_throttle_auth_failed';
+
     public function handle(Request $request, Closure $next): Response
     {
-        $identity = $this->identity($request);
+        $isLogin = $this->isLogin($request);
+        $identity = $this->identity($request, $isLogin);
         $ip = $request->ip();
 
-        $limits = $request->routeIs('login')
-            ? [config('security.login_max_attempts'), config('security.login_decay_minutes')]
-            : [config('security.register_max_attempts'), config('security.register_decay_hours') * 60];
+        [$maxAttempts, $decaySeconds] = $isLogin
+            ? [(int) config('security.login_max_attempts'), (int) config('security.login_decay_minutes') * 60]
+            : [(int) config('security.register_max_attempts'), (int) config('security.register_decay_hours') * 3600];
 
-        [$maxAttempts, $decayMinutes] = $limits;
-
-        $keys = ["auth:{$identity}", "auth-ip:{$ip}"];
+        // Login is throttled on (submitted identity + source IP); registration
+        // only ever on the source IP, since it has no meaningful identity yet.
+        $keys = $isLogin
+            ? ["login:{$identity}", "login-ip:{$ip}"]
+            : ["register-ip:{$ip}"];
 
         foreach ($keys as $key) {
             if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
@@ -45,28 +51,41 @@ class ThrottleAuth
 
         $response = $next($request);
 
-        // Only count real failures, so a typo spree doesn't lock a valid user out.
-        if ($response->getStatusCode() === 302 || $response->getStatusCode() === 200) {
+        // Count ONLY real failures. The controller marks the request; we never
+        // infer it from a status code, because a successful login redirects
+        // (302) exactly like a rejected one does.
+        if ($request->attributes->get(self::FAILED_FLAG, false)) {
             foreach ($keys as $key) {
-                RateLimiter::hit($key, $decayMinutes * 60);
+                RateLimiter::hit($key, $decaySeconds);
             }
+        } elseif ($isLogin) {
+            // A correct password clears the identity bucket, so a user who
+            // fumbles a few times is never locked out by their own typos.
+            RateLimiter::clear($keys[0]);
         }
 
-        foreach ($keys as $key) {
-            $response->headers->set(
-                'X-RateLimit-Remaining',
-                (string) max(0, $maxAttempts - RateLimiter::attempts($key))
-            );
-        }
+        $response->headers->set(
+            'X-RateLimit-Remaining',
+            (string) max(0, $maxAttempts - RateLimiter::attempts($keys[0]))
+        );
 
         return $response;
     }
 
-    private function identity(Request $request): string
+    /**
+     * The POST route is named `login.store`; `login` is the GET form.
+     */
+    private function isLogin(Request $request): bool
     {
-        return match ($request->routeIs('login')) {
-            true => 'login:'.mb_strtolower((string) $request->input('username', 'unknown')),
-            default => 'register:'.$request->ip(),
-        };
+        return $request->routeIs('login.store');
+    }
+
+    private function identity(Request $request, bool $isLogin): string
+    {
+        if (! $isLogin) {
+            return 'register';
+        }
+
+        return 'login:'.mb_strtolower(trim((string) $request->input('username', 'unknown')));
     }
 }

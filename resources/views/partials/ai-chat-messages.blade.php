@@ -7,7 +7,13 @@
         <span class="ai-msg-avatar" aria-hidden="true">
             <i class="{{ $message->role === 'user' ? 'fa-solid fa-user' : 'fa-solid fa-sparkles' }}"></i>
         </span>
-        <div class="ai-msg-bubble">{!! $message->content !!}</div>
+        <div class="ai-msg-bubble">
+            @if ($message->role === 'assistant')
+                {!! $message->content !!}
+            @else
+                {{ $message->content }}
+            @endif
+        </div>
     </div>
 @empty
     <div class="ai-msg is-assistant">

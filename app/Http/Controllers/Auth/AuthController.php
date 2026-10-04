@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ThrottleAuth;
 use App\Models\Asset;
 use App\Models\AssetType;
 use App\Models\Category;
@@ -56,6 +57,8 @@ class AuthController extends Controller
         $captcha = $turnstile->verify($request->input('cf-turnstile-response'), $request->ip());
 
         if (! $captcha['success']) {
+            $request->attributes->set(ThrottleAuth::FAILED_FLAG, true);
+
             throw ValidationException::withMessages(['turnstile' => $captcha['message']]);
         }
 
@@ -72,6 +75,8 @@ class AuthController extends Controller
             'username' => $user->username,
             'password' => $credentials['password'],
         ], $request->boolean('remember'))) {
+            $request->attributes->set(ThrottleAuth::FAILED_FLAG, true);
+
             throw ValidationException::withMessages([
                 'username' => 'Username/email atau password salah.',
             ]);

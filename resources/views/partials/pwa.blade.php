@@ -1,5 +1,5 @@
 {{-- Registers the service worker and the install prompt. --}}
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })

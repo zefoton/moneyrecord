@@ -7,6 +7,7 @@ use App\Models\AiSetting;
 use App\Models\BudgetSetting;
 use App\Models\TelegramSetting;
 use App\Services\AiClient;
+use App\Services\BaseUrlGuard;
 use App\Services\TelegramClient;
 use App\Support\AiStatus;
 use App\Support\Money;
@@ -97,15 +98,11 @@ class SettingsController extends Controller
             ? $data['api_key']
             : ($existing?->api_key);
 
-        $baseUrl = filled($data['base_url'] ?? null)
-            ? rtrim($data['base_url'], '/')
-            : ($provider->defaultBaseUrl());
-
-        if ($provider->needsBaseUrl() && blank($baseUrl)) {
-            return back()->withErrors([
-                'base_url' => 'Provider ini butuh base URL. Contoh: http://localhost:11434',
-            ])->withInput();
-        }
+        // SSRF guard: never dial a user-chosen address without checking it.
+        $baseUrl = app(BaseUrlGuard::class)->validate(
+            $provider,
+            filled($data['base_url'] ?? null) ? $data['base_url'] : $provider->defaultBaseUrl(),
+        );
 
         $setting = AiSetting::updateOrCreate(
             ['user_id' => $user->id],

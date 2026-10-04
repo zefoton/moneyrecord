@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\RevokeStaleSessions;
 use App\Http\Middleware\ThrottleAuth;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \Illuminate\Session\Middleware\AuthenticateSession::class,
+            RevokeStaleSessions::class,
         ]);
 
         $middleware->alias([
@@ -32,7 +34,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
-            if ($request->expectsJson()) {
+            // Let Laravel handle auth failures itself, so an expired session
+            // redirects to the login form instead of rendering a 500 page.
+            if ($e instanceof \Illuminate\Auth\AuthenticationException
+                || $e instanceof \Illuminate\Auth\Access\AuthorizationException
+                || $e instanceof \Illuminate\Validation\ValidationException
+                || $request->expectsJson()) {
                 return null;
             }
 
