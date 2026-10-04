@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+'turnstile' => [
+        // Empty = captcha disabled (dev / self-hosted without Cloudflare).
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'site_key'   => env('TURNSTILE_SITE_KEY'),
+    ],
+
+    'telegram' => [
+        'api_base' => 'https://api.telegram.org',
+        'timeout'  => 10,
+    ],
+
+    'ai' => [
+        'timeout' => 60,
+    ],
 ];

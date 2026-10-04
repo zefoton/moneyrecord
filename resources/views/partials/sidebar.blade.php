@@ -1,0 +1,76 @@
+@php
+    $menu = [
+        ['route' => 'dashboard',    'label' => 'Dashboard',    'icon' => 'fa-solid fa-grid-2'],
+        ['route' => 'transactions.index', 'label' => 'Transaksi',    'icon' => 'fa-solid fa-arrow-right-arrow-left'],
+        ['route' => 'history.index',      'label' => 'Riwayat',      'icon' => 'fa-solid fa-clock-rotate-left'],
+        ['route' => 'analisis',     'label' => 'Analisis',     'icon' => 'fa-solid fa-chart-pie'],
+        ['route' => 'assets.index',       'label' => 'Aset',         'icon' => 'fa-solid fa-wallet'],
+        ['route' => 'debts.index',  'label' => 'Hutang Piutang', 'icon' => 'fa-solid fa-handshake'],
+    ];
+    $utility = [
+        ['route' => 'profile',   'label' => 'Profil',        'icon' => 'fa-solid fa-user'],
+        ['route' => 'settings.index', 'label' => 'Pengaturan',    'icon' => 'fa-solid fa-gear'],
+        ['route' => 'help.index', 'label' => 'Bantuan',       'icon' => 'fa-solid fa-circle-question'],
+    ];
+@endphp
+
+<div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+<aside class="app-sidebar" id="app-sidebar" aria-label="Menu utama">
+    <div class="sidebar-brand">
+        <img src="{{ asset('logo/logo1.png') }}" alt="Money Record" class="sidebar-logo" width="36" height="36">
+        <span class="sidebar-brand-name">Money Record</span>
+        <button type="button" class="sidebar-close" id="sidebar-close" aria-label="Tutup menu">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <nav class="sidebar-nav">
+        <p class="sidebar-section">Menu Utama</p>
+        <ul class="sidebar-list">
+            @foreach ($menu as $item)
+                <li>
+                    <a href="{{ route($item['route']) }}"
+                       class="sidebar-link {{ request()->routeIs($item['route']) ? 'is-active' : '' }}"
+                       @if(request()->routeIs($item['route'])) aria-current="page" @endif>
+                        <i class="{{ $item['icon'] }}" aria-hidden="true"></i>
+                        <span>{{ $item['label'] }}</span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+
+        <p class="sidebar-section">Lainnya</p>
+        <ul class="sidebar-list">
+            @foreach ($utility as $item)
+                <li>
+                    <a href="{{ route($item['route']) }}"
+                       class="sidebar-link {{ request()->routeIs($item['route']) ? 'is-active' : '' }}"
+                       @if(request()->routeIs($item['route'])) aria-current="page" @endif>
+                        <i class="{{ $item['icon'] }}" aria-hidden="true"></i>
+                        <span>{{ $item['label'] }}</span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    </nav>
+
+    <div class="sidebar-foot">
+        <a href="{{ route('help.index') }}" class="sidebar-help">
+            <i class="fa-solid fa-book" aria-hidden="true"></i>
+            <div>
+                <strong>Butuh bantuan?</strong>
+                <span>Pelajari semua fiturnya</span>
+            </div>
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </a>
+
+        <form method="POST" action="{{ route('logout') }}" id="logout-form">
+            @csrf
+            <button type="submit" class="sidebar-link sidebar-logout">
+                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                <span>Keluar</span>
+            </button>
+        </form>
+    </div>
+</aside>

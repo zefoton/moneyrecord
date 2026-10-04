@@ -34,10 +34,10 @@ final class Statistik
         $rows = Transaction::query()
             ->ownedBy($user->id)
             ->betweenDates($from->toDateString(), $to->toDateString())
-            ->whereIn('asset_id', $assetIds)
-            ->whereIn('type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
-            ->selectRaw('type, SUM(amount) as total')
-            ->groupBy('type')
+            ->whereIn('transactions.asset_id', $assetIds)
+            ->whereIn('transactions.type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
+            ->selectRaw('transactions.type as type, SUM(transactions.amount) as total')
+            ->groupBy('transactions.type')
             ->pluck('total', 'type');
 
         $income = (float) ($rows[Transaction::TYPE_INCOME] ?? 0);
@@ -63,9 +63,9 @@ final class Statistik
         return Transaction::query()
             ->ownedBy($user->id)
             ->betweenDates($from->toDateString(), $to->toDateString())
-            ->whereIn('asset_id', $assetIds)
-            ->where('type', $type)
-            ->whereNotNull('category_id')
+            ->whereIn('transactions.asset_id', $assetIds)
+            ->where('transactions.type', $type)
+            ->whereNotNull('transactions.category_id')
             ->join('categories', 'categories.id', '=', 'transactions.category_id')
             ->selectRaw('categories.name as name, SUM(transactions.amount) as total')
             ->groupBy('categories.name')
@@ -160,10 +160,10 @@ final class Statistik
         $rows = Transaction::query()
             ->ownedBy($user->id)
             ->betweenDates($from->toDateString(), $to->toDateString())
-            ->whereIn('asset_id', $assetIds)
-            ->whereIn('type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
-            ->selectRaw('date, type, SUM(amount) as total')
-            ->groupBy('date', 'type')
+            ->whereIn('transactions.asset_id', $assetIds)
+            ->whereIn('transactions.type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
+            ->selectRaw('transactions.date as date, transactions.type as type, SUM(transactions.amount) as total')
+            ->groupBy('transactions.date', 'transactions.type')
             ->get();
 
         $income = [];

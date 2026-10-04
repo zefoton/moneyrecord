@@ -90,13 +90,13 @@ class Transaction extends Model
     #[Scope]
     protected function ownedBy(Builder $query, string $userId): void
     {
-        $query->where('user_id', $userId);
+        $query->where('transactions.user_id', $userId);
     }
 
     #[Scope]
     protected function betweenDates(Builder $query, string $from, string $to): void
     {
-        $query->whereBetween('date', [$from, $to]);
+        $query->whereBetween('transactions.date', [$from, $to]);
     }
 
     /**
@@ -107,8 +107,8 @@ class Transaction extends Model
     protected function involvingAsset(Builder $query, string $assetId): void
     {
         $query->where(function (Builder $q) use ($assetId) {
-            $q->where('asset_id', $assetId)
-                ->orWhere('to_asset_id', $assetId);
+            $q->where('transactions.asset_id', $assetId)
+                ->orWhere('transactions.to_asset_id', $assetId);
         });
     }
 

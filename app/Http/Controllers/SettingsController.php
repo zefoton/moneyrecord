@@ -1,0 +1,266 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AiProvider;
+use App\Models\AiSetting;
+use App\Models\BudgetSetting;
+use App\Models\TelegramSetting;
+use App\Services\AiClient;
+use App\Services\TelegramClient;
+use App\Support\AiStatus;
+use App\Support\Money;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class SettingsController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+
+        return view('pages.settings.index', [
+            'budget'    => $user->budgetSetting,
+            'aiState'   => AiStatus::evaluate($user->aiSetting),
+            'telegram'  => $user->telegramSetting,
+        ]);
+    }
+
+    // -------------------------------------------------------------- budget
+
+    public function updateBudget(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'expense_limit_enabled' => ['nullable', 'boolean'],
+            'expense_limit'         => ['nullable', 'numeric', 'min:0'],
+            'income_target_enabled' => ['nullable', 'boolean'],
+            'income_target'         => ['nullable', 'numeric', 'min:0'],
+        ], [], [
+            'expense_limit' => 'batasan pengeluaran',
+            'income_target' => 'target pemasukan',
+        ]);
+
+        BudgetSetting::updateOrCreate(
+            ['user_id' => $request->user()->id],
+            [
+                'expense_limit_enabled' => $request->boolean('expense_limit_enabled'),
+                'expense_limit'         => Money::parse($data['expense_limit'] ?? 0),
+                'income_target_enabled' => $request->boolean('income_target_enabled'),
+                'income_target'         => Money::parse($data['income_target'] ?? 0),
+            ]
+        );
+
+        return back()->with('success', 'Pengaturan anggaran tersimpan.');
+    }
+
+    // ------------------------------------------------------------------ AI
+
+    public function ai(Request $request): View
+    {
+        $setting = $request->user()->aiSetting;
+
+        return view('pages.settings.ai', [
+            'setting'   => $setting,
+            'providers' => AiProvider::cases(),
+            'status'    => AiStatus::evaluate($setting),
+        ]);
+    }
+
+    public function saveAi(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled'     => ['nullable', 'boolean'],
+            'provider'    => ['required', Rule::in(AiProvider::values())],
+            'api_key'     => ['nullable', 'string', 'max:500'],
+            'base_url'    => ['nullable', 'string', 'max:500'],
+            'model'       => ['nullable', 'string', 'max:100'],
+            'max_tokens'  => ['nullable', 'integer', 'min:64', 'max:8192'],
+            'temperature' => ['nullable', 'numeric', 'min:0', 'max:2'],
+        ], [], [
+            'provider'  => 'provider',
+            'api_key'   => 'API key',
+            'base_url'  => 'base URL',
+            'model'     => 'model',
+        ]);
+
+        $provider = AiProvider::from($data['provider']);
+        $user = $request->user();
+
+        $existing = $user->aiSetting;
+
+        // Keep the stored key when the field is left blank, so the form can be
+        // saved without ever re-typing the secret.
+        $apiKey = filled($data['api_key'] ?? null)
+            ? $data['api_key']
+            : ($existing?->api_key);
+
+        $baseUrl = filled($data['base_url'] ?? null)
+            ? rtrim($data['base_url'], '/')
+            : ($provider->defaultBaseUrl());
+
+        if ($provider->needsBaseUrl() && blank($baseUrl)) {
+            return back()->withErrors([
+                'base_url' => 'Provider ini butuh base URL. Contoh: http://localhost:11434',
+            ])->withInput();
+        }
+
+        $setting = AiSetting::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'enabled'     => $request->boolean('enabled'),
+                'provider'    => $provider->value,
+                'api_key'     => $apiKey,
+                'base_url'    => $baseUrl,
+                'model'       => $data['model'] ?? null,
+                'max_tokens'  => $data['max_tokens'] ?? 1024,
+                'temperature' => $data['temperature'] ?? 0.7,
+                // Changing provider invalidates the previous diagnosis.
+                'status'      => 'unknown',
+                'status_message' => null,
+            ]
+        );
+
+        return back()->with('success', 'Pengaturan AI tersimpan. Klik "Muat Daftar Model" untuk memilih model.');
+    }
+
+    /**
+     * Fetch the model list for the stored key. Called only when the user asks
+     * for it, so an invalid key never blocks the settings page.
+     */
+    public function loadModels(Request $request, AiClient $client): JsonResponse
+    {
+        $setting = $request->user()->aiSetting;
+
+        if ($setting === null || blank($setting->api_key)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Isi API key dulu, lalu muat daftar model.',
+                'models' => [],
+            ], 422);
+        }
+
+        $result = $client->models($setting);
+
+        if ($result['ok']) {
+            $setting->update([
+                'available_models' => $result['models'],
+                'models_fetched_at' => now(),
+                'status'      => 'unknown',
+                'status_message' => null,
+            ]);
+        } else {
+            $setting->update([
+                'status'         => $result['status'],
+                'status_message' => $result['message'],
+                'status_checked_at' => now(),
+            ]);
+        }
+
+        return response()->json($result, $result['ok'] ? 200 : 502);
+    }
+
+    /**
+     * Send a tiny probe request so the user can confirm the key really works.
+     */
+    public function testAi(Request $request, AiClient $client): JsonResponse
+    {
+        $setting = $request->user()->aiSetting;
+
+        if ($setting === null || blank($setting->api_key) || blank($setting->model)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Lengkapi API key dan model dulu sebelum melakukan tes.',
+            ], 422);
+        }
+
+        $result = $client->chat($setting, [[
+            'role' => 'user',
+            'content' => 'Balas dengan satu kata: berhasil',
+        ]]);
+
+        $setting->update([
+            'status'         => $result['ok'] ? 'ok' : $result['status'],
+            'status_message' => $result['ok'] ? null : $result['message'],
+            'status_checked_at' => now(),
+        ]);
+
+        return response()->json([
+            'ok' => $result['ok'],
+            'message' => $result['ok']
+                ? 'Berhasil! Model "'.$setting->model.'" merespons dengan normal.'
+                : $result['message'],
+        ], $result['ok'] ? 200 : 502);
+    }
+
+    // -------------------------------------------------------------- Telegram
+
+    public function telegram(Request $request): View
+    {
+        return view('pages.settings.telegram', [
+            'setting' => $request->user()->telegramSetting,
+        ]);
+    }
+
+    public function saveTelegram(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled'               => ['nullable', 'boolean'],
+            'bot_token'             => ['nullable', 'string', 'max:120'],
+            'chat_id'               => ['nullable', 'string', 'max:64'],
+            'alert_due_date'        => ['nullable', 'boolean'],
+            'alert_overdue'         => ['nullable', 'boolean'],
+            'alert_budget'          => ['nullable', 'boolean'],
+            'reminder_days_before'  => ['nullable', 'integer', 'min:0', 'max:30'],
+        ], [], ['bot_token' => 'bot token']);
+
+        $user = $request->user();
+        $existing = $user->telegramSetting;
+
+        $token = filled($data['bot_token'] ?? null)
+            ? $data['bot_token']
+            : ($existing?->bot_token);
+
+        TelegramSetting::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'enabled'              => $request->boolean('enabled'),
+                'bot_token'            => $token,
+                'chat_id'              => $data['chat_id'] ?? null,
+                'alert_due_date'       => $request->boolean('alert_due_date'),
+                'alert_overdue'        => $request->boolean('alert_overdue'),
+                'alert_budget'         => $request->boolean('alert_budget'),
+                'reminder_days_before' => $data['reminder_days_before'] ?? 3,
+                'status'               => 'unknown',
+                'status_message'       => null,
+            ]
+        );
+
+        return back()->with('success', 'Pengaturan Telegram tersimpan. Klik "Tes" untuk memastikan.');
+    }
+
+    public function testTelegram(Request $request, TelegramClient $client): JsonResponse
+    {
+        $setting = $request->user()->telegramSetting;
+
+        if ($setting === null || blank($setting->bot_token)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Isi bot token dulu.',
+            ], 422);
+        }
+
+        $result = $client->sendTest($setting);
+
+        $setting->update([
+            'bot_username'        => $result['username'] ?? $setting->bot_username,
+            'status'              => $result['ok'] ? 'ok' : $result['status'],
+            'status_message'      => $result['ok'] ? null : $result['message'],
+            'status_checked_at'   => now(),
+        ]);
+
+        return response()->json($result, $result['ok'] ? 200 : 502);
+    }
+}
