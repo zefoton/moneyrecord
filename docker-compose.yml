@@ -1,0 +1,144 @@
+name: moneyrecord
+
+services:
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    image: moneyrecord-php:12
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      # Only the source tree is synced. vendor/ & node_modules/ come from the
+      # image itself, so the host must never shadow them with an empty dir.
+      - ./:/var/www/html:cached
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: moneyrecord
+      DB_USERNAME: moneyrecord_usr
+      DB_PASSWORD: b7nHwsXPdsDsYmcX
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [mrnet]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "9797:9797"
+    volumes:
+      - ./:/var/www/html:cached
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - php
+    networks: [mrnet]
+
+  mysql:
+    image: mariadb:11
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=256M
+      - --innodb-buffer-pool-size=512M
+    environment:
+      MYSQL_ROOT_PASSWORD: root_mr_local_only
+      MYSQL_DATABASE: moneyrecord
+      MYSQL_USER: moneyrecord_usr
+      MYSQL_PASSWORD: b7nHwsXPdsDsYmcX
+    volumes:
+      - mr_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [mrnet]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save 900 1 --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - mr_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [mrnet]
+
+  # Async work: AI calls, Telegram delivery, PDF exports, due-date reminders
+  queue:
+    image: moneyrecord-php:12
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html:cached
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_DATABASE: moneyrecord
+      DB_USERNAME: moneyrecord_usr
+      DB_PASSWORD: b7nHwsXPdsDsYmcX
+      REDIS_HOST: redis
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+    command: php artisan queue:work --tries=3 --backoff=10 --max-time=3600
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [mrnet]
+
+  # Scheduler: due-date reminders and overdue Telegram alerts
+  scheduler:
+    image: moneyrecord-php:12
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html:cached
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_DATABASE: moneyrecord
+      DB_USERNAME: moneyrecord_usr
+      DB_PASSWORD: b7nHwsXPdsDsYmcX
+      REDIS_HOST: redis
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+    command: php artisan schedule:work
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [mrnet]
+
+volumes:
+  mr_mysql:
+  mr_redis:
+
+networks:
+  mrnet:
+    driver: bridge

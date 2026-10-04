@@ -1,0 +1,47 @@
+# --- Version control ---
+.git
+.gitignore
+
+# --- Dependencies (installed inside the image, must not shadow them) ---
+vendor/
+node_modules/
+
+# --- Secrets & local config ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Runtime & caches ---
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+bootstrap/cache/*.php
+public/storage
+public/hot
+
+# --- Docker itself ---
+docker-compose*.yml
+start.sh
+stop.sh
+restart.sh
+status.sh
+
+# --- Tests & docs not needed at runtime ---
+tests/
+docs/
+*.md
+.phpunit.result.cache
+.phpunit.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+
+# --- Legacy artefacts (kept outside the repo) ---
+*.tar.gz
+*.zip
+*.sql
+screenshoot/
