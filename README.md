@@ -1,59 +1,84 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Money Record
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi pencatat keuangan pribadi (SaaS) — Laravel 12, Blade, MySQL, Redis,
+Docker.
 
-## About Laravel
+## Menjalankan
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+```bash
+./start.sh      # build + jalankan semua container (port 9797)
+./status.sh     # status container + cek HTTP
+./restart.sh    # restart + bersihkan cache (untuk development)
+./stop.sh       # matikan semua container
+./test.sh       # jalankan test suite (SQLite in-memory, aman)
+./optimise.sh   # cache config/route/view untuk produksi
+```
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Buka <http://127.0.0.1:9797>.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Akun demo
 
-## Learning Laravel
+```
+username: demo
+password: password123
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Arsitektur
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```
+app/
+  Console/Commands/     ImportLegacyData, SendDebtReminders
+  Http/Controllers/     Auth\, halaman, API JSON
+  Http/Middleware/      SecurityHeaders (CSP), ThrottleAuth, RevokeStaleSessions
+  Models/               User, Asset, Category, Transaction, Debt, DebtPayment,
+                        Contact, BudgetSetting, AiSetting, AiChat,
+                        TelegramSetting, ReceiptScan + enum (AiProvider, AssetType,
+                        TransactionType)
+  Services/             BalanceService, TransactionService, DebtService,
+                        AiClient, ReceiptScanner, TelegramClient, TurnstileService,
+                        FinancialContext, MarkdownSanitizer, BaseUrlGuard
+  Support/              Money, Tanggal, Statistik, AiStatus, HelpArticles
+  View/Composers/       AiChatComposer (status AI untuk seluruh view)
+```
 
-## Laravel Sponsors
+## Aturan uang (penting)
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Semua perubahan saldo melewati `BalanceService`:
 
-### Premium Partners
+- Uang dihitung sebagai **integer cents**, bukan float.
+- `toCents()` selalu mengartikan input sebagai **unit penuh** (50000 = Rp 50.000).
+- Tiap penulisan mengunci baris aset (`lockForUpdate`) di dalam DB transaction.
+- Edit/hapus transaksi **membalik efek lama** dulu sebelum menerapkan yang baru.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+### Piutang & Hutang
 
-## Contributing
+| Aksi | Saldo aset |
+|---|---|
+| Buat **piutang** (orang utang ke kamu) | **berkurang** |
+| Buat **hutang** (kamu utang ke orang) | **bertambah** |
+| Dicatat pembayaran | **bertambah** (piutang) / **berkurang** (hutang) |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Perintah berguna
 
-## Code of Conduct
+```bash
+docker compose exec php php artisan moneyrecord:remind-debts
+docker compose exec php php artisan moneyrecord:import-legacy --dry-run
+docker compose exec php php artisan schedule:list
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Catatan keamanan
 
-## Security Vulnerabilities
+- Password di-hash **bcrypt**; sesi diacak ulang saat login.
+- Rate limit login: 5×/15 menit per identitas **dan** per IP. Login yang
+  **berhasil tidak pernah** menghabiskan kuota.
+- CSP berbasis **nonce**; seluruh inline script diberi nonce.
+- Output AI di-sanitize **saat ditulis dan saat dirender**.
+- `base_url` AI divalidasi (anti-SSRF): HTTPS wajib untuk provider custom,
+  link-local/metadata selalu ditolak.
+- API key AI & bot token disimpan **terenkripsi** (AES-256-GCM).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Data
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Backup legacy ada di database `moneyrecord_legacy` (read-only).
+Migrasi: `php artisan moneyrecord:import-legacy --replace`
+Migrasi selalu memverifikasi saldo hasil import terhadap saldo legacy.

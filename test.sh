@@ -10,6 +10,9 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
 
+# A cached config would override PHPUnit's env and point tests at MySQL.
+docker compose exec -T php php artisan config:clear >/dev/null 2>&1 || true
+
 exec docker compose exec -T \
     -e DB_CONNECTION=sqlite \
     -e DB_DATABASE=:memory: \
