@@ -5,7 +5,9 @@
         ['route' => 'history.index',      'label' => 'Riwayat',      'icon' => 'fa-solid fa-clock-rotate-left'],
         ['route' => 'analisis',     'label' => 'Analisis',     'icon' => 'fa-solid fa-chart-pie'],
         ['route' => 'assets.index',       'label' => 'Aset',         'icon' => 'fa-solid fa-wallet'],
-        ['route' => 'debts.index',  'label' => 'Hutang Piutang', 'icon' => 'fa-solid fa-handshake'],
+        ['route' => 'debts.index',       'label' => 'Hutang Piutang', 'icon' => 'fa-solid fa-handshake'],
+        ['route' => 'categories.index',  'label' => 'Kategori',       'icon' => 'fa-solid fa-tags'],
+        ['route' => 'contacts.index',    'label' => 'Kontak',        'icon' => 'fa-solid fa-address-book'],
     ];
     $utility = [
         ['route' => 'profile',   'label' => 'Profil',        'icon' => 'fa-solid fa-user'],

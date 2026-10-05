@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DebtController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HistoryController;
+use App\Http\Controllers\ManageController;
 use App\Http\Controllers\AnalisisController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ProfileController;
@@ -46,7 +47,7 @@ Route::get('/help/{slug}', [HelpController::class, 'show'])->name('help.show');
 
 Route::get('/syarat-ketentuan', [LandingController::class, 'terms'])->name('legal.terms');
 Route::get('/kebijakan-privasi', [LandingController::class, 'privacy'])->name('legal.privacy');
-Route::get('/kontak', [LandingController::class, 'contact'])->name('legal.contact');
+Route::get('/hubungi-kontak', [LandingController::class, 'contact'])->name('legal.contact');
 
 /*
 |--------------------------------------------------------------------------
@@ -103,7 +104,14 @@ Route::middleware('auth')->group(function () {
     Route::delete('/hutang-piutang/{debt}/batal', [DebtController::class, 'cancel'])->name('debts.cancel');
     Route::delete('/hutang-piutang/bayar/{payment}', [DebtController::class, 'deletePayment'])->name('debts.payment.destroy');
 
+    // ---- Categories (full CRUD UI) ----
+    Route::get('/kategori', [ManageController::class, 'categories'])->name('categories.index');
+    Route::post('/kategori', [ManageController::class, 'storeCategory'])->name('categories.store');
+    Route::put('/kategori/{category}', [ManageController::class, 'updateCategory'])->name('categories.update');
+    Route::delete('/kategori/{category}', [ManageController::class, 'destroyCategory'])->name('categories.destroy');
+
     // ---- Contacts ----
+    Route::get('/kontak', [ManageController::class, 'contacts'])->name('contacts.index');
     Route::post('/kontak', [ContactController::class, 'store'])->name('contacts.store');
     Route::put('/kontak/{contact}', [ContactController::class, 'update'])->name('contacts.update');
     Route::delete('/kontak/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
