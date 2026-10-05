@@ -129,6 +129,31 @@ class SecurityHeadersTest extends TestCase
         );
     }
 
+    #[Test]
+    #[DataProvider('pageProvider')]
+    public function test_rendering_a_page_does_not_leak_an_output_buffer(string $page, bool $signedIn): void
+    {
+        // An unclosed @section leaves a buffer open forever. Nothing looks wrong
+        // in the browser — the page still renders — but under a queue worker or
+        // any long-lived process the buffers pile up until memory runs out.
+        //
+        // The dashboard shipped with a @section('content') and no @endsection,
+        // which is exactly this: one leaked level per request.
+        if ($signedIn) {
+            $this->actingAs(User::factory()->create(['role' => 'user']));
+        }
+
+        $before = ob_get_level();
+
+        $this->get($page);
+
+        $this->assertSame(
+            $before,
+            ob_get_level(),
+            "{$page} left an output buffer open; check for an unclosed @section."
+        );
+    }
+
     public function test_record_dependent_visuals_use_data_attributes_not_inline_styles(): void
     {
         // Bar widths vary per record, so they cannot be a static class. They are

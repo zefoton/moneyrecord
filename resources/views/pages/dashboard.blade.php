@@ -40,7 +40,8 @@
 </div>
 
 {{-- ---------- Stat tiles ---------- --}}
-<div class="stat-grid mb-4">
+{{-- is-bento: the balance tile spans two columns so it anchors the row. --}}
+<div class="stat-grid is-bento mb-4">
     <div class="stat stat-brand">
         <div class="stat-label">
             <span class="stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
@@ -327,3 +328,5 @@
         </form>
     </div>
 </div>
+
+@endsection

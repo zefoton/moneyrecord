@@ -172,7 +172,7 @@ img { max-width: 100%; display: block; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-    background: var(--border-strong); border-radius: 99px;
+    background: var(--border-strong); border-radius: var(--radius-pill);
     border: 3px solid var(--bg);
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-subtle); }
@@ -325,12 +325,12 @@ img { max-width: 100%; display: block; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch-track {
     position: relative; width: 44px; height: 26px; flex-shrink: 0;
-    background: var(--border-strong); border-radius: 99px;
+    background: var(--border-strong); border-radius: var(--radius-pill);
     transition: background-color .2s var(--ease);
 }
 .switch-track::after {
     content: ''; position: absolute; top: 3px; inset-inline-start: 3px;
-    width: 20px; height: 20px; background: #fff; border-radius: 99px;
+    width: 20px; height: 20px; background: #fff; border-radius: var(--radius-pill);
     box-shadow: var(--shadow-xs);
     transition: transform .2s var(--ease);
 }
@@ -385,6 +385,22 @@ img { max-width: 100%; display: block; }
 .stat-grid {
     display: grid; gap: 16px;
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+
+/* Bento variant of the same tiles: a fixed four-column grid where the balance
+   tile anchors the row at double width, the way the reference dashboard leads
+   with its total. auto-fit would otherwise stretch every tile equally and the
+   hero number would lose its emphasis. */
+.stat-grid.is-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat-grid.is-bento > .stat { grid-column: span 1; }
+.stat-grid.is-bento > .stat:first-child { grid-column: span 2; }
+
+@media (max-width: 1100px) {
+    .stat-grid.is-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+    .stat-grid.is-bento { grid-template-columns: minmax(0, 1fr); }
+    .stat-grid.is-bento > .stat:first-child { grid-column: span 1; }
 }
 .stat {
     background: rgba(255, 255, 255, .72);
@@ -473,9 +489,9 @@ img { max-width: 100%; display: block; }
 .alert-info    { background: #eff6ff;            border-color: #bfdbfe; color: #1e40af; }
 
 /* ============================================================ progress */
-.progress { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; }
+.progress { height: 8px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
 .progress-bar {
-    height: 100%; border-radius: 99px;
+    height: 100%; border-radius: var(--radius-pill);
     transition: width .5s var(--ease);
     background: var(--brand-500);
 }
