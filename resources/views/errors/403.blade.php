@@ -2,7 +2,7 @@
 @section('title', 'Terjadi kesalahan')
 @section('content')
     <div class="text-center">
-        <p class="amount" style="font-size:4rem;line-height:1;color:var(--brand-600)">403</p>
+        <p class="amount error-code">403</p>
         <h1 class="guest-title mt-4">403 — ada yang bermasalah</h1>
         <p class="guest-subtitle">Coba muat ulang halaman. Kalau masalahnya berlanjut, hubungi kami.</p>
         <div class="flex gap-2 justify-center mt-6">

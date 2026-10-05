@@ -18,7 +18,7 @@
         <i class="fa-solid fa-triangle-exclamation alert-icon" aria-hidden="true"></i>
         <div>
             <strong>Periksa kembali isianmu:</strong>
-            <ul class="mt-2" style="padding-inline-start:18px;list-style:disc">
+            <ul class="mt-2 list-disc">
                 @foreach ($errorBag->all() as $message)
                     <li>{{ $message }}</li>
                 @endforeach

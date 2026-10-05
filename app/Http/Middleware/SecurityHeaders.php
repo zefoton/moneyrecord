@@ -36,7 +36,11 @@ class SecurityHeaders
             "default-src 'self'",
             // Turnstile injects its own script, so its origin must be allowed.
             "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://challenges.cloudflare.com",
-            "style-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com 'unsafe-inline'",
+            // No 'unsafe-inline': per CSP3 a nonce makes browsers ignore it
+            // entirely, so listing it is misleading — it looks like inline CSS
+            // is allowed when in fact every style="" attribute is blocked.
+            // Everything dynamic is a class or a CSSOM write instead.
+            "style-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
             "img-src 'self' data: blob: https:",
             "connect-src ".implode(' ', $connect),

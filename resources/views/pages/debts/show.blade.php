@@ -24,12 +24,12 @@
                 </span>
             </div>
             <div class="card-body">
-                <div class="stat-grid" style="grid-template-columns:1fr 1fr">
-                    <div class="stat" style="--stat-accent:var(--brand-600);box-shadow:none">
+                <div class="stat-grid grid-2-equal">
+                    <div class="stat stat-brand no-shadow">
                         <div class="stat-label">Total</div>
                         <p class="stat-value text-lg">{{ \App\Support\Money::rupiah($debt->amount) }}</p>
                     </div>
-                    <div class="stat" style="--stat-accent:{{ $sisa > 0 ? 'var(--warning)' : 'var(--income)' }};--stat-icon-bg:{{ $sisa > 0 ? 'var(--warning-bg)' : 'var(--income-bg)' }};box-shadow:none">
+                    <div class="stat {{ $sisa > 0 ? 'stat-warning' : 'stat-income' }}">
                         <div class="stat-label">Sisa</div>
                         <p class="stat-value text-lg {{ $sisa > 0 ? 'amount-expense' : 'amount-income' }}">
                             {{ \App\Support\Money::rupiah($sisa) }}
@@ -45,12 +45,12 @@
                         </div>
                         <div class="progress" role="progressbar" aria-valuenow="{{ $debt->progressPercent() }}"
                              aria-valuemin="0" aria-valuemax="100" aria-label="Progres pembayaran">
-                            <div class="progress-bar safe" style="width:{{ $debt->progressPercent() }}%"></div>
+                            <div class="progress-bar safe" data-width="{{ $debt->progressPercent() }}"></div>
                         </div>
                     </div>
                 @endif
 
-                <dl class="grid-2 mt-4 text-sm" style="gap:14px">
+                <dl class="grid-2 mt-4 text-sm gap-14">
                     <div>
                         <dt class="text-muted text-xs">Aset</dt>
                         <dd class="font-semibold">{{ $debt->asset?->name ?? '—' }}</dd>
@@ -126,7 +126,7 @@
             <div class="card-head"><h2 class="font-semibold">Catat Pembayaran</h2></div>
             <div class="card-body">
                 @if ($debt->isSettled())
-                    <div class="empty" style="padding:32px 16px">
+                    <div class="empty p-32-16">
                         <span class="empty-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
                         <p class="empty-title">
                             {{ $debt->status === 'paid' ? 'Sudah lunas' : 'Sudah dibatalkan' }}
@@ -144,7 +144,7 @@
                         <div class="field">
                             <label class="label" for="amount">Nominal <span class="req">*</span></label>
                             <div class="input-group">
-                                <span class="input-affix" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+                                <span class="input-affix input-affix-start">Rp</span>
                                 <input type="text" inputmode="numeric" id="amount" name="amount" class="input"
                                        required maxlength="{{ $sisa }}" placeholder="{{ (int) $sisa }}"
                                        value="{{ old('amount', $sisa) }}">
@@ -215,9 +215,9 @@
                     <tbody>
                         @foreach ($debt->payments as $p)
                             <tr>
-                                <td class="text-sm" style="white-space:nowrap">{{ \App\Support\Tanggal::pendek($p->payment_date) }}</td>
+                                <td class="text-sm nowrap">{{ \App\Support\Tanggal::pendek($p->payment_date) }}</td>
                                 <td class="text-sm">{{ ucfirst($p->method ?? '-') }}</td>
-                                <td class="text-sm text-muted truncate" style="max-width:180px">{{ $p->notes ?? '—' }}</td>
+                                <td class="text-sm text-muted truncate max-180">{{ $p->notes ?? '—' }}</td>
                                 <td class="num"><span class="amount amount-income">{{ \App\Support\Money::rupiah($p->amount) }}</span></td>
                                 <td class="actions">
                                     <form method="POST" action="{{ route('debts.payment.destroy', $p) }}"
@@ -226,8 +226,8 @@
                                           data-confirm-text="Ya, hapus"
                                           data-confirm-danger="true">
                                         @csrf @method('DELETE')
-                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                                aria-label="Hapus pembayaran" style="color:var(--expense)">
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                aria-label="Hapus pembayaran">
                                             <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>

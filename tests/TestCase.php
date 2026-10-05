@@ -24,6 +24,42 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
+     * Boot the application, then verify the connection Laravel actually resolved.
+     *
+     * Checking getenv() is not enough, and that gap already cost this project its
+     * entire database once. phpunit.xml declares
+     *
+     *     <env name="DB_CONNECTION" force="true" value="sqlite"/>
+     *
+     * and PHPUnit rewrites the process variable before any test runs, so an
+     * env-based guard inspects a value the suite itself has just overwritten and
+     * happily approves a run against MySQL. The resolved config cannot be
+     * spoofed that way.
+     *
+     * This runs inside createApplication(), which the base TestCase calls BEFORE
+     * RefreshDatabase fires, so the check lands ahead of migrate:fresh rather
+     * than after the damage.
+     */
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+
+        $connection = (string) config('database.default');
+        $database = (string) config("database.connections.{$connection}.database");
+
+        if ($connection !== 'sqlite' || $database !== ':memory:') {
+            throw new RuntimeException(
+                "Refusing to run tests: Laravel resolved the {$connection} connection to "
+                ."database \"{$database}\". The suite must use an in-memory SQLite database, "
+                .'because RefreshDatabase runs migrate:fresh and would wipe a real one. '
+                .'Run ./test.sh, which forces the right environment.'
+            );
+        }
+
+        return $app;
+    }
+
+    /**
      * Fail fast if the suite is pointed at a real database.
      */
     private function assertSafeTestDatabase(): void
@@ -40,6 +76,8 @@ abstract class TestCase extends BaseTestCase
         }
 
         // Layer 2 — the process environment must point at in-memory SQLite.
+        // Cheap and early; createApplication() repeats the check against the
+        // resolved config, which is the one that cannot be forged.
         $connection = (string) getenv('DB_CONNECTION');
         $database = (string) getenv('DB_DATABASE');
 

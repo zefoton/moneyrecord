@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustProxies;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
@@ -11,6 +15,8 @@ use Tests\TestCase;
  */
 class SecurityHeadersTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_responses_carry_a_strict_nonce_based_csp_and_hardening_headers(): void
     {
         // Financial data must never be cached or framed, and injected inline
@@ -50,6 +56,117 @@ class SecurityHeadersTest extends TestCase
         $second = $this->get('/')->headers->get('Content-Security-Policy');
 
         $this->assertNotSame($first, $second);
+    }
+
+    /**
+     * Every page a signed-in user can reach, plus the public ones.
+     *
+     * @return array<string, array{string, bool}> [path, needsSignedInUser]
+     */
+    public static function pageProvider(): array
+    {
+        // Guest-only pages redirect an authenticated visitor to the dashboard,
+        // so each page is rendered in the state it is actually meant for.
+        $guestPages = ['/', '/login', '/register'];
+
+        $userPages = [
+            '/help', '/kebijakan-privasi', '/syarat-ketentuan', '/hubungi-kontak',
+            '/dashboard', '/aset', '/transaksi', '/transaksi/tambah',
+            '/kategori', '/kontak', '/hutang-piutang', '/hutang-piutang/tambah',
+            '/analisis', '/riwayat', '/profil', '/pengaturan',
+            '/pengaturan/ai', '/pengaturan/telegram',
+        ];
+
+        $cases = [];
+        foreach ($guestPages as $p) {
+            $cases[($p === '/' ? 'landing' : ltrim($p, '/')) . ' as guest'] = [$p, false];
+        }
+        foreach ($userPages as $p) {
+            $cases[ltrim($p, '/') . ' as user'] = [$p, true];
+        }
+
+        // NOTE: /pengaturan/anggaran is a PUT-only update route; the budget UI
+        // is rendered on /pengaturan, which is covered here.
+        return $cases;
+    }
+
+    #[Test]
+    #[DataProvider('pageProvider')]
+    public function test_no_rendered_page_ships_an_inline_style_attribute(string $page, bool $signedIn): void
+    {
+        // The CSP sets style-src with a nonce and no 'unsafe-inline'. Per spec a
+        // nonce makes the browser ignore 'unsafe-inline' entirely, so every
+        // inline style attribute is blocked — silently, leaving unstyled
+        // elements with no error worth noticing.
+        //
+        // This renders the real page rather than grepping templates, so a style
+        // emitted from a component, a partial or a loop is caught too.
+        if ($signedIn) {
+            $this->actingAs(User::factory()->create(['role' => 'user']));
+        }
+
+        $response = $this->get($page);
+
+        $this->assertSame(200, $response->status(), "{$page} must render.");
+
+        $html = (string) $response->getContent();
+
+        // style="" attributes, including ones carrying no CSS at all.
+        preg_match_all('/\sstyle=("|\')(?:(?!\1).)*\1/', $html, $matches);
+
+        $this->assertSame(
+            [],
+            $matches[0],
+            "{$page} renders inline style attributes, which the CSP blocks: "
+                . implode(' | ', array_slice($matches[0], 0, 5))
+        );
+
+        // <style> blocks are blocked for the same reason.
+        $this->assertDoesNotMatchRegularExpression(
+            '/<style\b/i',
+            $html,
+            "{$page} renders a <style> block, which the CSP blocks."
+        );
+    }
+
+    public function test_record_dependent_visuals_use_data_attributes_not_inline_styles(): void
+    {
+        // Bar widths vary per record, so they cannot be a static class. They are
+        // carried in data-width and written through the CSSOM, which CSP does not
+        // govern — this asserts the mechanism is actually present.
+        $this->assertStringContainsString(
+            'data-width',
+            (string) file_get_contents(base_path('public/js/app.js')),
+            'app.js must read data-width to size per-record bars.'
+        );
+
+        $appJs = (string) file_get_contents(base_path('public/js/app.js'));
+        $this->assertMatchesRegularExpression(
+            '/el\.style\.width\s*=/',
+            $appJs,
+            'data-width must be applied through the CSSOM (el.style), not an attribute.'
+        );
+
+        // Check the header the browser actually receives, not the source file:
+        // the middleware mentions unsafe-inline in a comment explaining why it
+        // must not be there, and a naive substring search would trip on that.
+        $csp = (string) $this->get('/')->headers->get('Content-Security-Policy');
+
+        $this->assertNotEmpty($csp);
+        $this->assertMatchesRegularExpression(
+            '/style-src ([^;]+)/',
+            $csp,
+            'The CSP must define style-src.'
+        );
+
+        preg_match('/style-src ([^;]+)/', $csp, $styleSrc);
+
+        $this->assertStringNotContainsString(
+            "'unsafe-inline'",
+            $styleSrc[1],
+            'style-src must not carry unsafe-inline: a nonce makes the browser '
+                . 'ignore it, which silently blocks every inline style.'
+        );
     }
 
     public function test_a_stale_session_is_told_to_reload_instead_of_showing_a_bare_419(): void

@@ -8,13 +8,13 @@
     {{-- ---------- filters ---------- --}}
     <form method="GET" action="{{ route('transactions.index') }}" class="card card-pad mb-4">
         <div class="grid-2">
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="q">Cari</label>
                 <input type="search" id="q" name="q" class="input" value="{{ $filter['q'] ?? '' }}"
                        placeholder="Keterangan atau catatan…">
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="type">Jenis</label>
                 <select id="type" name="type" class="select">
                     <option value="">Semua jenis</option>
@@ -24,12 +24,12 @@
                 </select>
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="from">Dari tanggal</label>
                 <input type="date" id="from" name="from" class="input" value="{{ $filter['from'] ?? '' }}">
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="to">Sampai tanggal</label>
                 <input type="date" id="to" name="to" class="input" value="{{ $filter['to'] ?? '' }}">
             </div>
@@ -88,7 +88,7 @@
                     <tbody>
                         @foreach ($rows as $trx)
                             <tr>
-                                <td class="text-sm" style="white-space:nowrap">
+                                <td class="text-sm nowrap">
                                     {{ \App\Support\Tanggal::pendek($trx->date) }}
                                 </td>
                                 <td>
@@ -101,7 +101,7 @@
                                             {{ $trx->type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
                                         </span>
                                     @endif
-                                    <div class="text-sm text-muted truncate" style="max-width:200px">
+                                    <div class="text-sm text-muted truncate max-200">
                                         {{ $trx->category?->name ?? ($trx->description ?? '—') }}
                                     </div>
                                 </td>
@@ -130,17 +130,15 @@
                                        class="btn btn-ghost btn-icon btn-sm" aria-label="Edit transaksi">
                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                     </a>
-                                    <form method="POST" action="{{ route('transactions.destroy', $trx) }}"
-                                          style="display:inline"
+                                    <f class="inline"orm method="POST" action="{{ route('transactions.destroy', $trx) }}"
                                           data-confirm="Hapus transaksi ini? Saldo aset akan dikembalikan seperti semula."
                                           data-confirm-title="Hapus transaksi"
                                           data-confirm-text="Ya, hapus"
                                           data-confirm-danger="true">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                                aria-label="Hapus transaksi"
-                                                style="color:var(--expense)">
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                aria-label="Hapus transaksi">
                                             <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>

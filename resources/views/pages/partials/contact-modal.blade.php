@@ -24,7 +24,7 @@
                     <label class="label" for="{{ $id }}-email">Email</label>
                     <input type="email" id="{{ $id }}-email" name="email" class="input" maxlength="100">
                 </div>
-                <div class="field" style="margin-bottom:0">
+                <div class="field mb-0">
                     <label class="label" for="{{ $id }}-notes">Catatan</label>
                     <textarea id="{{ $id }}-notes" name="notes" class="textarea" rows="3" maxlength="1000"
                               placeholder="Opsional"></textarea>

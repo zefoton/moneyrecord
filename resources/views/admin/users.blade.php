@@ -6,9 +6,9 @@
 @section('content')
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <form method="GET" class="flex gap-2 flex-wrap">
-            <input type="search" name="q" class="input" style="width:auto;min-width:220px"
+            <input type="search" name="q" class="input input-auto"
                    value="{{ $filter['q'] ?? '' }}" placeholder="Cari nama / username / email…">
-            <select name="role" class="select" style="width:auto">
+            <select name="role" class="select w-auto">
                 <option value="">Semua peran</option>
                 @foreach ($roles as $role)
                     <option value="{{ $role->value }}" @selected(($filter['role'] ?? '') === $role->value)>
@@ -48,7 +48,7 @@
                             <td>
                                 <div class="admin-table-user">
                                     <span class="admin-avatar">{{ \Illuminate\Support\Str::of($u->nama_lengkap)->substr(0,1)->upper() }}</span>
-                                    <div style="min-width:0">
+                                    <d class="min-0"iv>
                                         <div class="font-semibold truncate">
                                             {{ $u->nama_lengkap }}
                                             @if ($u->is_suspended)
@@ -71,10 +71,9 @@
                                         <i class="fa-solid fa-lock" aria-hidden="true"></i> terkunci
                                     </div>
                                 @else
-                                    <form method="POST" action="{{ route('admin.users.role', $u) }}"
-                                          style="display:inline">
+                                    <f class="inline"orm method="POST" action="{{ route('admin.users.role', $u) }}">
                                         @csrf @method('PUT')
-                                        <select name="role" class="select" style="padding:5px 26px 5px 9px;font-size:.78rem"
+                                        <select name="role" class="select badge-chip"
                                                 onchange="this.form.submit()"
                                                 @disabled(! auth()->user()->isSuperAdmin())>
                                             @foreach (\App\Models\UserRole::cases() as $role)
@@ -91,7 +90,7 @@
                                 @endif
                             </td>
 
-                            <td class="text-sm text-muted" style="white-space:nowrap">
+                            <td class="text-sm text-muted nowrap">
                                 {{ number_format($u->transactions_count) }} trx
                                 &middot; {{ number_format($u->assets_count) }} aset
                                 @if ($u->debts_count > 0)
@@ -99,15 +98,15 @@
                                 @endif
                             </td>
 
-                            <td class="text-sm" style="white-space:nowrap">
+                            <td class="text-sm nowrap">
                                 {{ \App\Support\Tanggal::pendek($u->created_at) }}
                             </td>
 
                             <td class="actions">
                                 @if (! $u->isOwner())
-                                    <form method="POST" action="{{ route('admin.users.suspend', $u) }}" style="display:inline">
+                                    <f class="inline"orm method="POST" action="{{ route('admin.users.suspend', $u) }}">
                                         @csrf
-                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm"
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
                                                 aria-label="{{ $u->is_suspended ? 'Aktifkan kembali' : 'Nonaktifkan' }} {{ $u->username }}"
                                                 title="{{ $u->is_suspended ? 'Aktifkan kembali' : 'Nonaktifkan' }}">
                                             <i class="fa-solid {{ $u->is_suspended ? 'fa-play' : 'fa-ban' }}" aria-hidden="true"></i>
@@ -121,8 +120,8 @@
                                               data-confirm-text="Ya, hapus permanen"
                                               data-confirm-danger="true">
                                             @csrf @method('DELETE')
-                                            <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                                    aria-label="Hapus {{ $u->username }}" style="color:var(--expense)">
+                                            <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                    aria-label="Hapus {{ $u->username }}">
                                                 <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                             </button>
                                         </form>
@@ -134,7 +133,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="text-center text-muted" style="padding:32px">
+                        <tr><td colspan="5" class="text-center text-muted p-32">
                             Tidak ada pengguna yang cocok.
                         </td></tr>
                     @endforelse
@@ -189,7 +188,7 @@
                         <input type="text" id="uc-password" name="password" class="input" required minlength="8">
                         <p class="field-hint">Minimal 8 karakter. Sampaikan ke pengguna lewat kanal aman.</p>
                     </div>
-                    <div class="field" style="margin-bottom:0">
+                    <div class="field mb-0">
                         <label class="label" for="uc-password2">Konfirmasi Password <span class="req">*</span></label>
                         <input type="text" id="uc-password2" name="password_confirmation" class="input" required minlength="8">
                     </div>

@@ -205,12 +205,12 @@
     </section>
 
     {{-- ---------------------------------------------------- cta --}}
-    <section class="lp-section" style="padding-top:0">
+    <section class="lp-section pt-0">
         <div class="lp-section-inner">
             <div class="lp-cta-panel">
                 <h2>Siap mulai mencatat dengan rapi?</h2>
                 <p>Gratis, tanpa kartu kredit, dan bisa uninstall kapan saja. Data kamu tetap milikmu.</p>
-                <a href="{{ route('register') }}" class="btn btn-lg" style="background:#fff;color:var(--brand-700)">
+                <a href="{{ route('register') }}" class="btn btn-lg bg-white-brand">
                     <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                     Buat Akun Gratis
                 </a>

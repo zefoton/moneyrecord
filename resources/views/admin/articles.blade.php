@@ -6,9 +6,9 @@
 @section('content')
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <form method="GET" class="flex gap-2 flex-wrap">
-            <input type="search" name="q" class="input" style="width:auto;min-width:220px"
+            <input type="search" name="q" class="input input-auto"
                    value="{{ $filter['q'] ?? '' }}" placeholder="Cari artikel…">
-            <select name="group" class="select" style="width:auto">
+            <select name="group" class="select w-auto">
                 <option value="">Semua kategori</option>
                 @foreach ($groups as $g)
                     <option value="{{ $g }}" @selected(($filter['group'] ?? '') === $g)>{{ $g }}</option>
@@ -89,8 +89,8 @@
                                           data-confirm-text="Ya, hapus"
                                           data-confirm-danger="true">
                                         @csrf @method('DELETE')
-                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                                aria-label="Hapus" style="color:var(--expense)">
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                aria-label="Hapus">
                                             <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>

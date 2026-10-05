@@ -36,8 +36,8 @@
                     <input type="password" id="password" name="password" class="input"
                            required autocomplete="current-password"
                            @error('password') aria-invalid="true" @enderror>
-                    <button type="button" class="input-affix" data-toggle-password="password"
-                            aria-label="Tampilkan password" style="cursor:pointer">
+                    <button type="button" class="input-affix cursor-pointer" data-toggle-password="password"
+                            aria-label="Tampilkan password">
                         <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>

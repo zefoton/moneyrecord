@@ -17,16 +17,16 @@
         </div>
 
         <div class="grid-2">
-            <div class="field" style="margin:0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only hidden>
                 <label class="label" for="from">Dari tanggal</label>
                 <input type="date" id="from" name="from" class="input" value="{{ $filter['from'] ?? '' }}">
             </div>
-            <div class="field" style="margin:0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only hidden>
                 <label class="label" for="to">Sampai tanggal</label>
                 <input type="date" id="to" name="to" class="input" value="{{ $filter['to'] ?? '' }}">
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="asset_id">Aset</label>
                 <select id="asset_id" name="asset_id" class="select">
                     <option value="">Aset terpilih ("Uangmu")</option>
@@ -36,7 +36,7 @@
                 </select>
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="kategori">Kategori</label>
                 <select id="kategori" name="kategori" class="select">
                     <option value="">Semua kategori</option>
@@ -71,15 +71,15 @@
             <div class="flex items-center gap-4 flex-wrap">
                 <div>
                     <p class="section-title">Skor Kesehatan Keuangan</p>
-                    <p class="amount" style="font-size:2.6rem;line-height:1.1;color:{{ $skor >= 70 ? 'var(--income)' : ($skor >= 40 ? 'var(--warning)' : 'var(--expense)') }}">
-                        {{ $skor }}<span style="font-size:1rem;font-weight:400">/100</span>
+                    <p class="amount amount-hero {{ $skor >= 70 ? 'text-income' : ($skor >= 40 ? 'text-warning' : 'text-expense') }}">
+                        {{ $skor }}<s class="fs-100-400"pan>/100</span>
                     </p>
                 </div>
-                <div class="flex-1" style="min-width:220px">
+                <div class="flex-1 min-220">
                     <div class="progress" role="progressbar" aria-valuenow="{{ $skor }}" aria-valuemin="0" aria-valuemax="100"
                          aria-label="Skor kesehatan keuangan">
                         <div class="progress-bar {{ $skor >= 70 ? 'safe' : ($skor >= 40 ? 'warning' : 'danger') }}"
-                             style="width:{{ max(3, $skor) }}%"></div>
+                             data-width="{{ max(3, $skor) }}"></div>
                     </div>
                     <p class="text-sm text-muted mt-2">
                         @if ($skor >= 70)
@@ -96,7 +96,7 @@
 
         {{-- ---------- stat tiles ---------- --}}
         <div class="stat-grid mb-4">
-            <div class="stat" style="--stat-accent: var(--income); --stat-icon-bg: var(--income-bg)">
+            <div class="stat stat-income">
                 <div class="stat-label">Pemasukan</div>
                 <p class="stat-value amount-income">{{ \App\Support\Money::rupiah($ringkasan['income']) }}</p>
                 <p class="stat-meta">
@@ -108,7 +108,7 @@
                 </p>
             </div>
 
-            <div class="stat" style="--stat-accent: var(--expense); --stat-icon-bg: var(--expense-bg)">
+            <div class="stat stat-expense">
                 <div class="stat-label">Pengeluaran</div>
                 <p class="stat-value amount-expense">{{ \App\Support\Money::rupiah($ringkasan['expense']) }}</p>
                 <p class="stat-meta">
@@ -116,7 +116,7 @@
                 </p>
             </div>
 
-            <div class="stat" style="--stat-accent: {{ $ringkasan['net'] >= 0 ? 'var(--income)' : 'var(--expense)' }}; --stat-icon-bg: {{ $ringkasan['net'] >= 0 ? 'var(--income-bg)' : 'var(--expense-bg)' }}">
+            <div class="stat {{ $ringkasan['net'] >= 0 ? 'stat-income' : 'stat-expense' }}">
                 <div class="stat-label">Selisih</div>
                 <p class="stat-value {{ $ringkasan['net'] >= 0 ? 'amount-income' : 'amount-expense' }}">
                     {{ \App\Support\Money::rupiah($ringkasan['net']) }}
@@ -126,7 +126,7 @@
                 </p>
             </div>
 
-            <div class="stat" style="--stat-accent: var(--brand-600)">
+            <div class="stat stat-brand">
                 <div class="stat-label">Total Saldo</div>
                 <p class="stat-value">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
                 <p class="stat-meta">{{ $jumlahHari }} hari dianalisis</p>

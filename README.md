@@ -18,12 +18,33 @@ Buka <http://127.0.0.1:9797>.
 
 ## Akun
 
-| Peran | Username | Password |
-|---|---|---|
-| Super Admin (pemilik) | `nafiadmin` | `#Npk.MRAdmin@565` |
-| Demo | `demo` | `password123` |
+Tidak ada password yang tersimpan di dokumen ini.
+
+Pemilik (superadmin) dibuat lewat perintah berikut — jalankan sekali, lalu
+simpan password-nya di password manager:
+
+```bash
+./start.sh
+docker compose exec -T php php artisan moneyrecord:make-superadmin \
+    email@domain.com --name="Nama Kamu" --password='PASSWORD-KUAT'
+```
+
+Akun demo bisa dibuat dengan perintah yang sama; peran `superadmin` hanya bisa
+diberikan lewat `moneyrecord:make-superadmin`.
 
 55 akun lama hasil migrasi memakai password lamanya masing-masing.
+
+### Jangan pernah menjalankan PHPUnit langsung
+
+```bash
+./test.sh          # ✅ satu-satunya cara aman
+```
+
+`RefreshDatabase` menjalankan `migrate:fresh`. Kalau suite dijalankan di luar
+`./test.sh`, Laravel bisa resolve koneksi MySQL sungguhan dan **menghapus
+seluruh isi database**. `tests/TestCase.php` sekarang menolak jalan sebelum
+`migrate:fresh` dieksekusi, tapi `./test.sh` tetap satu-satunya cara yang
+dijamin aman.
 
 ### Role
 

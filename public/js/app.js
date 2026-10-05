@@ -376,6 +376,8 @@
         });
     }
 
+    App.applyDataWidths = applyDataWidths;
+
     // ------------------------------------------------------------------- boot
 
     document.addEventListener('DOMContentLoaded', () => {

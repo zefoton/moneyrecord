@@ -11,9 +11,9 @@
 
 @section('content')
     {{-- live preview of the balance effect --}}
-    <div class="card card-pad mb-4" id="effect-preview" style="background:var(--brand-50);border-color:var(--brand-200)" hidden>
+    <div class="card card-pad mb-4 brand-tinted" id="effect-preview" hidden>
         <div class="flex items-center gap-3">
-            <i class="fa-solid fa-calculator" aria-hidden="true" style="font-size:1.2rem;color:var(--brand-600)"></i>
+            <i class="fa-solid fa-calculator fs-brand" aria-hidden="true"></i>
             <div>
                 <p class="font-semibold" id="effect-text"></p>
                 <p class="text-sm text-muted" id="effect-detail"></p>
@@ -29,7 +29,7 @@
             <div class="card-head"><h2 class="font-semibold">Detail</h2></div>
             <div class="card-body">
                 <div class="grid-2">
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="type">Jenis <span class="req">*</span></label>
                         <select id="type" name="type" class="select" required>
                             <option value="piutang" @selected($defaultType === 'piutang')>Piutang — orang utang ke kamu</option>
@@ -37,17 +37,17 @@
                         </select>
                     </div>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="name">Nama pihak <span class="req">*</span></label>
                         <input type="text" id="name" name="name" class="input" required maxlength="100"
                                value="{{ old('name', $debt?->name) }}" placeholder="Contoh: Budi Santoso">
                         @error('name')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="amount">Nominal <span class="req">*</span></label>
                         <div class="input-group">
-                            <span class="input-affix" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+                            <span class="input-affix input-affix-start">Rp</span>
                             <input type="text" inputmode="numeric" id="amount" name="amount" class="input"
                                    required placeholder="0"
                                    value="{{ old('amount', $debt ? \App\Support\Money::parse($debt->amount) : '') }}">
@@ -55,7 +55,7 @@
                         @error('amount')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="asset_id">Aset yang dipakai <span class="req">*</span></label>
                         <select id="asset_id" name="asset_id" class="select" required>
                             <option value="">— Pilih aset —</option>
@@ -72,14 +72,14 @@
                         @error('asset_id')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="date">Tanggal <span class="req">*</span></label>
                         <input type="date" id="date" name="date" class="input" required
                                value="{{ old('date', $debt?->date?->toDateString() ?? now()->toDateString()) }}">
                         @error('date')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="due_date">Jatuh Tempo <span class="text-muted">(opsional)</span></label>
                         <input type="date" id="due_date" name="due_date" class="input"
                                value="{{ old('due_date', $debt?->due_date?->toDateString()) }}">
@@ -87,7 +87,7 @@
                         @error('due_date')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="field" style="margin:0;grid-column:1/-1">
+                    <div class="field m-0 col-full">
                         <label class="label" for="contact_id">Kontak <span class="text-muted">(opsional)</span></label>
                         <select id="contact_id" name="contact_id" class="select">
                             <option value="">— Tanpa kontak —</option>
@@ -99,7 +99,7 @@
                         </select>
                     </div>
 
-                    <div class="field" style="margin:0;grid-column:1/-1">
+                    <div class="field m-0 col-full">
                         <label class="label" for="description">Keterangan</label>
                         <textarea id="description" name="description" class="textarea" rows="3" maxlength="1000"
                                   placeholder="Contoh: Pinjam buat modal usaha, tempo akhir bulan">{{ old('description', $debt?->description) }}</textarea>

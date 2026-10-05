@@ -26,3 +26,6 @@ Thumbs.db
 # Money Record local additions
 /docker/mysql_data
 *.log
+
+# Local database dumps
+/backups/

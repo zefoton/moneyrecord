@@ -62,12 +62,12 @@
             <div class="muted">
                 {{ \App\Support\Tanggal::panjang($from) }} &mdash; {{ \App\Support\Tanggal::panjang($to) }}
             </div>
-            <div class="muted" style="margin-top:3px">
+            <div class="muted mt-3px">
                 {{ $user->nama_lengkap }} ({{ $user->username }})
             </div>
         </div>
         <div class="header-right">
-            <div style="font-size:13px;font-weight:bold;color:#4f46e5">Money Record</div>
+            <d class="code-chip"iv>Money Record</div>
             <div class="muted">Dicetak {{ now()->translatedFormat('d M Y H:i') }}</div>
         </div>
     </div>
@@ -97,12 +97,12 @@
     <table>
         <thead>
             <tr>
-                <th style="width:11%">Tanggal</th>
-                <th style="width:11%">Jenis</th>
-                <th style="width:22%">Kategori</th>
-                <th style="width:20%">Aset</th>
-                <th style="width:26%">Keterangan</th>
-                <th style="width:10%; text-align:right">Nominal</th>
+                <t class="w-11"h>Tanggal</th>
+                <t class="w-11"h>Jenis</th>
+                <t class="w-22"h>Kategori</th>
+                <t class="w-20"h>Aset</th>
+                <t class="w-26"h>Keterangan</th>
+                <t class="w-10-end"h>Nominal</th>
             </tr>
         </thead>
         <tbody>

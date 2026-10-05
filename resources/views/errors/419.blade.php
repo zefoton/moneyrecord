@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="text-center">
-        <span class="empty-icon" style="margin:0 auto 16px">
+        <span class="empty-icon icon-centered">
             <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
         </span>
 

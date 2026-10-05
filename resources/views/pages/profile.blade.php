@@ -8,16 +8,16 @@
     <div class="grid-2 mb-4">
         <div class="card card-pad">
             <div class="flex items-center gap-4">
-                <span class="header-avatar" style="width:56px;height:56px;font-size:1.4rem">
+                <span class="header-avatar avatar-56">
                     {{ \Illuminate\Support\Str::of($user->nama_lengkap)->substr(0, 1)->upper() }}
                 </span>
-                <div style="min-width:0">
+                <d class="min-0"iv>
                     <p class="font-semibold truncate">{{ $user->nama_lengkap }}</p>
                     <p class="text-sm text-muted truncate">@{{ $user->username }}</p>
                 </div>
             </div>
 
-            <dl class="grid-2 mt-4 text-sm" style="gap:14px">
+            <dl class="grid-2 mt-4 text-sm gap-14">
                 <div>
                     <dt class="text-muted text-xs">Bergabung</dt>
                     <dd class="font-semibold">{{ \App\Support\Tanggal::panjang($user->created_at) }}</dd>
@@ -77,7 +77,7 @@
     <div class="card">
         <div class="card-head"><h2 class="font-semibold">Data Akun</h2></div>
         <div class="card-body">
-            <form method="POST" action="{{ route('profile.update') }}" style="max-width:560px">
+            <f class="max-560"orm method="POST" action="{{ route('profile.update') }}">
                 @csrf
                 @method('PUT')
 

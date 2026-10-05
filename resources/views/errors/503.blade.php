@@ -2,7 +2,7 @@
 @section('title', 'Sedang pemeliharaan')
 @section('content')
     <div class="text-center">
-        <span class="empty-icon" style="margin:0 auto 16px">
+        <span class="empty-icon icon-centered">
             <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
         </span>
         <h1 class="guest-title mt-4">Sedang dalam pemeliharaan</h1>

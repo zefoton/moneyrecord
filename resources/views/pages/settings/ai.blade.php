@@ -34,11 +34,11 @@
             <h2 class="font-semibold">Konfigurasi</h2>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('settings.ai.save') }}" id="ai-form" style="max-width:640px">
+            <f class="max-640"orm method="POST" action="{{ route('settings.ai.save') }}" id="ai-form">
                 @csrf
                 @method('PUT')
 
-                <div class="card card-pad mb-4" style="box-shadow:none;background:var(--bg)">
+                <div class="card card-pad mb-4 card-subtle">
                     <label class="switch">
                         <input type="checkbox" name="enabled" value="1" id="ai-enabled"
                                @checked(old('enabled', $setting?->enabled))>
@@ -73,8 +73,7 @@
                         <input type="password" id="api_key" name="api_key" class="input"
                                value="" autocomplete="off" spellcheck="false"
                                placeholder="{{ $setting?->maskedKey() ?? 'Tempel API key di sini' }}">
-                        <button type="button" class="input-affix" data-toggle-password="api_key"
-                                style="cursor:pointer" aria-label="Tampilkan API key">
+                        <button type="button" class="input-affix cursor-pointer" data-toggle-password="api_key" aria-label="Tampilkan API key">
                             <i class="fa-solid fa-eye" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -109,7 +108,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <button type="button" class="btn btn-secondary" id="load-models" style="white-space:nowrap">
+                        <button type="button" class="btn btn-secondary nowrap" id="load-models">
                             <i class="fa-solid fa-rotate" aria-hidden="true"></i> Muat Model
                         </button>
                     </div>
@@ -134,7 +133,7 @@
                         <label class="label" for="temperature">Kreativitas <span id="temp-value">{{ old('temperature', $setting?->temperature ?? 0.7) }}</span></label>
                         <input type="range" id="temperature" name="temperature" min="0" max="2" step="0.1"
                                value="{{ old('temperature', $setting?->temperature ?? 0.7) }}"
-                               style="width:100%">
+                               class="w-full">
                         <p class="field-hint">0 = konsisten, 1 = seimbang, 2 = lebih bervariasi.</p>
                     </div>
                 </div>
@@ -151,9 +150,9 @@
         </div>
     </div>
 
-    <div class="card card-pad mt-4" style="background:var(--bg)">
+    <div class="card card-pad mt-4 bg-fog">
         <h2 class="font-semibold mb-2">Kenapa pakai API key sendiri?</h2>
-        <ul class="grid-2 text-sm text-muted" style="padding-inline-start:18px;gap:8px">
+        <ul class="grid-2 text-sm text-muted ps-18-gap-8">
             <li>Money Record tidak pernah memakai uangmu untuk AI.</li>
             <li>Key disimpan terenkripsi dan tidak pernah ditampilkan utuh.</li>
             <li>Kamu bebas pindah provider kapan saja.</li>

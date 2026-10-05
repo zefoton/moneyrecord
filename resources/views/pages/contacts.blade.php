@@ -6,21 +6,21 @@
 
 @section('content')
     <div class="stat-grid mb-4">
-        <div class="stat" style="--stat-accent: var(--income); --stat-icon-bg: var(--income-bg)">
+        <div class="stat stat-income">
             <div class="stat-label">
                 <span class="stat-icon"><i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i></span>
                 Total Piutang
             </div>
             <p class="stat-value amount-income">{{ \App\Support\Money::rupiah($totalPiutang) }}</p>
         </div>
-        <div class="stat" style="--stat-accent: var(--expense); --stat-icon-bg: var(--expense-bg)">
+        <div class="stat stat-expense">
             <div class="stat-label">
                 <span class="stat-icon"><i class="fa-solid fa-handshake" aria-hidden="true"></i></span>
                 Total Hutang
             </div>
             <p class="stat-value amount-expense">{{ \App\Support\Money::rupiah($totalHutang) }}</p>
         </div>
-        <div class="stat" style="--stat-accent: var(--brand-600)">
+        <div class="stat stat-brand">
             <div class="stat-label">
                 <span class="stat-icon"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span>
                 Kontak
@@ -75,7 +75,7 @@
                                 <td>
                                     <div class="font-semibold">{{ $c->name }}</div>
                                     @if ($c->notes)
-                                        <div class="text-xs text-subtle truncate" style="max-width:220px">{{ $c->notes }}</div>
+                                        <div class="text-xs text-subtle truncate max-220">{{ $c->notes }}</div>
                                     @endif
                                 </td>
                                 <td class="text-sm">
@@ -101,8 +101,8 @@
                                           data-confirm-text="Ya, hapus"
                                           data-confirm-danger="true">
                                         @csrf @method('DELETE')
-                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                                aria-label="Hapus {{ $c->name }}" style="color:var(--expense)">
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                aria-label="Hapus {{ $c->name }}">
                                             <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>
@@ -140,7 +140,7 @@
                         <label class="label" for="ce-email">Email</label>
                         <input type="email" id="ce-email" name="email" class="input" maxlength="100">
                     </div>
-                    <div class="field" style="margin-bottom:0">
+                    <div class="field mb-0">
                         <label class="label" for="ce-notes">Catatan</label>
                         <textarea id="ce-notes" name="notes" class="textarea" rows="3" maxlength="1000"></textarea>
                     </div>

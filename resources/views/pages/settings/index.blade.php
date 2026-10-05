@@ -19,11 +19,11 @@
     <div class="card">
         <div class="card-head"><h2 class="font-semibold">Anggaran & Target</h2></div>
         <div class="card-body">
-            <form method="POST" action="{{ route('settings.budget') }}" style="max-width:560px">
+            <f class="max-560"orm method="POST" action="{{ route('settings.budget') }}">
                 @csrf
                 @method('PUT')
 
-                <div class="card card-pad mb-4" style="box-shadow:none;background:var(--bg)">
+                <div class="card card-pad mb-4 card-subtle">
                     <label class="switch mb-3">
                         <input type="checkbox" name="expense_limit_enabled" value="1"
                                @checked(old('expense_limit_enabled', $budget?->expense_limit_enabled))>
@@ -31,10 +31,10 @@
                         <span class="font-semibold">Batasan Pengeluaran</span>
                     </label>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="expense_limit">Nominal Batas per Bulan</label>
                         <div class="input-group">
-                            <span class="input-affix" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+                            <span class="input-affix input-affix-start">Rp</span>
                             <input type="text" inputmode="numeric" id="expense_limit" name="expense_limit"
                                    class="input" value="{{ old('expense_limit', $budget?->expense_limit ?? 0) }}">
                         </div>
@@ -44,7 +44,7 @@
                     </div>
                 </div>
 
-                <div class="card card-pad" style="box-shadow:none;background:var(--bg)">
+                <div class="card card-pad card-subtle">
                     <label class="switch mb-3">
                         <input type="checkbox" name="income_target_enabled" value="1"
                                @checked(old('income_target_enabled', $budget?->income_target_enabled))>
@@ -52,10 +52,10 @@
                         <span class="font-semibold">Target Pemasukan</span>
                     </label>
 
-                    <div class="field" style="margin:0">
+                    <div class="field m-0">
                         <label class="label" for="income_target">Nominal Target per Bulan</label>
                         <div class="input-group">
-                            <span class="input-affix" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+                            <span class="input-affix input-affix-start">Rp</span>
                             <input type="text" inputmode="numeric" id="income_target" name="income_target"
                                    class="input" value="{{ old('income_target', $budget?->income_target ?? 0) }}">
                         </div>

@@ -2,7 +2,7 @@
 @section('title', 'Permintaan tidak diizinkan')
 @section('content')
     <div class="text-center">
-        <p class="amount" style="font-size:4rem;line-height:1;color:var(--brand-600)">405</p>
+        <p class="amount error-code">405</p>
         <h1 class="guest-title mt-4">Permintaan tidak diizinkan</h1>
         <p class="guest-subtitle">
             Alamatnya benar, tapi cara kamu mengirimnya tidak dikenali. Kembali ke halaman sebelumnya lalu coba lagi.

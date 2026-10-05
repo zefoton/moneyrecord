@@ -75,7 +75,7 @@
                         </select>
                     </div>
 
-                    <div class="card card-pad" style="box-shadow:none;background:var(--bg)">
+                    <div class="card card-pad card-subtle">
                         <p class="font-semibold mb-3 text-sm">Notifikasi yang dikirim</p>
 
                         <label class="checkbox mb-3">
@@ -109,7 +109,7 @@
         <div class="card">
             <div class="card-head"><h2 class="font-semibold">Cara Setup</h2></div>
             <div class="card-body">
-                <ol class="grid-2" style="padding-inline-start:20px;gap:16px;color:var(--text-muted);font-size:.9rem">
+                <ol class="grid-2 meta-row">
                     <li>
                         <strong class="text-center">Buat bot-nya.</strong><br>
                         Buka Telegram, cari <code>@BotFather</code>, kirim <code>/newbot</code>,

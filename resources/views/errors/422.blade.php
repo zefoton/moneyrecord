@@ -2,7 +2,7 @@
 @section('title', 'Data belum valid')
 @section('content')
     <div class="text-center">
-        <p class="amount" style="font-size:4rem;line-height:1;color:var(--brand-600)">422</p>
+        <p class="amount error-code">422</p>
         <h1 class="guest-title mt-4">Data belum valid</h1>
         <p class="guest-subtitle">
             Ada isian yang belum sesuai. Kembali ke formulir, perbaiki, lalu kirim lagi.

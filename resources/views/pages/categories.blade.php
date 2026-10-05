@@ -30,9 +30,9 @@
                     @if ($list->isEmpty())
                         <p class="text-muted text-sm">Belum ada kategori {{ strtolower($title) }}.</p>
                     @else
-                        <ul class="grid-2" style="gap:8px;list-style:none;padding:0">
+                        <ul class="grid-2 list-flush">
                             @foreach ($list as $cat)
-                                <li class="card card-pad" style="box-shadow:none" data-cat-row
+                                <li class="card card-pad no-shadow" data-cat-row
                                     data-cat-id="{{ $cat->id }}"
                                     data-cat-name="{{ $cat->name }}"
                                     data-cat-type="{{ $cat->type }}"
@@ -49,8 +49,8 @@
                                               data-confirm-text="Ya, hapus"
                                               data-confirm-danger="true">
                                             @csrf @method('DELETE')
-                                            <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                                    aria-label="Hapus {{ $cat->name }}" style="color:var(--expense)">
+                                            <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                    aria-label="Hapus {{ $cat->name }}">
                                                 <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                             </button>
                                         </form>
@@ -84,7 +84,7 @@
                         <input type="text" id="cat-name" name="name" class="input" required maxlength="100"
                                placeholder="Contoh: Sewa Rumah">
                     </div>
-                    <div class="field" style="margin-bottom:0">
+                    <div class="field mb-0">
                         <label class="label" for="cat-type">Jenis <span class="req">*</span></label>
                         <select id="cat-type" name="type" class="select" required>
                             <option value="expense">Pengeluaran</option>
@@ -116,7 +116,7 @@
                         <label class="label" for="cat-edit-name">Nama <span class="req">*</span></label>
                         <input type="text" id="cat-edit-name" name="name" class="input" required maxlength="100">
                     </div>
-                    <div class="field" style="margin-bottom:0">
+                    <div class="field mb-0">
                         <label class="label" for="cat-edit-type">Jenis <span class="req">*</span></label>
                         <select id="cat-edit-type" name="type" class="select" required>
                             <option value="expense">Pengeluaran</option>

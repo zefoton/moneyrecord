@@ -68,7 +68,7 @@
                 </div>
             </div>
 
-            <div class="card card-pad mb-4" style="background:var(--brand-50);border-color:var(--brand-200)">
+            <div class="card card-pad mb-4 brand-tinted">
                 <div class="flex items-center justify-between">
                     <span class="font-semibold">Total baris</span>
                     <span class="amount text-lg" id="row-count">1</span>

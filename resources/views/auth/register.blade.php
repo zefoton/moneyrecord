@@ -17,7 +17,7 @@
                     <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
                     <div>
                         <strong>Periksa kembali isianmu:</strong>
-                        <ul class="mt-2" style="padding-inline-start:18px;list-style:disc">
+                        <ul class="mt-2 list-disc">
                             @foreach ($errors->all() as $message)
                                 <li>{{ $message }}</li>
                             @endforeach
@@ -66,8 +66,8 @@
                     <input type="password" id="password" name="password" class="input"
                            required autocomplete="new-password" minlength="8"
                            @error('password') is-invalid @enderror>
-                    <button type="button" class="input-affix" data-toggle-password="password"
-                            aria-label="Tampilkan password" style="cursor:pointer">
+                    <button type="button" class="input-affix cursor-pointer" data-toggle-password="password"
+                            aria-label="Tampilkan password">
                         <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -88,8 +88,8 @@
                 <div class="input-group">
                     <input type="password" id="password_confirmation" name="password_confirmation" class="input"
                            required autocomplete="new-password" minlength="8">
-                    <button type="button" class="input-affix" data-toggle-password="password_confirmation"
-                            aria-label="Tampilkan konfirmasi password" style="cursor:pointer">
+                    <button type="button" class="input-affix cursor-pointer" data-toggle-password="password_confirmation"
+                            aria-label="Tampilkan konfirmasi password">
                         <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>

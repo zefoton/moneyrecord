@@ -17,17 +17,17 @@
         </div>
 
         <div class="grid-2">
-            <div class="field" style="margin:0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only hidden>
                 <label class="label" for="from">Dari tanggal</label>
                 <input type="date" id="from" name="from" class="input" value="{{ $filter['from'] ?? '' }}">
             </div>
 
-            <div class="field" style="margin:0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only hidden>
                 <label class="label" for="to">Sampai tanggal</label>
                 <input type="date" id="to" name="to" class="input" value="{{ $filter['to'] ?? '' }}">
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="asset_id">Aset</label>
                 <select id="asset_id" name="asset_id" class="select">
                     <option value="">Semua aset</option>
@@ -38,7 +38,7 @@
                 <p class="field-hint">Transfer ikut muncul di aset asal dan tujuan.</p>
             </div>
 
-            <div class="field" style="margin:0">
+            <div class="field m-0">
                 <label class="label" for="kategori">Kategori</label>
                 <select id="kategori" name="kategori" class="select">
                     <option value="">Semua kategori</option>
@@ -71,15 +71,15 @@
 
     {{-- ---------- summary ---------- --}}
     <div class="stat-grid mb-4">
-        <div class="stat" style="--stat-accent: var(--income); --stat-icon-bg: var(--income-bg)">
+        <div class="stat stat-income">
             <div class="stat-label">Total Pemasukan</div>
             <p class="stat-value amount-income">{{ \App\Support\Money::rupiah($totalIncome) }}</p>
         </div>
-        <div class="stat" style="--stat-accent: var(--expense); --stat-icon-bg: var(--expense-bg)">
+        <div class="stat stat-expense">
             <div class="stat-label">Total Pengeluaran</div>
             <p class="stat-value amount-expense">{{ \App\Support\Money::rupiah($totalExpense) }}</p>
         </div>
-        <div class="stat" style="--stat-accent: {{ $totalIncome - $totalExpense >= 0 ? 'var(--income)' : 'var(--expense)' }}">
+        <div class="stat {{ $totalIncome - $totalExpense >= 0 ? 'stat-income' : 'stat-expense' }}">
             <div class="stat-label">Selisih</div>
             <p class="stat-value {{ $totalIncome - $totalExpense >= 0 ? 'amount-income' : 'amount-expense' }}">
                 {{ \App\Support\Money::rupiah($totalIncome - $totalExpense) }}
@@ -118,7 +118,7 @@
                     <tbody>
                         @foreach ($rows as $trx)
                             <tr>
-                                <td class="text-sm" style="white-space:nowrap">{{ \App\Support\Tanggal::pendek($trx->date) }}</td>
+                                <td class="text-sm nowrap">{{ \App\Support\Tanggal::pendek($trx->date) }}</td>
                                 <td>
                                     @if ($trx->isTransfer())
                                         <span class="badge badge-info">Transfer</span>
@@ -127,7 +127,7 @@
                                             {{ $trx->type === 'income' ? 'Pemasukan' : 'Pengeluaran' }}
                                         </span>
                                     @endif
-                                    <div class="text-sm text-muted truncate" style="max-width:180px">
+                                    <div class="text-sm text-muted truncate max-180">
                                         {{ $trx->category?->name ?? ($trx->description ?? '—') }}
                                     </div>
                                 </td>

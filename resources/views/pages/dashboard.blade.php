@@ -17,7 +17,7 @@
         @endif
 
         <label class="sr-only" for="bulan-filter">Pilih bulan</label>
-        <select id="bulan-filter" class="select" style="width:auto;min-width:170px"
+        <select id="bulan-filter" class="select input-auto-sm"
                 onchange="window.location.href='{{ route('dashboard') }}?bulan='+this.value">
             @foreach ($pilihanBulan as $opsi)
                 <option value="{{ $opsi['value'] }}" @selected($opsi['value'] === $bulan->format('Y-m'))>
@@ -41,7 +41,7 @@
 
 {{-- ---------- Stat tiles ---------- --}}
 <div class="stat-grid mb-4">
-    <div class="stat" style="--stat-accent: var(--brand-600)">
+    <div class="stat stat-brand">
         <div class="stat-label">
             <span class="stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
             Uangmu Sekarang
@@ -56,7 +56,7 @@
         </p>
     </div>
 
-    <div class="stat" style="--stat-accent: var(--income); --stat-icon-bg: var(--income-bg)">
+    <div class="stat stat-income">
         <div class="stat-label">
             <span class="stat-icon"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i></span>
             Pemasukan
@@ -65,7 +65,7 @@
         <p class="stat-meta">{{ \App\Support\Tanggal::bulan($bulan) }}</p>
     </div>
 
-    <div class="stat" style="--stat-accent: var(--expense); --stat-icon-bg: var(--expense-bg)">
+    <div class="stat stat-expense">
         <div class="stat-label">
             <span class="stat-icon"><i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i></span>
             Pengeluaran
@@ -74,7 +74,7 @@
         <p class="stat-meta">{{ \App\Support\Tanggal::bulan($bulan) }}</p>
     </div>
 
-    <div class="stat" style="--stat-accent: {{ $ringkasan['net'] >= 0 ? 'var(--income)' : 'var(--expense)' }}; --stat-icon-bg: {{ $ringkasan['net'] >= 0 ? 'var(--income-bg)' : 'var(--expense-bg)' }}">
+    <div class="stat {{ $ringkasan['net'] >= 0 ? 'stat-income' : 'stat-expense' }}">
         <div class="stat-label">
             <span class="stat-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span>
             Selisih
@@ -137,7 +137,7 @@
                      aria-valuemin="0" aria-valuemax="100"
                      aria-label="{{ $bar['title'] }}">
                     <div class="progress-bar {{ $bar['data']['level'] }}"
-                         style="width: {{ min(100, $bar['data']['percent']) }}%"></div>
+                         data-width="{{ min(100, $bar['data']['percent']) }}"></div>
                 </div>
 
                 <p class="text-sm mt-2 {{ $bar['data']['level'] === 'danger' ? 'amount-expense' : 'text-muted' }}">
@@ -168,7 +168,7 @@
             <span class="text-xs text-subtle">{{ \App\Support\Tanggal::bulan($bulan) }}</span>
         </div>
         <div class="card-body">
-            <div style="position:relative;height:260px">
+            <d class="chart-canvas"iv>
                 <canvas id="chart-comparison"
                         data-income="{{ $ringkasan['income'] }}"
                         data-expense="{{ $ringkasan['expense'] }}"></canvas>
@@ -190,7 +190,7 @@
                     <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-sm">Tambah Transaksi</a>
                 </div>
             @else
-                <div style="position:relative;height:260px">
+                <d class="chart-canvas"iv>
                     <canvas id="chart-categories"
                             data-items="{{ $perKategori->map(fn ($k) => ['name' => $k->name, 'total' => (float) $k->total])->toJson() }}"></canvas>
                 </div>
@@ -219,9 +219,9 @@
             @else
                 <div class="grid-2">
                     @foreach ($aset as $item)
-                        <div class="card card-pad card-hover" style="box-shadow:none">
+                        <div class="card card-pad card-hover no-shadow">
                             <p class="text-sm text-muted truncate">{{ $item->name }}</p>
-                            <p class="amount text-lg mt-1" style="color: {{ $item->balance < 0 ? 'var(--expense)' : 'inherit' }}">
+                            <p class="amount text-lg mt-1 {{ $item->balance < 0 ? 'text-expense' : 'text-neutral' }}">
                                 {{ \App\Support\Money::rupiah($item->balance) }}
                             </p>
                         </div>
@@ -254,7 +254,7 @@
                             @foreach ($transaksiTerbaru as $trx)
                                 <tr>
                                     <td>
-                                        <div class="truncate" style="max-width:150px">
+                                        <div class="truncate max-150">
                                             {{ $trx->category?->name ?? ($trx->isTransfer() ? 'Transfer' : 'Tanpa kategori') }}
                                         </div>
                                         <div class="text-xs text-subtle">
@@ -306,7 +306,7 @@
 
                 <div class="grid-2">
                     @forelse ($semuaAset as $item)
-                        <label class="checkbox card card-pad" style="box-shadow:none">
+                        <label class="checkbox card card-pad no-shadow">
                             <input type="checkbox" name="assets[]" value="{{ $item->id }}"
                                    data-asset-checkbox
                                    @checked(in_array($item->id, $aset->pluck('id')->all(), true))>

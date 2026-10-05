@@ -4,11 +4,11 @@
 
 @section('content')
     <div class="card card-pad text-center">
-        <span class="empty-icon" style="margin:0 auto 16px">
+        <span class="empty-icon icon-centered">
             <i class="fa-solid fa-clock" aria-hidden="true"></i>
         </span>
 
-        <h1 class="guest-title" style="font-size:1.35rem">Terlalu banyak percobaan</h1>
+        <h1 class="guest-title fs-135">Terlalu banyak percobaan</h1>
 
         <p class="guest-subtitle mt-2">
             Demi keamanan, kami membatasi jumlah percobaan login.

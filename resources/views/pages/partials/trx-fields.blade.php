@@ -29,7 +29,7 @@ $field = static function (string $key) use ($name): string {
 @endphp
 
 <div class="grid-2">
-    <div class="field" style="margin:0">
+    <div class="field m-0">
         <label class="label" for="type-{{ $index }}">Jenis <span class="req">*</span></label>
         <select id="type-{{ $index }}" name="{{ $field('type') }}" class="select" required>
             @foreach (['expense' => 'Pengeluaran', 'income' => 'Pemasukan', 'transfer' => 'Transfer'] as $val => $label)
@@ -38,23 +38,23 @@ $field = static function (string $key) use ($name): string {
         </select>
     </div>
 
-    <div class="field" style="margin:0">
+    <div class="field m-0">
         <label class="label" for="date-{{ $index }}">Tanggal <span class="req">*</span></label>
         <input type="date" id="date-{{ $index }}" name="{{ $field('date') }}" class="input"
                value="{{ $value('date', now()->toDateString()) }}" required>
     </div>
 
-    <div class="field" style="margin:0">
+    <div class="field m-0">
         <label class="label" for="amount-{{ $index }}">Nominal <span class="req">*</span></label>
         <div class="input-group">
-            <span class="input-affix" style="border-inline-end:none;border-inline-start:1px solid var(--border);border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+            <span class="input-affix input-affix-end">Rp</span>
             <input type="text" inputmode="numeric" id="amount-{{ $index }}" name="{{ $field('amount') }}"
                    class="input" placeholder="0" required
                    value="{{ $value('amount') !== '' ? \App\Support\Money::parse($value('amount')) : '' }}">
         </div>
     </div>
 
-    <div class="field" style="margin:0">
+    <div class="field m-0">
         <label class="label" for="asset-{{ $index }}">Aset <span class="req">*</span></label>
         <select id="asset-{{ $index }}" name="{{ $field('asset_id') }}" class="select" required>
             <option value="">— Pilih aset —</option>
@@ -67,7 +67,7 @@ $field = static function (string $key) use ($name): string {
     </div>
 
     {{-- destination: transfers only --}}
-    <div class="field" style="margin:0" data-when-transfer hidden>
+    <div class="field m-0" data-when-transfer hidden>
         <label class="label" for="toasset-{{ $index }}">Aset Tujuan <span class="req">*</span></label>
         <select id="toasset-{{ $index }}" name="{{ $field('to_asset_id') }}" class="select">
             <option value="">— Pilih aset tujuan —</option>
@@ -79,7 +79,7 @@ $field = static function (string $key) use ($name): string {
     </div>
 
     {{-- category: everything except transfers --}}
-    <div class="field" style="margin:0" data-when-not-transfer>
+    <div class="field m-0" data-when-not-transfer>
         <label class="label" for="category-{{ $index }}">Kategori</label>
         <select id="category-{{ $index }}" name="{{ $field('category_id') }}" class="select">
             <option value="">— Tanpa kategori —</option>
@@ -96,7 +96,7 @@ $field = static function (string $key) use ($name): string {
         </select>
     </div>
 
-    <div class="field" style="margin:0;grid-column:1/-1">
+    <div class="field m-0 col-full">
         <label class="label" for="desc-{{ $index }}">Keterangan</label>
         <input type="text" id="desc-{{ $index }}" name="{{ $field('description') }}" class="input"
                value="{{ $value('description') }}" placeholder="Contoh: Beli makan siang" maxlength="255">
@@ -104,7 +104,7 @@ $field = static function (string $key) use ($name): string {
 </div>
 
 @if (! $multi ?? false)
-    <div class="field mt-3" style="margin-bottom:0">
+    <div class="field mt-3 mb-0">
         <label class="label" for="notes-{{ $index }}">Catatan</label>
         <textarea id="notes-{{ $index }}" name="{{ $field('notes') }}" class="textarea" rows="3"
                   maxlength="2000" placeholder="Catatan tambahan (opsional)">{{ $value('notes') }}</textarea>
@@ -113,7 +113,7 @@ $field = static function (string $key) use ($name): string {
 
 @if (! ($row ?? null))
     <div class="mt-3 text-end">
-        <button type="button" class="btn btn-ghost btn-sm" data-remove-row style="color:var(--expense)">
+        <button type="button" class="btn btn-ghost btn-sm text-expense" data-remove-row>
             <i class="fa-solid fa-xmark" aria-hidden="true"></i> Hapus baris ini
         </button>
     </div>

@@ -2,7 +2,7 @@
 @section('title', 'Halaman tidak ditemukan')
 @section('content')
     <div class="text-center">
-        <p class="amount" style="font-size:4rem;line-height:1;color:var(--brand-600)">404</p>
+        <p class="amount error-code">404</p>
         <h1 class="guest-title mt-4">Halaman tidak ditemukan</h1>
         <p class="guest-subtitle">
             Alamat yang kamu buka tidak ada, atau sudah dipindahkan.

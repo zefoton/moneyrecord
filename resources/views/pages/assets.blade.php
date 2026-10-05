@@ -18,7 +18,7 @@
     </div>
 
     <div class="stat-grid mb-4">
-        <div class="stat" style="--stat-accent: var(--brand-600)">
+        <div class="stat stat-brand">
             <div class="stat-label">Total Saldo</div>
             <p class="stat-value">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
         </div>
@@ -48,7 +48,7 @@
                 <div class="card card-hover" data-asset-card="{{ $item->id }}">
                     <div class="card-body">
                         <div class="flex items-start justify-between gap-3 mb-3">
-                            <div style="min-width:0">
+                            <d class="min-0"iv>
                                 <h3 class="font-semibold truncate">{{ $item->name }}</h3>
                                 <p class="text-xs text-subtle">
                                     <i class="{{ \App\Models\AssetType::from($item->type)->icon() }}" aria-hidden="true"></i>
@@ -61,7 +61,7 @@
                             </span>
                         </div>
 
-                        <p class="amount" style="font-size:1.5rem;color:{{ $item->balance < 0 ? 'var(--expense)' : 'inherit' }}">
+                        <p class="amount amount-lg {{ $item->balance < 0 ? 'text-expense' : 'text-neutral' }}">
                             {{ \App\Support\Money::rupiah($item->balance) }}
                         </p>
                     </div>
@@ -80,8 +80,8 @@
                               data-confirm-text="Ya, hapus"
                               data-confirm-danger="true">
                             @csrf @method('DELETE')
-                            <button type="submit" class="btn btn-ghost btn-icon btn-sm"
-                                    aria-label="Hapus aset" style="color:var(--expense)">
+                            <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                    aria-label="Hapus aset">
                                 <i class="fa-solid fa-trash" aria-hidden="true"></i>
                             </button>
                         </form>
@@ -119,10 +119,10 @@
                         </select>
                     </div>
 
-                    <div class="field" style="margin-bottom:0">
+                    <div class="field mb-0">
                         <label class="label" for="balance">Saldo Awal</label>
                         <div class="input-group">
-                            <span class="input-affix" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+                            <span class="input-affix input-affix-start">Rp</span>
                             <input type="text" inputmode="numeric" id="balance" name="balance" class="input"
                                    value="{{ old('balance', '0') }}" placeholder="0">
                         </div>
@@ -168,10 +168,10 @@
                         </select>
                     </div>
 
-                    <div class="field" style="margin-bottom:0">
+                    <div class="field mb-0">
                         <label class="label" for="edit-balance">Saldo <span class="req">*</span></label>
                         <div class="input-group">
-                            <span class="input-affix" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm)">Rp</span>
+                            <span class="input-affix input-affix-start">Rp</span>
                             <input type="text" inputmode="numeric" id="edit-balance" name="balance" class="input" required>
                         </div>
                     </div>
