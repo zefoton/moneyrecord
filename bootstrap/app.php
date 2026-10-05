@@ -7,6 +7,7 @@ use App\Http\Middleware\ThrottleAuth;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -18,6 +19,34 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Every response gets a strict CSP plus hardening headers.
         $middleware->append(SecurityHeaders::class);
+
+        // The app only ever listens on 127.0.0.1:9797 behind a reverse proxy,
+        // so X-Forwarded-* must be honoured. Without this Laravel believes every
+        // request comes from the proxy: rate limiting lumps all users into one
+        // IP, https is not detected, and secure cookies are never sent — which
+        // shows up as an endless CSRF "419" loop for real users.
+        //
+        // Symfony 6 removed the "*" wildcard, so concrete IPs/CIDRs are needed.
+        //
+        // env() is NOT usable here: this callback runs while the kernel resolves,
+        // before LoadEnvironmentVariables has parsed .env, so it would always
+        // fall back to the default. getenv() reads the real process environment,
+        // which docker-compose sets, and otherwise falls back to loopback plus
+        // the RFC1918 ranges a local reverse proxy can live on.
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) (getenv('TRUSTED_PROXIES')
+                ?: '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'))
+        )));
+
+        $middleware->trustProxies(
+            at: $trustedProxies,
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB,
+        );
 
         $middleware->web(append: [
             \Illuminate\Session\Middleware\AuthenticateSession::class,

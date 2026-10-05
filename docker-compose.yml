@@ -26,6 +26,9 @@ services:
       QUEUE_CONNECTION: redis
       CACHE_STORE: redis
       SESSION_DRIVER: redis
+      # Reverse proxies allowed to set X-Forwarded-*. Symfony 6 dropped the "*"
+      # wildcard, so list concrete IPs/CIDRs.
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
     depends_on:
       mysql:
         condition: service_healthy
