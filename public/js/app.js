@@ -226,6 +226,12 @@
 
     let chartLoader = null;
 
+    /**
+     * Shared by every page that draws charts, including the admin dashboard,
+     * so there is exactly one URL and one SRI hash to keep verified.
+     */
+    App.loadChartJs = loadChartJs;
+
     /** Load Chart.js from a trusted CDN exactly once, only when needed. */
     function loadChartJs() {
         if (window.Chart) return Promise.resolve(window.Chart);
@@ -234,7 +240,11 @@
         chartLoader = new Promise((resolve, reject) => {
             const s = document.createElement('script');
             s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
-            s.integrity = 'sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV';
+            // Subresource Integrity for chart.js@4.4.1 (umd build), verified with
+            // `openssl dgst -sha384` against the file served by jsDelivr. A wrong
+            // hash does not degrade gracefully: the browser blocks the resource
+            // and every chart on the page silently disappears.
+            s.integrity = 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4';
             s.crossOrigin = 'anonymous';
             s.onload = () => resolve(window.Chart);
             s.onerror = () => reject(new Error('Gagal memuat pustaka grafik.'));
@@ -343,9 +353,33 @@
         }
     }
 
+    // ------------------------------------------------------------- data-width
+    /**
+     * Progress bars whose width depends on the record (budget usage, category
+     * share, repayment progress).
+     *
+     * The width used to be an inline style="width:N%" attribute. The CSP sets
+     * style-src with a nonce and no 'unsafe-inline'; per spec the browser then
+     * ignores 'unsafe-inline' altogether and blocks every style attribute. The
+     * markup therefore carries data-width, and the value is written through the
+     * CSSOM here — element.style is not governed by style-src.
+     */
+    function applyDataWidths(root = document) {
+        root.querySelectorAll('[data-width]').forEach((el) => {
+            const raw = parseFloat(el.dataset.width);
+            if (!Number.isFinite(raw)) return;
+
+            // Clamp rather than trust the value: a stray >100 or negative number
+            // would otherwise overflow the track or render an empty bar.
+            const pct = Math.max(0, Math.min(100, raw));
+            el.style.width = pct + '%';
+        });
+    }
+
     // ------------------------------------------------------------------- boot
 
     document.addEventListener('DOMContentLoaded', () => {
+        applyDataWidths();
         initSidebar();
         initModalTriggers();
         initCharts();

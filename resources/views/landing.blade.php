@@ -7,7 +7,7 @@
 
     <title>Money Record — Catat Keuangan Pribadi dengan Mudah &amp; Cerdas</title>
     <meta name="description" content="Money Record adalah aplikasi pencatat keuangan pribadi gratis. Kelola pemasukan, pengeluaran, aset, dan hutang piutang — plus asisten AI yang memakai API key kamu sendiri.">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#2563eb">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Money Record — Catat Keuangan Pribadi dengan Mudah">

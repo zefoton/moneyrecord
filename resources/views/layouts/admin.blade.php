@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow">
 
     <title>@yield('title', 'Admin') · {{ config('app.name', 'Money Record') }}</title>
-    <meta name="theme-color" content="#312e81">
+    <meta name="theme-color" content="#2563eb">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
     <link rel="manifest" href="{{ route('manifest') }}">
@@ -15,6 +15,9 @@
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Inter:wght@400;500;600&display=swap">
 </head>
 <body>
 

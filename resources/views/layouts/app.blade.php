@@ -8,7 +8,7 @@
     <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Money Record') }}</title>
 
     <meta name="description" content="@yield('description', 'Catat keuangan pribadi dengan mudah — pemasukan, pengeluaran, aset, hutang piutang, dan asisten AI.')">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#2563eb">
     <meta name="color-scheme" content="light">
 
     {{-- PWA / installability --}}
@@ -29,6 +29,9 @@
 
     {{-- Icons + typography --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Inter:wght@400;500;600&display=swap">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     @stack('head')

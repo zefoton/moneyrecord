@@ -93,7 +93,7 @@
     padding: 3px 10px; border-radius: 99px;
     font-size: .73rem; font-weight: 700;
 }
-.role-user       { background: #f3f4f6; color: #4b5563; }
+.role-user       { background: var(--fog); color: var(--steel); }
 .role-admin      { background: #eff6ff; color: #1d4ed8; }
 .role-superadmin { background: var(--brand-100); color: var(--brand-800); }
 

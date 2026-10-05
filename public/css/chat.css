@@ -174,7 +174,7 @@
 .ai-compose-input:focus {
     outline: none; background: var(--surface);
     border-color: var(--brand-500);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, .13);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .13);
 }
 .ai-send {
     width: 42px; height: 42px; flex-shrink: 0;
