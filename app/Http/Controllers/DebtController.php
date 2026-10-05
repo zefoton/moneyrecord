@@ -34,7 +34,10 @@ class DebtController extends Controller
             ->with(['asset', 'contact'])
             ->when($validated['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
             ->when($validated['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
-            ->orderByRaw("FIELD(status, 'unpaid', 'partial', 'paid', 'cancelled')")
+            ->orderByRaw(
+                "CASE status WHEN 'unpaid' THEN 1 WHEN 'partial' THEN 2 "
+                ."WHEN 'paid' THEN 3 ELSE 4 END"
+            )
             ->orderByRaw('due_date IS NULL')
             ->orderBy('due_date')
             ->paginate(20)

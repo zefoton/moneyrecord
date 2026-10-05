@@ -16,12 +16,38 @@ Docker.
 
 Buka <http://127.0.0.1:9797>.
 
-## Akun demo
+## Akun
 
+| Peran | Username | Password |
+|---|---|---|
+| Super Admin (pemilik) | `nafiadmin` | `#Npk.MRAdmin@565` |
+| Demo | `demo` | `password123` |
+
+55 akun lama hasil migrasi memakai password lamanya masing-masing.
+
+### Role
+
+`user` < `admin` < `superadmin`
+
+- **user** — aplikasi biasa.
+- **admin** — bisa melihat ringkasan platform dan menulis artikel bantuan.
+- **superadmin** — satu-satunya yang bisa mengubah peran, menonaktifkan, dan
+  menghapus pengguna. Akun pemilik **tidak bisa** dihapus, dinonaktifkan, atau
+  diturunkan — bahkan oleh superadmin lain.
+
+Promotion ke superadmin hanya lewat perintah:
+
+```bash
+docker compose exec php php artisan moneyrecord:make-superadmin email@contoh.id --password='rahasia123'
 ```
-username: demo
-password: password123
-```
+
+### Panel admin
+
+| Halaman | Isi |
+|---|---|
+| `/admin` | KPI platform, tren 30 hari, pengguna teraktif, pengguna terbaru |
+| `/admin/artikel` | Tulis/edit/terbitkan artikel documentation `/help` |
+| `/admin/pengguna` | Cari, ubah peran, nonaktifkan, hapus pengguna |
 
 ## Arsitektur
 

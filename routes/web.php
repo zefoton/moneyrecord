@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AssetController;
+use App\Http\Controllers\Admin\ArticleController as AdminArticleController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ContactController;
@@ -132,6 +135,25 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengaturan/telegram', [SettingsController::class, 'telegram'])->name('settings.telegram');
     Route::put('/pengaturan/telegram', [SettingsController::class, 'saveTelegram'])->name('settings.telegram.save');
     Route::post('/pengaturan/telegram/test', [SettingsController::class, 'testTelegram'])->name('settings.telegram.test');
+
+    // ---- Admin panel ----
+    // `role:` is the single gate: role:admin = staff, role:superadmin = owner.
+    Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
+        Route::get('/', AdminDashboardController::class)->name('dashboard');
+
+        Route::get('artikel', [AdminArticleController::class, 'index'])->name('articles.index');
+        Route::get('artikel/tambah', [AdminArticleController::class, 'create'])->name('articles.create');
+        Route::post('artikel', [AdminArticleController::class, 'store'])->name('articles.store');
+        Route::get('artikel/{article}/edit', [AdminArticleController::class, 'edit'])->name('articles.edit');
+        Route::put('artikel/{article}', [AdminArticleController::class, 'update'])->name('articles.update');
+        Route::delete('artikel/{article}', [AdminArticleController::class, 'destroy'])->name('articles.destroy');
+
+        Route::get('pengguna', [AdminUserController::class, 'index'])->name('users.index');
+        Route::post('pengguna', [AdminUserController::class, 'store'])->name('users.store');
+        Route::put('pengguna/{user}/peran', [AdminUserController::class, 'updateRole'])->name('users.role');
+        Route::post('pengguna/{user}/status', [AdminUserController::class, 'toggleSuspension'])->name('users.suspend');
+        Route::delete('pengguna/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+    });
 
     // ---- AI assistant (JSON) ----
     Route::post('/api/ai/chat', [AiController::class, 'chat'])->name('api.ai.chat');

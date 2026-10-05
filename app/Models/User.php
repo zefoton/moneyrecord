@@ -53,7 +53,46 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRole::class,
+            'is_suspended' => 'boolean',
+            'last_login_at' => 'datetime',
         ];
+    }
+
+    // --------------------------------------------------------------- roles
+
+    public function roleEnum(): UserRole
+    {
+        return $this->role instanceof UserRole ? $this->role : UserRole::User;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->roleEnum()->atLeast(UserRole::Admin);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->roleEnum() === UserRole::SuperAdmin;
+    }
+
+    public function hasRole(UserRole $minimum): bool
+    {
+        return $this->roleEnum()->atLeast($minimum);
+    }
+
+    /**
+     * The owner account. It is the only one that may never be deleted,
+     * suspended, or demoted — losing it would lock everyone out of the panel.
+     */
+    public function isOwner(): bool
+    {
+        return $this->isSuperAdmin();
+    }
+
+    public function articles()
+    {
+        return $this->hasMany(Article::class, 'author_id');
     }
 
     // --------------------------------------------------------------- relations

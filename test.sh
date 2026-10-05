@@ -13,7 +13,12 @@ cd "$APP_DIR"
 # A cached config would override PHPUnit's env and point tests at MySQL.
 docker compose exec -T php php artisan config:clear >/dev/null 2>&1 || true
 
+# APP_ENV must be set here, not only in phpunit.xml: PHPUnit's <env> writes via
+# putenv()/$ENV, which Laravel's env repository does not read under the CLI
+# default variables_order — leaving app.env=local and CSRF active in tests.
 exec docker compose exec -T \
+    -e APP_ENV=testing \
+    -e APP_DEBUG=true \
     -e DB_CONNECTION=sqlite \
     -e DB_DATABASE=:memory: \
     php php artisan test "$@"

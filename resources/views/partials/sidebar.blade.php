@@ -42,6 +42,19 @@
             @endforeach
         </ul>
 
+        @if (auth()->user()?->isAdmin())
+            <p class="sidebar-section">Admin</p>
+            <ul class="sidebar-list">
+                <li>
+                    <a href="{{ route('admin.dashboard') }}"
+                       class="sidebar-link {{ request()->routeIs('admin.*') ? 'is-active' : '' }}">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                        <span>Panel Admin</span>
+                    </a>
+                </li>
+            </ul>
+        @endif
+
         <p class="sidebar-section">Lainnya</p>
         <ul class="sidebar-list">
             @foreach ($utility as $item)

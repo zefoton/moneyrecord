@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\RevokeStaleSessions;
 use App\Http\Middleware\ThrottleAuth;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'throttle.auth' => ThrottleAuth::class,
+            'role' => EnsureUserHasRole::class,
         ]);
 
         // Authenticated routes: regenerate the session on login to close the
