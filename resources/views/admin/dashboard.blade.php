@@ -175,15 +175,19 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
-    s.onload = draw;
-    s.onerror = function () { /* charts are decorative */ };
-    document.head.append(s);
+    // Reuse the shared loader in app.js: one URL, one verified SRI hash.
+    // A second, hand-rolled loader here once shipped without integrity at all,
+    // so the admin charts were fetched from the CDN unverified.
+    const ready = window.MoneyRecord && window.MoneyRecord.loadChartJs
+        ? window.MoneyRecord.loadChartJs()
+        : Promise.reject(new Error('Pustaka grafik belum siap.'));
+
+    // Charts are decorative: a CDN failure must never break the analytics page.
+    ready.then(draw).catch(function () { /* ignore */ });
 
     function draw() {
-        Chart.defaults.font.family = "'Rubik', system-ui, sans-serif";
-        Chart.defaults.color = '#6b7280';
+        Chart.defaults.font.family = "'Inter Tight', 'Inter', system-ui, sans-serif";
+        Chart.defaults.color = '#4d4d4d';
 
         make('chart-registrasi', '#6366f1');
         make('chart-transaksi', '#059669');

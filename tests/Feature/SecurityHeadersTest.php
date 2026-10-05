@@ -154,6 +154,58 @@ class SecurityHeadersTest extends TestCase
         );
     }
 
+    public function test_third_party_scripts_are_fetched_with_a_verified_integrity_hash(): void
+    {
+        // Chart.js reached the page twice: once from app.js with an SRI hash,
+        // and once from a hand-rolled loader in the admin dashboard with no
+        // integrity attribute at all. The unverified copy is the dangerous one,
+        // because a tampered CDN response would execute with no warning.
+        //
+        // Pinning the hash also means a version bump or a corrupted download
+        // fails the suite instead of silently deleting every chart.
+        $sources = [
+            base_path('public/js/app.js'),
+            base_path('resources/views/admin/dashboard.blade.php'),
+            base_path('resources/views/pages/dashboard.blade.php'),
+        ];
+
+        $cdnUrl = 'chart.umd.min.js';
+        $expected = 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4';
+
+        $found = [];
+
+        foreach ($sources as $file) {
+            $contents = (string) file_get_contents($file);
+
+            if (! str_contains($contents, $cdnUrl)) {
+                continue;
+            }
+
+            $found[] = basename($file);
+
+            $this->assertStringContainsString(
+                'integrity',
+                $contents,
+                basename($file) . ' loads Chart.js directly without SRI. It must reuse '
+                .'App.loadChartJs() from app.js instead, so there is exactly one URL '
+                .'and one verified hash to maintain.'
+            );
+        }
+
+        $this->assertCount(
+            1,
+            $found,
+            'Chart.js must be loaded from exactly one place. Found in: ' . implode(', ', $found)
+        );
+
+        $this->assertStringContainsString(
+            $expected,
+            (string) file_get_contents(base_path('public/js/app.js')),
+            'The Chart.js SRI hash changed. Recompute it against the file the CDN '
+            .'actually serves: curl the URL, then openssl dgst -sha384 -binary <file> | openssl base64 -A'
+        );
+    }
+
     public function test_record_dependent_visuals_use_data_attributes_not_inline_styles(): void
     {
         // Bar widths vary per record, so they cannot be a static class. They are
