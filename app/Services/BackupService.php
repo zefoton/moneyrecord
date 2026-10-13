@@ -60,64 +60,214 @@ class BackupService
     /**
      * Run a full dump. Returns the target file name on success.
      *
-     * @throws RuntimeException when mysqldump is missing or the dump fails
+     * @throws RuntimeException when dump fails
      */
-    public function createDump(string $stamp = null): string
+    public function createDump(?string $stamp = null): string
     {
         $stamp ??= now()->format('Ymd_His');
-        $config = config('database.connections.mysql');
-        $binary = (new \Symfony\Component\Process\ExecutableFinder())->find('mysqldump');
-
-        if ($binary === null) {
-            throw new RuntimeException('mysqldump tidak ditemukan di container.');
-        }
 
         $dir = $this->directory();
         if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
             throw new RuntimeException("Direktori backup tidak bisa dibuat: {$dir}");
         }
 
-        $plain = $dir.'/.'.$stamp.'.sql';
         $target = $dir.'/moneyrecord_'.$stamp.'.sql.gz';
 
-        $dump = new \Symfony\Component\Process\Process([
-            $binary,
-            '--single-transaction',
-            '--quick',
-            '--routines',
-            '--triggers',
-            '--result-file='.$plain,
-            '--host='.$config['host'],
-            '--port='.(string) $config['port'],
-            '--user='.$config['username'],
-            '--password='.$config['password'],
-            '--databases',
-            $config['database'],
-        ]);
-        $dump->setTimeout(300);
-        $dump->run();
+        $connection = config('database.default', 'sqlite');
 
-        if (! $dump->isSuccessful() || ! is_file($plain)) {
-            @unlink($plain);
+        if ($connection === 'sqlite') {
+            $this->dumpSqlite($target);
 
-            throw new RuntimeException('Dump gagal: '.trim($dump->getErrorOutput() ?: $dump->getOutput()));
+            return basename($target);
+        }
+
+        if ($connection === 'mysql') {
+            $this->dumpMysql($target, $stamp);
+
+            return basename($target);
+        }
+
+        throw new RuntimeException("Driver database '{$connection}' tidak didukung untuk backup.");
+    }
+
+    /**
+     * Export SQLite database directly to compressed SQL via PDO without shelling out.
+     */
+    protected function dumpSqlite(string $target): void
+    {
+        $databasePath = config('database.connections.sqlite.database');
+        if (! $databasePath) {
+            $databasePath = database_path('database.sqlite');
+        }
+
+        if (! is_file($databasePath)) {
+            throw new RuntimeException("File database SQLite tidak ditemukan: {$databasePath}");
+        }
+
+        $pdo = new \PDO('sqlite:'.$databasePath);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $out = gzopen($target, 'wb9');
+        if ($out === false) {
+            throw new RuntimeException("Tidak bisa membuat file backup terkompresi di {$target}");
         }
 
         try {
-            $in = fopen($plain, 'rb');
-            $out = gzopen($target, 'wb9');
+            gzwrite($out, "-- Money Record Database Backup\n");
+            gzwrite($out, "-- Driver: SQLite\n");
+            gzwrite($out, "-- Tanggal: ".now()->toIso8601String()."\n\n");
+            gzwrite($out, "PRAGMA foreign_keys = OFF;\n");
+            gzwrite($out, "BEGIN TRANSACTION;\n\n");
 
-            if ($in === false || $out === false) {
-                throw new RuntimeException('Tidak bisa membuka file untuk kompresi.');
+            $tables = $pdo->query("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(\PDO::FETCH_ASSOC);
+
+            foreach ($tables as $t) {
+                $tableName = $t['name'];
+                $quotedTable = '"'.str_replace('"', '""', $tableName).'"';
+
+                gzwrite($out, "DROP TABLE IF EXISTS {$quotedTable};\n");
+                gzwrite($out, $t['sql'].";\n");
+
+                $stmt = $pdo->query("SELECT * FROM {$quotedTable}");
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $cols = array_keys($row);
+                    $vals = array_map(function ($val) use ($pdo) {
+                        if ($val === null) {
+                            return 'NULL';
+                        }
+                        if (is_int($val) || is_float($val)) {
+                            return (string) $val;
+                        }
+
+                        return $pdo->quote((string) $val);
+                    }, array_values($row));
+
+                    $quotedCols = array_map(fn ($c) => '"'.str_replace('"', '""', $c).'"', $cols);
+                    gzwrite($out, "INSERT INTO {$quotedTable} (".implode(', ', $quotedCols).') VALUES ('.implode(', ', $vals).");\n");
+                }
+                gzwrite($out, "\n");
             }
 
-            stream_copy_to_stream($in, $out);
-            fclose($in);
-            gzclose($out);
+            $others = $pdo->query("SELECT type, name, sql FROM sqlite_master WHERE type IN ('view', 'trigger', 'index') AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY type, name")->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($others as $item) {
+                gzwrite($out, $item['sql'].";\n");
+            }
 
-            return basename($target);
+            gzwrite($out, "\nCOMMIT;\nPRAGMA foreign_keys = ON;\n");
         } finally {
-            @unlink($plain);
+            gzclose($out);
+        }
+    }
+
+    /**
+     * Export MySQL database via mysqldump if available, or pure PDO fallback.
+     */
+    protected function dumpMysql(string $target, string $stamp): void
+    {
+        $config = config('database.connections.mysql');
+        $canProcOpen = function_exists('proc_open');
+        $binary = $canProcOpen ? (new \Symfony\Component\Process\ExecutableFinder())->find('mysqldump') : null;
+
+        if ($canProcOpen && $binary !== null) {
+            $dir = $this->directory();
+            $plain = $dir.'/.'.$stamp.'.sql';
+
+            $dump = new \Symfony\Component\Process\Process([
+                $binary,
+                '--single-transaction',
+                '--quick',
+                '--routines',
+                '--triggers',
+                '--result-file='.$plain,
+                '--host='.$config['host'],
+                '--port='.(string) $config['port'],
+                '--user='.$config['username'],
+                '--password='.$config['password'],
+                '--databases',
+                $config['database'],
+            ]);
+            $dump->setTimeout(300);
+            $dump->run();
+
+            if (! $dump->isSuccessful() || ! is_file($plain)) {
+                @unlink($plain);
+
+                throw new RuntimeException('Dump mysqldump gagal: '.trim($dump->getErrorOutput() ?: $dump->getOutput()));
+            }
+
+            try {
+                $in = fopen($plain, 'rb');
+                $out = gzopen($target, 'wb9');
+
+                if ($in === false || $out === false) {
+                    throw new RuntimeException('Tidak bisa membuka file untuk kompresi.');
+                }
+
+                stream_copy_to_stream($in, $out);
+                fclose($in);
+                gzclose($out);
+
+                return;
+            } finally {
+                @unlink($plain);
+            }
+        }
+
+        // Pure PHP PDO fallback
+        $dsn = sprintf(
+            'mysql:host=%s;port=%s;dbname=%s;charset=%s',
+            $config['host'] ?? '127.0.0.1',
+            $config['port'] ?? '3306',
+            $config['database'] ?? '',
+            $config['charset'] ?? 'utf8mb4'
+        );
+        $pdo = new \PDO($dsn, $config['username'] ?? 'root', $config['password'] ?? '');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $out = gzopen($target, 'wb9');
+        if ($out === false) {
+            throw new RuntimeException("Tidak bisa membuat file backup terkompresi di {$target}");
+        }
+
+        try {
+            gzwrite($out, "-- Money Record Database Backup\n");
+            gzwrite($out, "-- Driver: MySQL (Pure PDO)\n");
+            gzwrite($out, "-- Tanggal: ".now()->toIso8601String()."\n\n");
+            gzwrite($out, "SET FOREIGN_KEY_CHECKS=0;\nSET SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\n\n");
+
+            $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(\PDO::FETCH_NUM);
+            foreach ($tables as $tRow) {
+                $table = $tRow[0];
+                $quotedTable = '`'.str_replace('`', '``', $table).'`';
+                gzwrite($out, "DROP TABLE IF EXISTS {$quotedTable};\n");
+
+                $createRow = $pdo->query("SHOW CREATE TABLE {$quotedTable}")->fetch(\PDO::FETCH_ASSOC);
+                $createSql = $createRow['Create Table'] ?? array_values($createRow)[1] ?? '';
+                gzwrite($out, $createSql.";\n\n");
+
+                $stmt = $pdo->query("SELECT * FROM {$quotedTable}");
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $cols = array_keys($row);
+                    $vals = array_map(function ($val) use ($pdo) {
+                        if ($val === null) {
+                            return 'NULL';
+                        }
+                        if (is_int($val) || is_float($val)) {
+                            return (string) $val;
+                        }
+
+                        return $pdo->quote((string) $val);
+                    }, array_values($row));
+
+                    $quotedCols = array_map(fn ($c) => '`'.str_replace('`', '``', $c).'`', $cols);
+                    gzwrite($out, "INSERT INTO {$quotedTable} (".implode(', ', $quotedCols).') VALUES ('.implode(', ', $vals).");\n");
+                }
+                gzwrite($out, "\n");
+            }
+
+            gzwrite($out, "SET FOREIGN_KEY_CHECKS=1;\n");
+        } finally {
+            gzclose($out);
         }
     }
 
