@@ -26,36 +26,28 @@
 
 /* ---------------------------------------------------------------- Part A */
 :root[data-theme="dark"] {
-    /* --- surfaces ------------------------------------------------------- */
-    --bg:          #000000;   /* page canvas                        */
-    --surface:     #3B3B3B;   /* cards, panels, inputs-on-black     */
-    --wash:        #3B3B3B;   /* accent wash, now an elevated fill   */
+    /* --- surfaces (Obsidian / Zinc dark ramp) --------------------------- */
+    --bg:           #09090b;   /* deep obsidian canvas               */
+    --surface:      #121216;   /* elevated carbon cards & panels     */
+    --surface-elev: #18181f;   /* raised / hover surface             */
+    --wash:         #18181f;   /* accent wash                        */
 
-    --border:       #2A2A2A;
-    /* A #2A2A2A border disappears against #3B3B3B, so anything that has to
-       read as an edge (secondary button, focused field) uses the muted grey
-       from the brief instead of inventing a new grey. */
-    --border-strong: #9CA3AF;
+    --border:        #24242c;
+    --border-strong: #3f3f4e;
 
-    --text:         #FFFFFF;
-    --text-muted:   #9CA3AF;
-    --text-subtle:  #9CA3AF;
+    --text:        #f4f4f6;
+    --text-muted:  #a1a1aa;
+    --text-subtle: #71717a;
 
     /* --- achromatic ramp ------------------------------------------------ */
-    /* Inverted: in the light theme graphite is the darkest ink and fog the
-       lightest fill; here the ink is white and the fills are the elevated
-       grey. Every consumer below (badges, table headers, ghost buttons,
-       disabled fields) keeps its meaning without being rewritten. */
-    --graphite: #FFFFFF;   /* primary ink — also read by --text */
-    --steel:    #9CA3AF;   /* ink on a light fill -> muted ink on a dark fill */
-    --slate:    #9CA3AF;
-    --mist:     #2A2A2A;   /* dividers and hairlines      */
-    --fog:      #3B3B3B;   /* neutral fill                */
-    --ash:      #3B3B3B;   /* hover fill                  */
+    --graphite: #f4f4f6;
+    --steel:    #a1a1aa;
+    --slate:    #71717a;
+    --mist:     #22222a;
+    --fog:      #18181f;
+    --ash:      #1f1f28;
 
-    /* --- brand: blue -> the brief's orange ------------------------------ */
-    /* Standard orange ramp around #F97316, so a hover or a disabled tint is
-       still a real step rather than an arbitrary hex. */
+    /* --- brand: vibrant amber-orange ramp ------------------------------- */
     --brand-50:  #fff7ed;
     --brand-100: #ffedd5;
     --brand-200: #fed7aa;
@@ -70,35 +62,28 @@
     --info:      #fb923c;
 
     /* --- semantic money colours ---------------------------------------- */
-    /* Light tints (#ecfdf5 and friends) would read as white blocks on black,
-       so the background darkens to its 950 step while the foreground lifts to
-       its 400 step: same hue, contrast that survives the inversion. */
     --income:      #34d399;
-    --income-bg:   #052e16;
+    --income-bg:   rgba(16, 185, 129, .14);
     --expense:     #f87171;
-    --expense-bg:  #450a0a;
+    --expense-bg:  rgba(239, 68, 68, .14);
     --warning:     #fbbf24;
-    --warning-bg:  #451a03;
+    --warning-bg:  rgba(245, 158, 11, .14);
 
-    /* --- shape: the brief drops the pill entirely ----------------------- */
-    /* "3.35544e+07px" was explicitly overridden in favour of .5rem, so
-       buttons, inputs, cards, badges and nav items all converge on 8px. */
-    --radius-sm: 8px;
-    --radius:    8px;
-    --radius-lg: 8px;
-    --radius-xl: 8px;
-    /* Owner decision 07-10-2026: ONLY buttons become fully rounded. --radius-pill
-       returns to its true value so nav pills, avatars, switches and icon chips
-       are pills/circles again; --radius/--radius-sm keep everything else at 8px. */
+    /* --- shape ---------------------------------------------------------- */
+    --radius-sm:   10px;
+    --radius:      14px;
+    --radius-lg:   16px;
+    --radius-xl:   20px;
     --radius-pill: 999px;
 
-    /* --- depth: flat, orange only for what actually lifts -------------- */
-    --shadow-xs: none;
-    --shadow-sm: none;
-    --shadow:    none;
-    --shadow-lg: none;
-    --shadow-brand: none;
-    --shadow-orange: 0 12px 32px rgba(249, 115, 22, .18);
+    /* --- depth ---------------------------------------------------------- */
+    --shadow-xs:     0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-sm:     0 2px 6px rgba(0, 0, 0, .4);
+    --shadow:        0 8px 24px -4px rgba(0, 0, 0, .5);
+    --shadow-md:     0 12px 32px -6px rgba(0, 0, 0, .55);
+    --shadow-lg:     0 20px 48px -8px rgba(0, 0, 0, .65);
+    --shadow-brand:  0 6px 20px rgba(249, 115, 22, .22);
+    --shadow-orange: 0 16px 40px -6px rgba(0, 0, 0, .7), 0 0 0 1px rgba(249, 115, 22, .18);
 
     /* --- motion --------------------------------------------------------- */
     --ease: cubic-bezier(.4, 0, .2, 1);
@@ -106,18 +91,14 @@
 
     /* --- accent helpers -------------------------------------------------- */
     --focus-ring: 0 0 0 3px rgba(249, 115, 22, .22);
-    --row-hover:  rgba(255, 255, 255, .05);
+    --row-hover:  rgba(255, 255, 255, .035);
     --lift-hover: rgba(255, 255, 255, .06);
 }
 
 /* ---------------------------------------------------------------- Part B */
-/* Component corrections. Keep the selectors at least as specific as the
-   originals in app.css — they are written as `.card`, not `.card > *`, so
-   anything looser here would lose. */
-
 [data-theme="dark"] body { background: var(--bg); color: var(--text); }
 
-/* --- cards & stat tiles: hardcoded white glass in app.css --------------- */
+/* --- cards & stat tiles ------------------------------------------------- */
 [data-theme="dark"] .card,
 [data-theme="dark"] .stat {
     background: var(--surface);
@@ -125,60 +106,53 @@
     backdrop-filter: none;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, .04), var(--shadow-xs);
 }
 [data-theme="dark"] .card-hover:hover,
-[data-theme="dark"] .stat:hover { background: var(--surface); filter: brightness(1.12); }
-[data-theme="dark"] .card-foot { background: rgba(0, 0, 0, .28); }
+[data-theme="dark"] .stat:hover {
+    background: var(--surface-elev);
+    border-color: var(--border-strong);
+    filter: none;
+}
+[data-theme="dark"] .card-foot { background: rgba(0, 0, 0, .24); }
 
 /* --- tables ------------------------------------------------------------- */
 [data-theme="dark"] .table tbody tr:hover { background: var(--row-hover); }
-[data-theme="dark"] .table thead th { background: rgba(0, 0, 0, .28); }
+[data-theme="dark"] .table thead th { background: rgba(255, 255, 255, .025); }
 
-/* --- buttons: 8px, and hover colours that were literal black ------------ */
-/* app.css hardcodes `.btn:hover { background: #000 }`, which is invisible on a
-   black page and unreadable on a grey card, and it sets --btn-bg only for the
-   resting state. So each variant gets both its own --btn-bg-hover and an
-   explicit hover rule here: attribute + class + pseudo (0,3,0) outranks
-   app.css's class + pseudo (0,2,0), so the override holds without editing
-   app.css at all. */
+/* --- buttons ------------------------------------------------------------ */
 [data-theme="dark"] .btn {
-    --btn-bg: #FFFFFF;
-    --btn-fg: #000000;
+    --btn-bg: #f4f4f6;
+    --btn-fg: #09090b;
     --btn-bg-hover: var(--brand-500);
     border-radius: var(--radius-pill);
 }
-/* Hovering the white primary reveals the accent: brief colours only, black
-   text stays legible at 8.9:1, and it can never fall back to #000-on-black. */
 [data-theme="dark"] .btn:hover { background: var(--btn-bg-hover); color: var(--btn-fg); }
 [data-theme="dark"] .btn-primary:hover { background: var(--btn-bg-hover); }
 
-/* Declared after the generic hover above: same specificity, so source order
-   is what decides, and danger/success/accent keep their own hue. */
 [data-theme="dark"] .btn-secondary {
-    --btn-bg: transparent;
+    --btn-bg: rgba(255, 255, 255, .04);
     --btn-fg: var(--text);
-    --btn-bg-hover: rgba(255, 255, 255, .08);
+    --btn-bg-hover: rgba(255, 255, 255, .09);
     border-color: var(--border-strong);
 }
 [data-theme="dark"] .btn-ghost {
     --btn-bg: transparent;
     --btn-fg: var(--text-muted);
-    --btn-bg-hover: rgba(255, 255, 255, .08);
+    --btn-bg-hover: rgba(255, 255, 255, .07);
 }
-[data-theme="dark"] .btn-accent { --btn-bg: var(--brand-600); --btn-fg: #000000; --btn-bg-hover: var(--brand-700); }
-[data-theme="dark"] .btn-danger  { --btn-bg: #b91c1c; --btn-fg: #FFFFFF; --btn-bg-hover: #991b1b; }
-[data-theme="dark"] .btn-success { --btn-bg: #047857; --btn-fg: #FFFFFF; --btn-bg-hover: #065f46; }
+[data-theme="dark"] .btn-accent  { --btn-bg: var(--brand-500); --btn-fg: #09090b; --btn-bg-hover: var(--brand-400); }
+[data-theme="dark"] .btn-danger  { --btn-bg: #dc2626; --btn-fg: #FFFFFF; --btn-bg-hover: #ef4444; }
+[data-theme="dark"] .btn-success { --btn-bg: #059669; --btn-fg: #FFFFFF; --btn-bg-hover: #10b981; }
 [data-theme="dark"] .btn-danger:hover,
 [data-theme="dark"] .btn-success:hover,
 [data-theme="dark"] .btn-accent:hover { background: var(--btn-bg-hover); color: var(--btn-fg); }
 
-/* --- forms: fields sit on a card of the same colour, so they go to black
-       to stay distinguishable, and the focus ring turns orange ------------ */
+/* --- forms -------------------------------------------------------------- */
 [data-theme="dark"] .input,
 [data-theme="dark"] .select,
 [data-theme="dark"] .textarea {
-    background: var(--bg);
+    background: #0d0d11;
     border-color: var(--border);
     color: var(--text);
 }
@@ -189,6 +163,7 @@
 [data-theme="dark"] .textarea:focus {
     border-color: var(--brand-500);
     box-shadow: var(--focus-ring);
+    background: #09090b;
 }
 [data-theme="dark"] .input:disabled,
 [data-theme="dark"] .select:disabled,
@@ -197,18 +172,16 @@
     opacity: .55;
 }
 
-/* --- modal & menu: the only elements allowed to lift -------------------- */
+/* --- modal & menu ------------------------------------------------------- */
 [data-theme="dark"] .modal-backdrop { background: rgba(0, 0, 0, .72); }
 [data-theme="dark"] .modal {
     background: var(--surface);
-    border-color: var(--border);
-    border-radius: var(--radius);
+    border-color: var(--border-strong);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-orange);
 }
 
-/* --- liquid glass: hardcoded white translucency ------------------------- */
-/* Used by the user app's header/sidebar; the admin shell does not lean on it,
-   but a page that mixes in a partial would otherwise paint a white slab. */
+/* --- liquid glass ------------------------------------------------------- */
 [data-theme="dark"] .liquid-glass,
 [data-theme="dark"] .liquid-glass-strong,
 [data-theme="dark"] .liquid-glass-subtle {
@@ -218,19 +191,18 @@
     border: 1px solid var(--border);
 }
 
-/* --- alerts: app.css hardcodes light borders and dark text, so a success
-       notice became dark-green-on-dark. Both ends move to the token pair -- */
-[data-theme="dark"] .alert-success { border-color: rgba(52, 211, 153, .35); color: var(--income); }
-[data-theme="dark"] .alert-error   { border-color: rgba(248, 113, 113, .35); color: var(--expense); }
-[data-theme="dark"] .alert-warning { border-color: rgba(251, 191, 36, .35);  color: var(--warning); }
+/* --- alerts ------------------------------------------------------------- */
+[data-theme="dark"] .alert-success { border-color: rgba(52, 211, 153, .3); color: var(--income); }
+[data-theme="dark"] .alert-error,
+[data-theme="dark"] .alert-danger  { border-color: rgba(248, 113, 113, .3); color: var(--expense); }
+[data-theme="dark"] .alert-warning { border-color: rgba(251, 191, 36, .3);  color: var(--warning); }
 [data-theme="dark"] .alert-info {
-    background: rgba(249, 115, 22, .12);
-    border-color: rgba(249, 115, 22, .35);
-    color: var(--brand-400);
+    background: rgba(249, 115, 22, .11);
+    border-color: rgba(249, 115, 22, .3);
+    color: var(--brand-300);
 }
 
-/* --- badges: brand/info sat on --brand-50, which is near-white in the dark
-       ramp, and danger was a literal light pink --------------------------- */
+/* --- badges ------------------------------------------------------------- */
 [data-theme="dark"] .badge-brand,
 [data-theme="dark"] .badge-info {
     background: rgba(249, 115, 22, .15);
@@ -253,55 +225,59 @@
 
 /* --- app shell: sidebar & topbar ---------------------------------------- */
 [data-theme="dark"] .app-sidebar {
-    background: rgba(12, 12, 12, .92);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
+    background: rgba(13, 13, 17, .94);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
     border-inline-end: 1px solid var(--border);
 }
-/* Active nav becomes the accent-filled pill the brief reserves for heroes. */
 [data-theme="dark"] .sidebar-link.is-active {
     background: var(--brand-500);
-    color: #000;
+    color: #09090b;
+    font-weight: 600;
 }
-[data-theme="dark"] .sidebar-link.is-active i { color: #000; }
+[data-theme="dark"] .sidebar-link.is-active i { color: #09090b; }
 [data-theme="dark"] .sidebar-logout { color: var(--expense); }
 
 [data-theme="dark"] .sidebar-help {
     background: rgba(249, 115, 22, .10);
-    border-color: rgba(249, 115, 22, .30);
-    color: var(--brand-400);
+    border-color: rgba(249, 115, 22, .28);
+    color: var(--brand-300);
 }
-[data-theme="dark"] .sidebar-help:hover { background: rgba(249, 115, 22, .16); color: var(--brand-300); }
+[data-theme="dark"] .sidebar-help:hover { background: rgba(249, 115, 22, .16); color: var(--brand-200); }
 [data-theme="dark"] .sidebar-help > i:first-child { color: var(--brand-500); }
 
 [data-theme="dark"] .app-header {
-    background: rgba(10, 10, 10, .78);
+    background: rgba(9, 9, 11, .82);
     -webkit-backdrop-filter: blur(18px) saturate(170%);
     backdrop-filter: blur(18px) saturate(170%);
     border-bottom: 1px solid var(--border);
 }
 [data-theme="dark"] .header-search-input {
     background: var(--surface);
+    border-color: var(--border);
     color: var(--text);
 }
 [data-theme="dark"] .header-search-input:focus {
     background: var(--bg);
-    box-shadow: 0 0 0 1px var(--brand-500);
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, .35);
+    border-color: var(--brand-500);
 }
 [data-theme="dark"] .header-avatar {
     background: var(--brand-500);
-    color: #000;
+    color: #09090b;
+    font-weight: 600;
 }
-[data-theme="dark"] .header-avatar:hover { background: var(--brand-600); color: #000; }
+[data-theme="dark"] .header-avatar .header-avatar-caret { color: rgba(9, 9, 11, .75); }
+[data-theme="dark"] .header-avatar:hover { background: var(--brand-400); color: #09090b; }
 
 /* --- app.css leftovers --------------------------------------------------- */
 [data-theme="dark"] .modal-foot,
-[data-theme="dark"] .card-foot { background: rgba(0, 0, 0, .28); }
+[data-theme="dark"] .card-foot { background: rgba(0, 0, 0, .24); }
 
 [data-theme="dark"] .toast,
 [data-theme="dark"] .install-bar {
     background: var(--surface);
-    border-color: var(--border);
+    border-color: var(--border-strong);
     box-shadow: var(--shadow-lg);
 }
 
@@ -311,7 +287,7 @@
 }
 [data-theme="dark"] .brand-tinted {
     background: rgba(249, 115, 22, .10);
-    border-color: rgba(249, 115, 22, .30);
+    border-color: rgba(249, 115, 22, .28);
 }
 [data-theme="dark"] .stat-violet {
     --stat-accent: #a78bfa;
@@ -324,14 +300,13 @@
 [data-theme="dark"] .switch input:focus-visible + .switch-track { box-shadow: var(--focus-ring); }
 
 /* --- guest / auth -------------------------------------------------------- */
-/* --graphite inverts to #FFFFFF, which would paint the brand panel white. */
 [data-theme="dark"] .guest-brand {
-    background: #0b0b0b;
+    background: radial-gradient(90% 80% at 15% 10%, rgba(249, 115, 22, .12), transparent 65%), #0c0c10;
     border-inline-end: 1px solid var(--border);
-    color: #fff;
+    color: #f4f4f6;
 }
-[data-theme="dark"] .guest-brand-text  { color: rgba(255, 255, 255, .62); }
-[data-theme="dark"] .guest-features li { color: rgba(255, 255, 255, .78); }
+[data-theme="dark"] .guest-brand-text  { color: rgba(244, 244, 246, .68); }
+[data-theme="dark"] .guest-features li { color: rgba(244, 244, 246, .84); }
 
 /* --- setup wizard -------------------------------------------------------- */
 [data-theme="dark"] .setup-body {
@@ -343,11 +318,11 @@
 [data-theme="dark"] .setup-summary li {
     background: var(--surface);
     border-color: var(--border);
-    box-shadow: none;
+    box-shadow: var(--shadow-xs);
 }
-[data-theme="dark"] .setup-card { border-radius: var(--radius); }
+[data-theme="dark"] .setup-card { border-radius: var(--radius-lg); }
 [data-theme="dark"] .setup-step.is-current { color: var(--brand-400); }
-[data-theme="dark"] .setup-step.is-current .setup-step-dot { background: var(--brand-500); border-color: var(--brand-500); color: #000; }
+[data-theme="dark"] .setup-step.is-current .setup-step-dot { background: var(--brand-500); border-color: var(--brand-500); color: #09090b; }
 [data-theme="dark"] .setup-toggle-item:has(input:checked) {
     border-color: var(--brand-500);
     background: rgba(249, 115, 22, .14);
@@ -357,23 +332,23 @@
 /* --- landing ------------------------------------------------------------- */
 [data-theme="dark"] .landing-body { background: var(--bg); }
 [data-theme="dark"] .lp-nav {
-    background: rgba(10, 10, 10, .72);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    backdrop-filter: blur(16px) saturate(160%);
+    background: rgba(9, 9, 11, .80);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
     border-bottom: 1px solid var(--border);
 }
 [data-theme="dark"] .lp-hero {
     background:
-        radial-gradient(72% 52% at 50% 0%, rgba(249, 115, 22, .12), transparent 72%),
+        radial-gradient(75% 55% at 50% 0%, rgba(249, 115, 22, .15), transparent 72%),
         var(--bg);
 }
 [data-theme="dark"] .lp-badge {
     background: rgba(249, 115, 22, .14);
-    border-color: rgba(249, 115, 22, .40);
-    color: var(--brand-400);
+    border-color: rgba(249, 115, 22, .38);
+    color: var(--brand-300);
 }
 [data-theme="dark"] .lp-h1 span,
-[data-theme="dark"] .lp-eyebrow { color: var(--brand-500); }
+[data-theme="dark"] .lp-eyebrow { color: var(--brand-400); }
 
 [data-theme="dark"] .lp-feature,
 [data-theme="dark"] .lp-faq-item,
@@ -382,10 +357,10 @@
     border-color: var(--border);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, .04), var(--shadow-xs);
 }
 [data-theme="dark"] .lp-feature:hover,
-[data-theme="dark"] .lp-faq-item:hover { background: var(--surface); filter: brightness(1.12); }
+[data-theme="dark"] .lp-faq-item:hover { background: var(--surface-elev); border-color: var(--border-strong); filter: none; }
 [data-theme="dark"] .lp-feature-icon,
 [data-theme="dark"] .help-card-icon,
 [data-theme="dark"] .help-article-icon {
@@ -393,28 +368,30 @@
     color: var(--brand-400);
 }
 [data-theme="dark"] .lp-step::before {
-    background: var(--surface);
+    background: var(--surface-elev);
+    border: 1px solid var(--border-strong);
     color: var(--brand-400);
 }
 [data-theme="dark"] .lp-cta-panel {
-    background: var(--brand-500);
-    color: #000;
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    color: #09090b;
 }
-[data-theme="dark"] .lp-cta-panel h2 { color: #000; }
-[data-theme="dark"] .lp-cta-panel p { color: rgba(0, 0, 0, .72); }
-[data-theme="dark"] .lp-cta-panel .btn { background: #000; color: #fff; }
-[data-theme="dark"] .lp-cta-panel .btn:hover { background: #1c1917; }
+[data-theme="dark"] .lp-cta-panel h2 { color: #09090b; }
+[data-theme="dark"] .lp-cta-panel p { color: rgba(9, 9, 11, .78); }
+[data-theme="dark"] .lp-cta-panel .btn { background: #09090b; color: #f4f4f6; }
+[data-theme="dark"] .lp-cta-panel .btn:hover { background: #18181f; }
 
 /* --- help ---------------------------------------------------------------- */
 [data-theme="dark"] .help-topbar {
-    background: rgba(10, 10, 10, .72);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    backdrop-filter: blur(16px) saturate(160%);
+    background: rgba(9, 9, 11, .80);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
     border-bottom: 1px solid var(--border);
 }
 [data-theme="dark"] .help-brand:hover { color: var(--brand-400); }
 [data-theme="dark"] .help-search input {
-    background: var(--bg);
+    background: var(--surface);
+    color: var(--text);
     box-shadow: 0 0 0 1px var(--border);
 }
 [data-theme="dark"] .help-card,
@@ -423,40 +400,58 @@
     border-color: var(--border);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, .04), var(--shadow-xs);
 }
-[data-theme="dark"] .help-card:hover { color: inherit; background: var(--surface); filter: brightness(1.12); }
+[data-theme="dark"] .help-card:hover { color: inherit; background: var(--surface-elev); border-color: var(--border-strong); filter: none; }
 [data-theme="dark"] .help-section li::marker { color: var(--brand-500); }
 
 /* --- AI drawer ----------------------------------------------------------- */
 [data-theme="dark"] .ai-panel {
-    background: rgba(12, 12, 12, .94);
+    background: rgba(14, 14, 18, .96);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
     backdrop-filter: blur(20px) saturate(160%);
     border-inline-end: 1px solid var(--border);
 }
 [data-theme="dark"] .ai-fab {
-    background: var(--surface);
-    color: #fff;
+    background: var(--brand-500);
+    color: #09090b;
 }
-[data-theme="dark"] .ai-fab:hover { background: var(--brand-500); color: #000; }
+[data-theme="dark"] .ai-fab:hover { background: var(--brand-400); color: #09090b; }
 [data-theme="dark"] .ai-head-icon {
     background: var(--brand-500);
-    color: #000;
+    color: #09090b;
 }
 [data-theme="dark"] .ai-msg.is-user .ai-msg-avatar {
     background: var(--brand-500);
-    color: #000;
+    color: #09090b;
 }
 [data-theme="dark"] .ai-msg.is-user .ai-msg-bubble {
     background: var(--brand-500);
-    color: #000;
+    color: #09090b;
+    font-weight: 500;
+}
+[data-theme="dark"] .ai-msg.is-assistant .ai-msg-bubble {
+    background: var(--surface-elev);
+    border: 1px solid var(--border);
 }
 [data-theme="dark"] .ai-status.is-ok    { color: var(--income); }
 [data-theme="dark"] .ai-status.is-warn  { color: var(--warning); }
 [data-theme="dark"] .ai-status.is-error { color: var(--expense); }
-[data-theme="dark"] .ai-send:hover:not(:disabled) { background: var(--brand-600); }
-[data-theme="dark"] .ai-chips { background: var(--surface); border-color: var(--border); }
+[data-theme="dark"] .ai-send:hover:not(:disabled) { background: var(--brand-500); color: #09090b; }
+[data-theme="dark"] .ai-chips { background: transparent; border-color: var(--border); }
+[data-theme="dark"] .ai-scan-card {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: none;
+}
+[data-theme="dark"] .ai-scan-head {
+    background: rgba(249, 115, 22, .14);
+    color: var(--brand-300);
+}
+[data-theme="dark"] .ai-scan-row.is-selected {
+    border-color: var(--brand-500);
+    background: rgba(249, 115, 22, .08);
+}
 
 /* --- print: the PDF export must stay light regardless --------------------- */
 @media print {
@@ -579,4 +574,19 @@
 [data-theme="dark"] .user-id-copy code {
     font-family: inherit;
     color: inherit;
+}
+
+[data-theme="dark"] .theme-pill-group {
+    background: #18181f;
+    border-color: #272732;
+}
+[data-theme="dark"] .theme-pill-btn {
+    color: #94a3b8;
+}
+[data-theme="dark"] .theme-pill-btn:hover {
+    color: #ffffff;
+}
+[data-theme="dark"] .theme-pill-btn.is-active {
+    background: var(--brand-500);
+    color: #09090b;
 }

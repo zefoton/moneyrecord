@@ -47,17 +47,41 @@ class DebtService
     public function update(Debt $debt, array $data): Debt
     {
         return DB::transaction(function () use ($debt, $data) {
+            if ($debt->status === Debt::STATUS_CANCELLED) {
+                throw ValidationException::withMessages([
+                    'status' => 'Utang yang sudah dibatalkan tidak bisa diubah.',
+                ]);
+            }
+
             $data = $this->normalize($debt->user, $data, $debt);
 
             $affectsBalance = $data['amount'] !== $debt->amount
                 || $data['asset_id'] !== $debt->asset_id
                 || $data['type'] !== $debt->type;
 
+            $paidCents = BalanceService::toCents($debt->paid_amount);
+
             if ($affectsBalance) {
+                if ($paidCents > 0) {
+                    $oldDir = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
+                    $this->balances->applyDebtPayment($debt, BalanceService::fromCents($oldDir * $paidCents));
+                }
                 $this->balances->reverseDebtCreation($debt);
+
                 $debt->fill($data);
+                $newAmountCents = BalanceService::toCents($debt->amount);
+                $debt->status = match (true) {
+                    $paidCents <= 0 => Debt::STATUS_UNPAID,
+                    $paidCents >= $newAmountCents => Debt::STATUS_PAID,
+                    default => Debt::STATUS_PARTIAL,
+                };
                 $debt->save();
+
                 $this->balances->applyDebtCreation($debt);
+                if ($paidCents > 0) {
+                    $newDir = $debt->type === Debt::TYPE_PIUTANG ? 1 : -1;
+                    $this->balances->applyDebtPayment($debt, BalanceService::fromCents($newDir * $paidCents));
+                }
             } else {
                 $debt->fill($data);
                 $debt->save();
@@ -136,15 +160,17 @@ class DebtService
 public function delete(Debt $debt): void
 {
     DB::transaction(function () use ($debt) {
-        // Reverse only what this debt still holds against the asset.
-        $this->balances->reverseDebtCreation($debt);
+        if ($debt->status !== Debt::STATUS_CANCELLED) {
+            // Reverse only what this debt still holds against the asset.
+            $this->balances->reverseDebtCreation($debt);
 
-        // Payments had moved the asset the other way; undo them too.
-        $paidCents = BalanceService::toCents($debt->paid_amount);
+            // Payments had moved the asset the other way; undo them too.
+            $paidCents = BalanceService::toCents($debt->paid_amount);
 
-        if ($paidCents > 0) {
-            $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
-            $this->balances->applyDebtPayment($debt, BalanceService::fromCents($direction * $paidCents));
+            if ($paidCents > 0) {
+                $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
+                $this->balances->applyDebtPayment($debt, BalanceService::fromCents($direction * $paidCents));
+            }
         }
 
         $debt->payments()->delete();
@@ -165,6 +191,13 @@ public function cancel(Debt $debt): void
         }
 
         $this->balances->reverseDebtCreation($debt);
+
+        $paidCents = BalanceService::toCents($debt->paid_amount);
+        if ($paidCents > 0) {
+            $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
+            $this->balances->applyDebtPayment($debt, BalanceService::fromCents($direction * $paidCents));
+        }
+
         $debt->status = Debt::STATUS_CANCELLED;
         $debt->save();
     });
@@ -178,11 +211,13 @@ public function deletePayment(DebtPayment $payment): void
     DB::transaction(function () use ($payment) {
         $debt = $payment->debt;
 
-        $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
-        $this->balances->applyDebtPayment(
-            $debt,
-            BalanceService::fromCents($direction * BalanceService::toCents($payment->amount))
-        );
+        if ($debt->status !== Debt::STATUS_CANCELLED) {
+            $direction = $debt->type === Debt::TYPE_PIUTANG ? -1 : 1;
+            $this->balances->applyDebtPayment(
+                $debt,
+                BalanceService::fromCents($direction * BalanceService::toCents($payment->amount))
+            );
+        }
 
         $newPaid = max(0, BalanceService::toCents($debt->paid_amount)
             - BalanceService::toCents($payment->amount));

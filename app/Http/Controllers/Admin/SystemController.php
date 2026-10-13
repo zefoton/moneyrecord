@@ -227,7 +227,7 @@ class SystemController extends Controller
     {
 
         try {
-            Artisan::call('queue:retry');
+            Artisan::call('queue:retry', ['id' => ['all']]);
             $message = 'Semua pekerjaan gagal diantrekan ulang.';
         } catch (\Throwable $e) {
             $message = 'Antrean ulang gagal: '.$e->getMessage();
@@ -243,7 +243,7 @@ class SystemController extends Controller
     {
 
         try {
-            Artisan::call('queue:forget', ['id' => [$id]]);
+            Artisan::call('queue:forget', ['id' => $id]);
             $message = 'Catatan pekerjaan gagal dihapus.';
         } catch (\Throwable $e) {
             $message = 'Penghapusan gagal: '.$e->getMessage();

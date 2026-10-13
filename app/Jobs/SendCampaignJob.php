@@ -50,12 +50,22 @@ class SendCampaignJob implements ShouldQueue
 
         $bodyHtml = $markdown->toHtml($campaign->body);
 
+        $dispatched = 0;
+
         $campaign->recipients()
             ->where('status', CampaignRecipient::STATUS_PENDING)
-            ->chunkById(200, function ($recipients) use ($campaign, $bodyHtml) {
+            ->chunkById(200, function ($recipients) use ($campaign, $bodyHtml, &$dispatched) {
                 foreach ($recipients as $recipient) {
+                    $dispatched++;
                     SendCampaignEmailJob::dispatch($campaign->id, $recipient->id, $bodyHtml);
                 }
             });
+
+        if ($dispatched === 0) {
+            $campaign->update([
+                'status'  => Campaign::STATUS_SENT,
+                'sent_at' => $campaign->sent_at ?? now(),
+            ]);
+        }
     }
 }

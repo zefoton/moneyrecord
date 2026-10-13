@@ -56,7 +56,7 @@ final class Tanggal
      */
     public static function pilihanBulan(int $jumlah = 12, ?CarbonInterface $referensi = null): array
     {
-        $referensi ??= CarbonImmutable::now();
+        $referensi = ($referensi ?? CarbonImmutable::now())->startOfMonth();
         $hasil = [];
 
         for ($i = 0; $i < $jumlah; $i++) {

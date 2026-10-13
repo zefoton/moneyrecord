@@ -286,14 +286,24 @@
      * writes: the meta swap is attribute-based and CSP-safe.
      */
     function applyTheme(theme) {
-        document.documentElement.dataset.theme = theme;
-        try { localStorage.setItem('mr-theme', theme); } catch (_) {}
+        const root = document.documentElement;
+        const current = theme === 'light' ? 'light' : 'dark';
+        root.dataset.theme = current;
+        root.classList.toggle('dark', current === 'dark');
+        try { localStorage.setItem('mr-theme', current); } catch (_) {}
         const colorScheme = document.querySelector('meta[name="color-scheme"]');
-        if (colorScheme) colorScheme.setAttribute('content', theme);
+        if (colorScheme) colorScheme.setAttribute('content', current);
         const themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+        if (themeColor) themeColor.setAttribute('content', current === 'light' ? '#ffffff' : '#000000');
 
-        const next = theme === 'dark' ? 'light' : 'dark';
+        // Update segmented pill buttons
+        document.querySelectorAll('[data-theme-set]').forEach((btn) => {
+            const isMatch = btn.dataset.themeSet === current;
+            btn.classList.toggle('is-active', isMatch);
+            btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        });
+
+        const next = current === 'dark' ? 'light' : 'dark';
         document.querySelectorAll('[data-theme-icon]').forEach((icon) => {
             icon.className = 'fa-solid ' + (next === 'light' ? 'fa-sun' : 'fa-moon');
         });
@@ -304,6 +314,11 @@
 
     function initTheme() {
         document.addEventListener('click', (e) => {
+            const setBtn = e.target.closest('[data-theme-set]');
+            if (setBtn) {
+                applyTheme(setBtn.dataset.themeSet);
+                return;
+            }
             const toggle = e.target.closest('[data-theme-toggle]');
             if (!toggle) return;
             const current = document.documentElement.dataset.theme || 'dark';
@@ -321,13 +336,20 @@
                 const menu = toggle.closest('.user-menu');
                 if (!menu) return;
                 const open = menu.classList.toggle('is-open');
+                const panel = menu.querySelector('[data-user-menu-panel], .user-menu-panel');
+                if (panel) panel.hidden = !open;
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
                 e.stopPropagation();
+                return;
+            }
+            if (e.target.closest('[data-user-menu-panel], .user-menu-panel') && !e.target.closest('a, button[type="submit"]')) {
                 return;
             }
             // Any click elsewhere closes the menu.
             document.querySelectorAll('.user-menu.is-open').forEach((menu) => {
                 menu.classList.remove('is-open');
+                const panel = menu.querySelector('[data-user-menu-panel], .user-menu-panel');
+                if (panel) panel.hidden = true;
                 menu.querySelector('[data-user-menu-toggle]')?.setAttribute('aria-expanded', 'false');
             });
         });
@@ -335,8 +357,31 @@
             if (e.key !== 'Escape') return;
             document.querySelectorAll('.user-menu.is-open').forEach((menu) => {
                 menu.classList.remove('is-open');
+                const panel = menu.querySelector('[data-user-menu-panel], .user-menu-panel');
+                if (panel) panel.hidden = true;
                 menu.querySelector('[data-user-menu-toggle]')?.setAttribute('aria-expanded', 'false');
             });
+        });
+    }
+
+    // --------------------------------------------------------- password toggle
+
+    function initPasswordToggle() {
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-toggle-password]');
+            if (!btn) return;
+            const targetId = btn.dataset.togglePassword;
+            const wrap = btn.closest('.input-group, .form-group') || btn.parentElement;
+            const input = (targetId && document.getElementById(targetId))
+                || wrap?.querySelector('input[type="password"], input[type="text"]');
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye');
+            }
         });
     }
 
@@ -397,6 +442,8 @@
         }
     }
 
+    App.filterCategoriesForType = filterCategoriesForType;
+
     // ------------------------------------------------------------------- boot
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -405,6 +452,7 @@
         initOnChange();
         initTheme();
         initUserMenu();
+        initPasswordToggle();
         initFilterToggle();
         initCategoryByType();
 
@@ -423,5 +471,21 @@
             });
             if (ok) form.submit();
         });
+
+        // Clean up any stale PWA Service Worker registrations & caches
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then((registrations) => {
+                for (const reg of registrations) {
+                    reg.unregister();
+                }
+            }).catch(() => {});
+        }
+        if ('caches' in window) {
+            caches.keys().then((keys) => {
+                for (const k of keys) {
+                    caches.delete(k);
+                }
+            }).catch(() => {});
+        }
     });
 })();

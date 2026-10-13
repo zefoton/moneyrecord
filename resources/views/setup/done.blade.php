@@ -11,7 +11,7 @@
 
         <p class="setup-lead">
             Semua sudah beres, {{ $nama }}. Akunmu sudah siap dipakai — kamu bisa mulai
-            mencatat transaksi, mengatur anggaran, atauNgobrol sama asisten AI kapan saja.
+            mencatat transaksi, mengatur anggaran, atau ngobrol sama asisten AI kapan saja.
         </p>
 
         <ul class="setup-summary">

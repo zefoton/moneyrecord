@@ -33,18 +33,28 @@ class AiChatComposer
             return;
         }
 
-        /** @var AiSetting|null $setting */
-        $setting = $user->aiSetting;
+        $req = request();
+        $cacheKey = '_ai_composer_'.$user->id;
+        $payload = $req->attributes->get($cacheKey);
 
-        $view->with([
-            'aiState'    => AiStatus::evaluate($setting),
-            'aiReady'    => AiStatus::isUsable($setting),
-            'aiMessages' => $user->aiChats()
-                ->latest('created_at')
-                ->limit(config('security.ai_max_context_messages'))
-                ->get()
-                ->reverse()
-                ->values(),
-        ]);
+        if (! is_array($payload)) {
+            /** @var AiSetting|null $setting */
+            $setting = $user->aiSetting;
+
+            $payload = [
+                'aiState'    => AiStatus::evaluate($setting),
+                'aiReady'    => AiStatus::isUsable($setting),
+                'aiMessages' => $user->aiChats()
+                    ->latest('created_at')
+                    ->limit(config('security.ai_max_context_messages'))
+                    ->get()
+                    ->reverse()
+                    ->values(),
+            ];
+
+            $req->attributes->set($cacheKey, $payload);
+        }
+
+        $view->with($payload);
     }
 }

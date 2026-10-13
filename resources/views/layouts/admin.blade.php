@@ -11,7 +11,6 @@
     <meta name="theme-color" content="#000000">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
-    <link rel="manifest" href="{{ route('manifest') }}">
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
     {{-- Loaded right after app.css: every layout opts into the dark theme by
          setting data-theme="dark" on <html>, and this file remaps the tokens
@@ -28,14 +27,20 @@
 <body>
 
 <div class="admin-shell">
-    <aside class="admin-side">
-        <a href="{{ route('admin.dashboard') }}" class="admin-brand">
-            <img src="{{ asset('logo/logo1.png') }}" alt="" width="34" height="34">
-            <div>
-                <strong>Panel Admin</strong>
-                <span>{{ auth()->user()->roleEnum()->label() }}</span>
-            </div>
-        </a>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+    <aside class="admin-side" id="app-sidebar">
+        <div class="flex items-center justify-between">
+            <a href="{{ route('admin.dashboard') }}" class="admin-brand">
+                <img src="{{ asset('logo/logo1.png') }}" alt="" width="34" height="34">
+                <div>
+                    <strong>Panel Admin</strong>
+                    <span>{{ auth()->user()->roleEnum()->label() }}</span>
+                </div>
+            </a>
+            <button type="button" class="sidebar-close" id="sidebar-close" aria-label="Tutup menu">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
 
         {{-- The nav is grouped by the seven admin modules from the brief. A
              module's links only appear once its routes exist, so the panel
@@ -93,7 +98,7 @@
             @auth
                 @if (auth()->user()->hasRole(\App\Models\UserRole::SuperAdmin))
                 <a href="{{ route('admin.sistem.index') }}"
-                   class="admin-link {{ request()->routeIs('admin.sistem.index') || request()->routeIs('admin.sistem.queue') ? 'is-active' : '' }}">
+                   class="admin-link {{ request()->routeIs('admin.sistem.index') ? 'is-active' : '' }}">
                     <i class="fa-solid fa-sliders" aria-hidden="true"></i> Perkakas Sistem
                 </a>
                 <a href="{{ route('admin.sistem.logs') }}"
@@ -120,7 +125,13 @@
 
     <main class="admin-main">
         <header class="admin-topbar">
-            <h1 class="admin-title">@yield('page-title', 'Ringkasan')</h1>
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" class="btn btn-ghost btn-icon admin-burger" id="sidebar-toggle"
+                        aria-label="Buka menu" aria-expanded="false" aria-controls="app-sidebar">
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+                <h1 class="admin-title truncate">@yield('page-title', 'Ringkasan')</h1>
+            </div>
             <div class="flex items-center gap-2">
                 <button type="button" class="btn btn-ghost btn-icon theme-toggle-btn" data-theme-toggle
                         aria-label="Ganti tema terang/gelap" title="Ganti tema terang/gelap">

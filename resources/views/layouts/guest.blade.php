@@ -12,9 +12,6 @@
 
     <meta name="theme-color" content="#000000">
     <meta name="color-scheme" content="dark">
-
-    <link rel="manifest" href="{{ route('manifest') }}">
-    <link rel="apple-touch-icon" href="{{ asset('logo/logo-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">

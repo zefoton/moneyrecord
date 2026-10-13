@@ -102,7 +102,7 @@
                         <button type="submit" class="btn btn-secondary btn-sm">Batalkan</button>
                     </form>
 
-                    <a href="{{ route('debts.index') }}#edit-{{ $debt->id }}"
+                    <a href="{{ route('debts.edit', $debt) }}"
                        class="btn btn-secondary btn-sm">
                         <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit
                     </a>
@@ -144,10 +144,10 @@
                         <div class="field">
                             <label class="label" for="amount">Nominal <span class="req">*</span></label>
                             <div class="input-group">
-                                <span class="input-affix input-affix-start">Rp</span>
+                                <span class="input-affix input-affix-start">{{ \App\Support\Money::symbol() }}</span>
                                 <input type="text" inputmode="numeric" id="amount" name="amount" class="input"
-                                       required maxlength="{{ $sisa }}" placeholder="{{ (int) $sisa }}"
-                                       value="{{ old('amount', $sisa) }}">
+                                       required maxlength="20" placeholder="{{ (int) $sisa }}"
+                                       value="{{ old('amount', (int) $sisa) }}">
                             </div>
                             <p class="field-hint">
                                 Maksimal {{ \App\Support\Money::rupiah($sisa) }}. Isi lebih kecil untuk cicilan.

@@ -1,19 +1,25 @@
-{{-- Chart type switcher: batang / garis / area / pie served as GET links that
-     keep every other query param (bulan, periode, from, to, …) intact and only
-     swap the "chart" value. Server-rendered SVG — no client charting libs.
-     Pass Chart::of() ... i.e. the current $chart ('bar' default). --}}
-@php $chart = $chart ?? 'bar'; @endphp
-<div class="chart-type-switch" role="group" aria-label="Jenis grafik">
-    @foreach (['bar' => 'Batang', 'line' => 'Garis', 'area' => 'Area', 'pie' => 'Pie'] as $val => $label)
-        @php
-            $url = url()->current().'?'.http_build_query(array_merge(
-                request()->except(['chart']),
-                ['chart' => $val]
-            ));
-        @endphp
-        <a href="{{ $url }}"
-           class="chart-type-btn {{ $chart === $val ? 'is-active' : '' }}"
-           aria-pressed="{{ $chart === $val ? 'true' : 'false' }}"
-           @if($chart === $val) aria-current="true" @endif>{{ $label }}</a>
-    @endforeach
+{{-- Chart type switcher: dropdown (Batang / Garis / Area / Pie)
+     Preserves existing GET query parameters and swaps the "chart" value. --}}
+@php
+    static $chartDropdownSeq = 0;
+    $chartDropdownSeq++;
+    $chart = $chart ?? request('chart', 'bar');
+    $queryKey = $paramName ?? 'chart';
+    $suffix = $idSuffix ?? $chartDropdownSeq;
+    $dropdownId = 'chart-type-select-' . $suffix;
+    $queryParams = request()->except([$queryKey]);
+    $navUrl = url()->current() . '?' . (count($queryParams) ? http_build_query($queryParams) . '&' : '') . $queryKey . '=';
+@endphp
+<div class="chart-type-dropdown-wrap">
+    <label for="{{ $dropdownId }}" class="sr-only">Jenis Grafik</label>
+    <select id="{{ $dropdownId }}"
+            class="select select-compact input-auto-sm chart-type-select"
+            data-on-change="navigate"
+            data-navigate-url="{{ $navUrl }}"
+            aria-label="Pilih jenis grafik">
+        <option value="bar" @selected($chart === 'bar')>Grafik Batang</option>
+        <option value="line" @selected($chart === 'line')>Grafik Garis</option>
+        <option value="area" @selected($chart === 'area')>Grafik Area</option>
+        <option value="pie" @selected($chart === 'pie')>Grafik Pie</option>
+    </select>
 </div>

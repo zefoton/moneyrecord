@@ -34,24 +34,17 @@ class AnalisisController extends Controller
             ? $semuaAset->where('id', $filter['asset_id'])->values()
             : $user->selectedAssets();
 
-        $query = Transaction::query()
-            ->ownedBy($user->id)
-            ->betweenDates($from->toDateString(), $to->toDateString())
-            ->when($filter['asset_id'] ?? null, fn ($q, $id) => $q->involvingAsset($id))
-            ->when($filter['kategori'] ?? null, fn ($q, $id) => $q->where('category_id', $id));
+        $kategoriId = $filter['kategori'] ?? null;
 
-        $ringkasan = Statistik::ringkasan($user, $from, $to, $aset);
+        $ringkasan = Statistik::ringkasan($user, $from, $to, $aset, $kategoriId);
 
-        $perKategoriExpense = Statistik::perKategori($user, $from, $to, $aset, Transaction::TYPE_EXPENSE);
-        $perKategoriIncome  = Statistik::perKategori($user, $from, $to, $aset, Transaction::TYPE_INCOME);
+        $perKategoriExpense = Statistik::perKategori($user, $from, $to, $aset, Transaction::TYPE_EXPENSE, $kategoriId);
+        $perKategoriIncome  = Statistik::perKategori($user, $from, $to, $aset, Transaction::TYPE_INCOME, $kategoriId);
 
-        $tren = Statistik::trenHarian($user, $from, $to, $aset);
+        $tren = Statistik::trenHarian($user, $from, $to, $aset, $kategoriId);
 
-        $jumlahHari = $from->diffInDays($to) + 1;
+        $jumlahHari = max(1, (int) $from->startOfDay()->diffInDays($to->startOfDay()) + 1);
         $rataPerHari = $jumlahHari > 0 ? $ringkasan['expense'] / $jumlahHari : 0.0;
-
-        $totalTabungan = (float) $query->where('type', Transaction::TYPE_EXPENSE)
-            ->sum('amount');
 
         $skor = Statistik::skorKesehatan(
             $ringkasan['income'],
@@ -60,12 +53,13 @@ class AnalisisController extends Controller
         );
 
         // Comparison: same-length window immediately before this one.
-        $panjang = $from->diffInDays($to) + 1;
+        $panjang = $jumlahHari;
         $sebelumnya = Statistik::ringkasan(
             $user,
             $from->subDays($panjang),
             $from->subDay(),
-            $aset
+            $aset,
+            $kategoriId
         );
 
         return view('pages.analisis', [
@@ -96,10 +90,12 @@ class AnalisisController extends Controller
         $period = $filter['periode'] ?? 'monthly';
 
         if ($period === 'custom') {
-            return [
-                CarbonImmutable::parse($filter['from'] ?? now()->startOfMonth()->toDateString())->startOfDay(),
-                CarbonImmutable::parse($filter['to'] ?? now()->toDateString())->endOfDay(),
-            ];
+            $from = CarbonImmutable::parse($filter['from'] ?? now()->startOfMonth()->toDateString())->startOfDay();
+            $to   = CarbonImmutable::parse($filter['to'] ?? now()->toDateString())->endOfDay();
+
+            return $from->greaterThan($to)
+                ? [$to->startOfDay(), $from->endOfDay()]
+                : [$from, $to];
         }
 
         $now = CarbonImmutable::now();

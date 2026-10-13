@@ -39,24 +39,27 @@
     </div>
 
     {{-- ---------- filters ---------- --}}
+    @php $periodeHistory = $filter['periode'] ?? 'month'; @endphp
     <form method="GET" action="{{ route('history.index') }}" class="card card-pad mb-4"
           id="history-filters" @if(! $activeFilter) hidden @endif>
+        <input type="hidden" name="periode" id="history-periode" value="{{ $periodeHistory }}">
         <div class="flex gap-2 mb-4 flex-wrap" role="group" aria-label="Periode">
             @foreach (['week' => '7 Hari', 'month' => 'Bulan Ini', 'custom' => 'Kustom'] as $val => $label)
-                <button type="submit" name="periode" value="{{ $val }}"
-                        class="btn btn-sm {{ ($filter['periode'] ?? 'month') === $val ? 'btn-primary' : 'btn-secondary' }}">
+                <button type="{{ $val === 'custom' ? 'button' : 'submit' }}"
+                        data-periode-btn="{{ $val }}"
+                        class="btn btn-sm {{ $periodeHistory === $val ? 'btn-primary' : 'btn-secondary' }}">
                     {{ $label }}
                 </button>
             @endforeach
         </div>
 
         <div class="grid-2">
-            <div class="field m-0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only @if($periodeHistory !== 'custom') hidden @endif>
                 <label class="label" for="from">Dari tanggal</label>
                 <input type="date" id="from" name="from" class="input" value="{{ $filter['from'] ?? '' }}">
             </div>
 
-            <div class="field m-0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only @if($periodeHistory !== 'custom') hidden @endif>
                 <label class="label" for="to">Sampai tanggal</label>
                 <input type="date" id="to" name="to" class="input" value="{{ $filter['to'] ?? '' }}">
             </div>
@@ -190,21 +193,21 @@
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
-    // Show the date inputs only for the custom period.
+    const periodeInput = document.getElementById('history-periode');
     const customFields = document.querySelectorAll('[data-custom-only]');
-    function sync() {
-        const active = document.querySelector('button[name="periode"][value="custom"]')?.classList.contains('btn-primary');
-        customFields.forEach(function (el) { el.hidden = !active; });
-    }
-    document.querySelectorAll('button[name="periode"]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            document.querySelectorAll('button[name="periode"]').forEach(function (o) {
-                o.className = 'btn btn-sm ' + (o === b ? 'btn-primary' : 'btn-secondary');
+    const buttons = document.querySelectorAll('[data-periode-btn]');
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const val = btn.dataset.periodeBtn;
+            if (periodeInput) periodeInput.value = val;
+            buttons.forEach(function (b) {
+                b.className = 'btn btn-sm ' + (b === btn ? 'btn-primary' : 'btn-secondary');
             });
-            setTimeout(sync, 0);
+            const isCustom = val === 'custom';
+            customFields.forEach(function (el) { el.hidden = !isCustom; });
         });
     });
-    sync();
 });
 </script>
 @endpush

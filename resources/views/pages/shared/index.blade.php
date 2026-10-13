@@ -1,0 +1,139 @@
+@extends('layouts.app')
+
+@section('title', 'Catat Bersama')
+@section('page-title', 'Catat Bersama')
+@section('page-subtitle', 'Kolaborasi kelola keuangan, kas, dan anggaran bersama keluarga, pasangan, tim, atau teman.')
+
+@section('content')
+
+<div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+    <div class="flex items-center gap-2">
+        <span class="badge badge-brand">{{ $books->count() }} Catatan Bersama</span>
+        <span class="text-sm text-muted">Pilih catatan bersama untuk mulai mencatat.</span>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" data-open-modal="shared-create-modal">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> Buat Catat Bersama Baru
+    </button>
+</div>
+
+@if ($books->isEmpty())
+    <div class="card card-pad">
+        <div class="empty">
+            <span class="empty-icon"><i class="fa-solid fa-users-rectangle" aria-hidden="true"></i></span>
+            <p class="empty-title">Belum Ada Catatan Bersama</p>
+            <p class="empty-text">
+                Buat catatan bersama baru dan undang pengguna lain dengan mencari username mereka. Kamu bisa mengelola kas bersama, mencatat pengeluaran grup, dan melihat analisis bersama secara real-time.
+            </p>
+            <button type="button" class="btn btn-primary btn-sm" data-open-modal="shared-create-modal">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Buat Catat Bersama Pertama
+            </button>
+        </div>
+    </div>
+@else
+    <div class="grid-2 mb-4">
+        @foreach ($books as $item)
+            @php
+                $saldo = (float) $item->assets->sum('balance');
+                $isOwner = $item->owner_id === auth()->id();
+            @endphp
+            <div class="card card-hover flex flex-col justify-between">
+                <div class="card-head">
+                    <div class="flex items-center gap-3 min-0">
+                        <span class="stat-icon stat-icon-brand text-lg">
+                            <i class="{{ $item->icon }}" aria-hidden="true"></i>
+                        </span>
+                        <div class="min-0">
+                            <h2 class="font-semibold text-base truncate m-0">{{ $item->name }}</h2>
+                            <p class="text-xs text-muted m-0 mt-1">
+                                Dibuat oleh {{ $isOwner ? 'Kamu (Pemilik)' : $item->owner?->nama_lengkap }}
+                            </p>
+                        </div>
+                    </div>
+                    <span class="badge {{ $isOwner ? 'badge-brand' : 'badge-neutral' }}">
+                        {{ $isOwner ? 'Pemilik' : 'Anggota' }}
+                    </span>
+                </div>
+
+                <div class="card-body">
+                    <p class="text-sm text-muted mb-4">
+                        {{ $item->description ?: 'Buku catatan keuangan bersama.' }}
+                    </p>
+
+                    <div class="grid-2 mb-4">
+                        <div class="card card-pad no-shadow">
+                            <span class="text-xs text-muted font-semibold">Total Kas Bersama</span>
+                            <p class="amount text-lg font-bold mt-1 mb-0">{{ \App\Support\Money::rupiah($saldo) }}</p>
+                        </div>
+                        <div class="card card-pad no-shadow">
+                            <span class="text-xs text-muted font-semibold">Kolaborator</span>
+                            <p class="text-lg font-bold mt-1 mb-0">
+                                <i class="fa-solid fa-user-group text-sm text-muted" aria-hidden="true"></i>
+                                {{ $item->members_count }} Pengguna
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs text-muted pt-2 border-t">
+                        <span><i class="fa-solid fa-receipt" aria-hidden="true"></i> {{ $item->transactions_count }} transaksi</span>
+                        <span><i class="fa-solid fa-wallet" aria-hidden="true"></i> {{ $item->assets->count() }} aset kas</span>
+                    </div>
+                </div>
+
+                <div class="card-foot flex items-center justify-between gap-2">
+                    <a href="{{ route('shared.show', $item) }}" class="btn btn-primary btn-sm flex-1">
+                        <span>Buka Catatan Bersama</span>
+                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    <a href="{{ route('shared.members', $item) }}" class="btn btn-secondary btn-sm" title="Kelola Anggota" aria-label="Kelola Anggota">
+                        <i class="fa-solid fa-user-gear" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endif
+
+{{-- ---------- Modal: Buat Catatan Bersama Baru ---------- --}}
+<div class="modal-backdrop" id="shared-create-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shared-create-title">
+        <div class="modal-head">
+            <h2 class="font-semibold" id="shared-create-title">Buat Catat Bersama Baru</h2>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <form method="POST" action="{{ route('shared.store') }}">
+            @csrf
+            <div class="modal-body">
+                <div class="field">
+                    <label class="label" for="shared_name">Nama Catatan Bersama <span class="text-expense">*</span></label>
+                    <input type="text" id="shared_name" name="name" class="input"
+                           placeholder="Contoh: Keuangan Rumah Tangga, Kas Usaha, Kas Kosan" required>
+                </div>
+
+                <div class="field">
+                    <label class="label" for="shared_description">Deskripsi / Catatan</label>
+                    <textarea id="shared_description" name="description" class="input" rows="2"
+                              placeholder="Keterangan singkat tentang peruntukan kas bersama ini"></textarea>
+                </div>
+
+                <div class="field">
+                    <label class="label" for="shared_members">Undang Anggota (Cari Username)</label>
+                    <input type="text" id="shared_members" name="members" class="input"
+                           placeholder="Ketik username, pisahkan dengan koma atau spasi (contoh: budi, siti, andi)">
+                    <p class="text-xs text-muted mt-1">
+                        Kamu bisa menambahkan anggota tanpa batas (unlimited). Anggota yang ditambahkan akan bisa melihat dan mencatat transaksi bersama.
+                    </p>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Buat & Buka Catatan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@endsection

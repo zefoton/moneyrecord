@@ -29,6 +29,7 @@ class SendDebtReminders extends Command
         $debts = Debt::query()
             ->outstanding()
             ->whereNotNull('due_date')
+            ->where('reminder_sent', false)
             ->with(['asset', 'user.telegramSetting'])
             ->get();
 

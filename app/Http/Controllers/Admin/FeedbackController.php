@@ -109,8 +109,8 @@ class FeedbackController extends Controller
     {
         $path = $feedback->screenshot_path;
 
-        abort_if(! $path || ! Storage::disk('public')->exists($path), 404);
+        abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
 
-        return response()->file(Storage::disk('public')->path($path));
+        return response()->file(Storage::disk('local')->path($path));
     }
 }

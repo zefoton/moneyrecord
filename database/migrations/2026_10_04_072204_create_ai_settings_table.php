@@ -24,7 +24,7 @@ return new class extends Migration
             $table->boolean('enabled')->default(false);          // master switch
             $table->string('provider', 50)->default('openai');   // openai|anthropic|gemini|openrouter|ollama|custom
             $table->text('api_key')->nullable();                  // ENCRYPTED
-            $table->string('base_url')->nullable();               // ENCRYPTED (custom provider / ollama)
+            $table->text('base_url')->nullable();                 // ENCRYPTED (custom provider / ollama)
             $table->string('model', 100)->nullable();
             $table->unsignedSmallInteger('max_tokens')->default(1024);
             $table->decimal('temperature', 3, 2)->default(0.70);

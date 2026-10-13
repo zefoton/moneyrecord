@@ -54,6 +54,7 @@ class Debt extends Model
         'description',
         'asset_id',
         'status',
+        'reminder_sent',
     ];
 
     /** @return array<string, string> */
@@ -127,7 +128,7 @@ class Debt extends Model
     {
         return $this->due_date !== null
             && ! $this->isSettled()
-            && $this->due_date->isPast();
+            && $this->due_date->endOfDay()->isPast();
     }
 
     /**
@@ -135,7 +136,9 @@ class Debt extends Model
      */
     public function daysUntilDue(): ?int
     {
-        return $this->due_date?->diffInDays(Carbon::now(), true);
+        return $this->due_date !== null
+            ? (int) Carbon::today()->diffInDays($this->due_date->startOfDay(), false)
+            : null;
     }
 
     public function progressPercent(): int

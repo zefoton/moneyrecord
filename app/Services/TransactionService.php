@@ -184,14 +184,20 @@ class TransactionService
         $categoryId = $data['category_id'] ?? null;
 
         if ($categoryId !== null) {
-            $ownsCategory = Category::query()
+            $category = Category::query()
                 ->where('user_id', $user->id)
                 ->whereKey($categoryId)
-                ->exists();
+                ->first();
 
-            if (! $ownsCategory) {
+            if ($category === null) {
                 throw ValidationException::withMessages([
                     'category_id' => 'Kategori tidak ditemukan.',
+                ]);
+            }
+
+            if (isset($data['type']) && $category->type !== $data['type']) {
+                throw ValidationException::withMessages([
+                    'category_id' => 'Kategori itu tidak cocok dengan jenis transaksinya.',
                 ]);
             }
         }

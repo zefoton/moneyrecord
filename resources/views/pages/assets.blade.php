@@ -5,30 +5,48 @@
 @section('page-subtitle', 'Total saldo ' . \App\Support\Money::rupiah($totalSaldo))
 
 @section('content')
+    {{-- ---------- Total Balance Hero Card (Nominal left, Area chart right) ---------- --}}
+    <div class="card card-pad mb-4 overflow-hidden">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+            <div class="min-0 flex-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-muted">Total Saldo Keuangan</span>
+                <p class="amount text-3xl font-bold mt-1 mb-2">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
+                <div class="flex items-center gap-2 flex-wrap text-xs text-subtle">
+                    <span><i class="fa-solid fa-wallet text-brand" aria-hidden="true"></i> {{ $aset->count() }} aset terdaftar</span>
+                    <span>&bull;</span>
+                    <span>Fluktuasi 30 hari terakhir</span>
+                </div>
+            </div>
+            <div class="asset-hero-chart flex-1 min-w-260">
+                @if (!empty($chartSaldo))
+                    {!! \App\Support\SvgChart::area($chartSaldo, 30) !!}
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- ---------- Action Bar & View Switcher ---------- --}}
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <div class="flex items-center gap-3">
-            <span class="badge badge-brand">{{ $aset->count() }} aset</span>
-            <span class="text-sm text-muted">
-                Saldo otomatis berubah setiap ada transaksi.
-            </span>
+        <div class="flex items-center gap-2">
+            <div class="btn-group" role="group" aria-label="Pilih tampilan">
+                <a href="{{ request()->fullUrlWithQuery(['view' => 'grid']) }}"
+                   class="btn btn-sm {{ $viewMode === 'grid' ? 'btn-primary' : 'btn-secondary' }}"
+                   title="Tampilan Kolom / Grid" aria-label="Tampilan Kolom">
+                    <i class="fa-solid fa-grip" aria-hidden="true"></i>
+                    <span>Kolom</span>
+                </a>
+                <a href="{{ request()->fullUrlWithQuery(['view' => 'list']) }}"
+                   class="btn btn-sm {{ $viewMode === 'list' ? 'btn-primary' : 'btn-secondary' }}"
+                   title="Tampilan List / Tabel" aria-label="Tampilan List">
+                    <i class="fa-solid fa-list" aria-hidden="true"></i>
+                    <span>List</span>
+                </a>
+            </div>
+            <span class="text-xs text-muted">{{ $aset->count() }} aset tersimpan</span>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-open-modal="asset-create">
             <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Aset
         </button>
-    </div>
-
-    <div class="stat-grid mb-4">
-        <div class="stat stat-brand">
-            <div class="stat-label">Total Saldo</div>
-            <p class="stat-value">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
-        </div>
-        @foreach (\App\Models\AssetType::cases() as $jenis)
-            @php $total = $aset->where('type', $jenis->value)->sum(fn ($a) => (float) $a->balance); @endphp
-            <div class="stat">
-                <div class="stat-label"><i class="{{ $jenis->icon() }} text-muted" aria-hidden="true"></i> {{ $jenis->label() }}</div>
-                <p class="stat-value text-lg">{{ \App\Support\Money::rupiah($total) }}</p>
-            </div>
-        @endforeach
     </div>
 
     @if ($aset->isEmpty())
@@ -40,6 +58,76 @@
                 <button type="button" class="btn btn-primary btn-sm" data-open-modal="asset-create">
                     Tambah Aset Pertama
                 </button>
+            </div>
+        </div>
+    @elseif ($viewMode === 'list')
+        <div class="card">
+            <div class="table-wrap">
+                <table class="table">
+                    <caption class="sr-only">Daftar Aset Keuangan</caption>
+                    <thead>
+                        <tr>
+                            <th>Aset</th>
+                            <th>Jenis</th>
+                            <th>Transaksi</th>
+                            <th class="num">Saldo</th>
+                            <th>Status</th>
+                            <th class="num">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($aset as $item)
+                            <tr data-asset-card="{{ $item->id }}">
+                                <td>
+                                    <div class="font-semibold">{{ $item->name }}</div>
+                                </td>
+                                <td>
+                                    <span class="text-xs text-muted">
+                                        <i class="{{ \App\Models\AssetType::from($item->type)->icon() }}" aria-hidden="true"></i>
+                                        {{ \App\Models\AssetType::from($item->type)->label() }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="text-xs">{{ $item->transactions_count }} transaksi</span>
+                                </td>
+                                <td class="num">
+                                    <span class="amount font-semibold {{ $item->balance < 0 ? 'text-expense' : '' }}">
+                                        {{ \App\Support\Money::rupiah($item->balance) }}
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (in_array($item->id, $terpilih, true))
+                                        <span class="badge badge-brand">Uangmu</span>
+                                    @else
+                                        <span class="text-xs text-subtle">&mdash;</span>
+                                    @endif
+                                </td>
+                                <td class="num">
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" class="btn btn-secondary btn-sm"
+                                                data-edit-asset="{{ $item->id }}"
+                                                data-asset-name="{{ $item->name }}"
+                                                data-asset-balance="{{ $item->balance }}"
+                                                data-asset-type="{{ $item->type }}">
+                                            <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit
+                                        </button>
+                                        <form method="POST" action="{{ route('assets.destroy', $item) }}"
+                                              data-confirm="Hapus aset &quot;{{ $item->name }}&quot;? Aset hanya bisa dihapus kalau saldonya Rp 0."
+                                              data-confirm-title="Hapus aset"
+                                              data-confirm-text="Ya, hapus"
+                                              data-confirm-danger="true">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                    aria-label="Hapus aset">
+                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
         </div>
     @else
@@ -56,9 +144,9 @@
                                     &middot; {{ $item->transactions_count }} transaksi
                                 </p>
                             </div>
-                            <span class="badge {{ in_array($item->id, $terpilih, true) ? 'badge-brand' : 'badge-neutral' }}">
-                                {{ in_array($item->id, $terpilih, true) ? 'Uangmu' : '' }}
-                            </span>
+                            @if (in_array($item->id, $terpilih, true))
+                                <span class="badge badge-brand">Uangmu</span>
+                            @endif
                         </div>
 
                         <p class="amount amount-lg {{ $item->balance < 0 ? 'text-expense' : 'text-neutral' }}">
@@ -105,8 +193,8 @@
                 <div class="modal-body">
                     <div class="field">
                         <label class="label" for="name">Nama Aset <span class="req">*</span></label>
-                        <input type="text" id="name" name="name" class="input" required maxlength="100"
-                               placeholder="Contoh: BCA Tabungan" @error('name') is-invalid @enderror>
+                        <input type="text" id="name" name="name" class="input @error('name') is-invalid @enderror" required maxlength="100"
+                               placeholder="Contoh: BCA Tabungan">
                         @error('name')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 
@@ -122,7 +210,7 @@
                     <div class="field mb-0">
                         <label class="label" for="balance">Saldo Awal</label>
                         <div class="input-group">
-                            <span class="input-affix input-affix-start">Rp</span>
+                            <span class="input-affix input-affix-start">{{ \App\Support\Money::symbol() }}</span>
                             <input type="text" inputmode="numeric" id="balance" name="balance" class="input"
                                    value="{{ old('balance', '0') }}" placeholder="0">
                         </div>
@@ -171,7 +259,7 @@
                     <div class="field mb-0">
                         <label class="label" for="edit-balance">Saldo <span class="req">*</span></label>
                         <div class="input-group">
-                            <span class="input-affix input-affix-start">Rp</span>
+                            <span class="input-affix input-affix-start">{{ \App\Support\Money::symbol() }}</span>
                             <input type="text" inputmode="numeric" id="edit-balance" name="balance" class="input" required>
                         </div>
                     </div>
@@ -189,12 +277,13 @@
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', function (e) {
-        const btn = e.target.closest('[data-asset-id]');
+        const btn = e.target.closest('[data-edit-asset], [data-asset-id]');
         if (!btn) return;
 
+        const assetId = btn.dataset.editAsset || btn.dataset.assetId;
         const modal = document.getElementById('asset-edit');
 
-        modal.querySelector('#asset-edit-form').action = '/aset/' + btn.dataset.assetId;
+        modal.querySelector('#asset-edit-form').action = '/aset/' + assetId;
         modal.querySelector('#edit-name').value = btn.dataset.assetName || '';
         modal.querySelector('#edit-type').value = btn.dataset.assetType || 'cash';
         modal.querySelector('#edit-balance').value =

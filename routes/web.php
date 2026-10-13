@@ -14,7 +14,6 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\SystemController as AdminSystemController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthController;
-use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DebtController;
@@ -27,6 +26,7 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SeoController;
+use App\Http\Controllers\SharedBookController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -141,16 +141,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/aset/terpilih', [AssetController::class, 'saveSelected'])->name('assets.selected');
     Route::post('/aset/urutan', [AssetController::class, 'reorder'])->name('assets.reorder');
 
-    // ---- Categories ----
-    Route::post('/kategori', [CategoryController::class, 'store'])->name('categories.store');
-    Route::put('/kategori/{category}', [CategoryController::class, 'update'])->name('categories.update');
-    Route::delete('/kategori/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
-
     // ---- Debts & receivables (new) ----
     Route::get('/hutang-piutang', [DebtController::class, 'index'])->name('debts.index');
     Route::get('/hutang-piutang/tambah', [DebtController::class, 'create'])->name('debts.create');
     Route::post('/hutang-piutang', [DebtController::class, 'store'])->name('debts.store');
     Route::get('/hutang-piutang/{debt}', [DebtController::class, 'show'])->name('debts.show');
+    Route::get('/hutang-piutang/{debt}/edit', [DebtController::class, 'edit'])->name('debts.edit');
     Route::put('/hutang-piutang/{debt}', [DebtController::class, 'update'])->name('debts.update');
     Route::delete('/hutang-piutang/{debt}', [DebtController::class, 'destroy'])->name('debts.destroy');
     Route::post('/hutang-piutang/{debt}/bayar', [DebtController::class, 'pay'])->name('debts.pay');
@@ -169,6 +165,20 @@ Route::middleware('auth')->group(function () {
     Route::put('/kontak/{contact}', [ContactController::class, 'update'])->name('contacts.update');
     Route::delete('/kontak/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
 
+    // ---- Catat Bersama (Collaborative Bookkeeping) ----
+    Route::get('/catat-bersama', [SharedBookController::class, 'index'])->name('shared.index');
+    Route::post('/catat-bersama', [SharedBookController::class, 'store'])->name('shared.store');
+    Route::get('/catat-bersama/api/cari-user', [SharedBookController::class, 'searchUsers'])->name('shared.search-users');
+    Route::get('/catat-bersama/{book}', [SharedBookController::class, 'show'])->name('shared.show');
+    Route::get('/catat-bersama/{book}/transaksi', [SharedBookController::class, 'transactions'])->name('shared.transactions');
+    Route::post('/catat-bersama/{book}/transaksi', [SharedBookController::class, 'storeTransaction'])->name('shared.transactions.store');
+    Route::get('/catat-bersama/{book}/aset', [SharedBookController::class, 'assets'])->name('shared.assets');
+    Route::post('/catat-bersama/{book}/aset', [SharedBookController::class, 'storeAsset'])->name('shared.assets.store');
+    Route::get('/catat-bersama/{book}/analisis', [SharedBookController::class, 'analysis'])->name('shared.analysis');
+    Route::get('/catat-bersama/{book}/anggota', [SharedBookController::class, 'members'])->name('shared.members');
+    Route::post('/catat-bersama/{book}/anggota', [SharedBookController::class, 'addMember'])->name('shared.members.store');
+    Route::delete('/catat-bersama/{book}/anggota/{member}', [SharedBookController::class, 'removeMember'])->name('shared.members.destroy');
+
     // ---- Profile & settings ----
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
@@ -180,12 +190,12 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/pengaturan/ai', [SettingsController::class, 'ai'])->name('settings.ai');
     Route::put('/pengaturan/ai', [SettingsController::class, 'saveAi'])->name('settings.ai.save');
-    Route::post('/pengaturan/ai/models', [SettingsController::class, 'loadModels'])->name('settings.ai.models');
-    Route::post('/pengaturan/ai/test', [SettingsController::class, 'testAi'])->name('settings.ai.test');
+    Route::post('/pengaturan/ai/models', [SettingsController::class, 'loadModels'])->name('settings.ai.models')->middleware('throttle:10,1');
+    Route::post('/pengaturan/ai/test', [SettingsController::class, 'testAi'])->name('settings.ai.test')->middleware('throttle:10,1');
 
     Route::get('/pengaturan/telegram', [SettingsController::class, 'telegram'])->name('settings.telegram');
     Route::put('/pengaturan/telegram', [SettingsController::class, 'saveTelegram'])->name('settings.telegram.save');
-    Route::post('/pengaturan/telegram/test', [SettingsController::class, 'testTelegram'])->name('settings.telegram.test');
+    Route::post('/pengaturan/telegram/test', [SettingsController::class, 'testTelegram'])->name('settings.telegram.test')->middleware('throttle:10,1');
 
     // ---- Admin panel ----
     // `role:` is the single gate: role:admin = staff, role:superadmin = owner.
@@ -214,20 +224,20 @@ Route::middleware('auth')->group(function () {
         Route::put('masukan/{feedback}/selesai', [AdminFeedbackController::class, 'markDone'])->name('feedback.done')->middleware('throttle:10,1');
         Route::put('masukan/{feedback}/buka', [AdminFeedbackController::class, 'reopen'])->name('feedback.reopen')->middleware('throttle:10,1');
         Route::put('masukan/{feedback}/balas', [AdminFeedbackController::class, 'reply'])->name('feedback.reply')->middleware('throttle:10,1');
-        Route::get('masukan/{feedback}/gambar', [AdminFeedbackController::class, 'screenshot'])->name('feedback.screenshot');;
+        Route::get('masukan/{feedback}/gambar', [AdminFeedbackController::class, 'screenshot'])->name('feedback.screenshot');
 
         Route::get('pengguna', [AdminUserController::class, 'index'])->name('users.index');
-        Route::post('pengguna', [AdminUserController::class, 'store'])->name('users.store');
-        Route::put('pengguna/{user}', [AdminUserController::class, 'update'])->name('users.update');
-        Route::put('pengguna/{user}/peran', [AdminUserController::class, 'updateRole'])->name('users.role');
+        Route::post('pengguna', [AdminUserController::class, 'store'])->name('users.store')->middleware('throttle:20,1');
+        Route::put('pengguna/{user}', [AdminUserController::class, 'update'])->name('users.update')->middleware('throttle:20,1');
+        Route::put('pengguna/{user}/peran', [AdminUserController::class, 'updateRole'])->name('users.role')->middleware('throttle:10,1');
         Route::post('pengguna/{user}/suspen', [AdminUserController::class, 'suspend'])
             ->name('users.suspend')->middleware('throttle:10,1');
         Route::post('pengguna/{user}/batalkan-suspen', [AdminUserController::class, 'unsuspend'])
-            ->name('users.unsuspend');
+            ->name('users.unsuspend')->middleware('throttle:10,1');
         Route::post('pengguna/{user}/ban', [AdminUserController::class, 'ban'])
             ->name('users.ban')->middleware('throttle:10,1');
         Route::post('pengguna/{user}/batalkan-ban', [AdminUserController::class, 'unban'])
-            ->name('users.unban');
+            ->name('users.unban')->middleware('throttle:10,1');
         Route::post('pengguna/{user}/logout', [AdminUserController::class, 'forceLogout'])
             ->name('users.logout')->middleware('throttle:20,1');
         Route::post('pengguna/{user}/reset-password', [AdminUserController::class, 'resetPassword'])

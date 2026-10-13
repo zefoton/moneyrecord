@@ -2,15 +2,17 @@
 
 @section('title', 'Analisis')
 @section('page-title', 'Analisis')
-@section('page-subtitle', 'Pahami pola keuanganmu dari {{ \App\Support\Tanggal::pendek($from) }} sampai {{ \App\Support\Tanggal::pendek($to) }}')
+@section('page-subtitle', 'Pahami pola keuanganmu dari ' . \App\Support\Tanggal::pendek($from) . ' sampai ' . \App\Support\Tanggal::pendek($to))
 
 @section('content')
     @php
-        $activeFilter = (($filter['periode'] ?? 'monthly') !== 'monthly')
+        $periodeAktif = $filter['periode'] ?? 'monthly';
+        $activeFilter = ($periodeAktif !== 'monthly')
             || ($filter['asset_id'] ?? '') !== ''
             || ($filter['kategori'] ?? '') !== ''
             || ($filter['from'] ?? '') !== ''
             || ($filter['to'] ?? '') !== '';
+        $chartType = request('chart', 'bar');
     @endphp
 
     {{-- ---------- filter toggle ---------- --}}
@@ -22,29 +24,33 @@
             <i class="fa-solid fa-filter" aria-hidden="true"></i>
             Filter Analisis
             @if ($activeFilter)
-                <span class="badge badge-neutral">1</span>
+                <span class="badge badge-neutral">Aktif</span>
             @endif
         </button>
+
+        @include('partials.chart-type-switch', ['chart' => $chartType])
     </div>
 
     {{-- ---------- period + filters ---------- --}}
     <form method="GET" action="{{ route('analisis') }}" class="card card-pad mb-4"
           id="analisis-filters" @if(! $activeFilter) hidden @endif>
+        <input type="hidden" name="periode" id="analisis-periode" value="{{ $periodeAktif }}">
         <div class="flex gap-2 mb-4 flex-wrap" role="group" aria-label="Periode analisis">
             @foreach (['monthly' => 'Bulanan', 'weekly' => 'Mingguan', 'custom' => 'Kustom'] as $val => $label)
-                <button type="submit" name="periode" value="{{ $val }}"
-                        class="btn btn-sm {{ ($filter['periode'] ?? 'monthly') === $val ? 'btn-primary' : 'btn-secondary' }}">
+                <button type="{{ $val === 'custom' ? 'button' : 'submit' }}"
+                        data-periode-btn="{{ $val }}"
+                        class="btn btn-sm {{ $periodeAktif === $val ? 'btn-primary' : 'btn-secondary' }}">
                     {{ $label }}
                 </button>
             @endforeach
         </div>
 
         <div class="grid-2">
-            <div class="field m-0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only @if($periodeAktif !== 'custom') hidden @endif>
                 <label class="label" for="from">Dari tanggal</label>
                 <input type="date" id="from" name="from" class="input" value="{{ $filter['from'] ?? '' }}">
             </div>
-            <div class="field m-0" data-custom-only hidden>
+            <div class="field m-0" data-custom-only @if($periodeAktif !== 'custom') hidden @endif>
                 <label class="label" for="to">Sampai tanggal</label>
                 <input type="date" id="to" name="to" class="input" value="{{ $filter['to'] ?? '' }}">
             </div>
@@ -70,10 +76,13 @@
             </div>
         </div>
 
-        <div class="mt-4">
+        <div class="flex gap-2 mt-4 flex-wrap">
             <button type="submit" class="btn btn-primary btn-sm">
                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Terapkan Analisis
             </button>
+            @if ($activeFilter)
+                <a href="{{ route('analisis') }}" class="btn btn-ghost btn-sm">Reset filter</a>
+            @endif
         </div>
     </form>
 
@@ -155,5 +164,93 @@
                 <p class="stat-meta">{{ $jumlahHari }} hari dianalisis</p>
             </div>
         </div>
+
+        {{-- ---------- daily trend & category breakdown ---------- --}}
+        <div class="card mb-4">
+            <div class="card-head">
+                <div>
+                    <h2 class="font-semibold">Tren Pengeluaran Harian</h2>
+                    <span class="text-xs text-subtle">{{ \App\Support\Tanggal::pendek($from) }} &ndash; {{ \App\Support\Tanggal::pendek($to) }}</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-canvas">
+                    @include('partials.chart', [
+                        'rows' => collect($tren['labels'] ?? [])->map(fn ($label, $i) => [
+                            'label' => $label,
+                            'value' => (int) ($tren['expense'][$i] ?? 0),
+                        ])->all(),
+                        'type' => $chartType === 'bar' ? 'area' : $chartType,
+                        'max' => 31,
+                    ])
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="font-semibold">Rincian Pengeluaran per Kategori</h2>
+                    <span class="badge badge-expense">{{ $perKategoriExpense->count() }}</span>
+                </div>
+                <div class="card-body">
+                    @if ($perKategoriExpense->isEmpty())
+                        <p class="text-muted text-sm">Belum ada pengeluaran pada periode ini.</p>
+                    @else
+                        <div class="chart-canvas">
+                            @include('partials.chart', [
+                                'rows' => $perKategoriExpense->map(fn ($k) => ['label' => $k->name, 'value' => (int) $k->total])->all(),
+                                'type' => $chartType,
+                                'horizontal' => true,
+                                'max' => 8,
+                            ])
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="font-semibold">Rincian Pemasukan per Kategori</h2>
+                    <span class="badge badge-income">{{ $perKategoriIncome->count() }}</span>
+                </div>
+                <div class="card-body">
+                    @if ($perKategoriIncome->isEmpty())
+                        <p class="text-muted text-sm">Belum ada pemasukan pada periode ini.</p>
+                    @else
+                        <div class="chart-canvas">
+                            @include('partials.chart', [
+                                'rows' => $perKategoriIncome->map(fn ($k) => ['label' => $k->name, 'value' => (int) $k->total])->all(),
+                                'type' => $chartType,
+                                'horizontal' => true,
+                                'max' => 8,
+                            ])
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
     @endif
 @endsection
+
+@push('scripts')
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+document.addEventListener('DOMContentLoaded', function () {
+    const periodeInput = document.getElementById('analisis-periode');
+    const customFields = document.querySelectorAll('[data-custom-only]');
+    const buttons = document.querySelectorAll('[data-periode-btn]');
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const val = btn.dataset.periodeBtn;
+            if (periodeInput) periodeInput.value = val;
+            buttons.forEach(function (b) {
+                b.className = 'btn btn-sm ' + (b === btn ? 'btn-primary' : 'btn-secondary');
+            });
+            const isCustom = val === 'custom';
+            customFields.forEach(function (el) { el.hidden = !isCustom; });
+        });
+    });
+});
+</script>
+@endpush

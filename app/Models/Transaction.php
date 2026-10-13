@@ -27,6 +27,7 @@ class Transaction extends Model
     /** @var list<string> */
     protected $fillable = [
         'user_id',
+        'shared_book_id',
         'type',
         'date',
         'amount',
@@ -83,6 +84,11 @@ class Transaction extends Model
     public function toAsset(): BelongsTo
     {
         return $this->belongsTo(Asset::class, 'to_asset_id');
+    }
+
+    public function sharedBook(): BelongsTo
+    {
+        return $this->belongsTo(SharedBook::class, 'shared_book_id');
     }
 
     // ----------------------------------------------------------------- scopes

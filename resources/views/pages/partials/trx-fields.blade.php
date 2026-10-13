@@ -41,13 +41,13 @@ $field = static function (string $key) use ($name): string {
     <div class="field m-0">
         <label class="label" for="date-{{ $index }}">Tanggal <span class="req">*</span></label>
         <input type="date" id="date-{{ $index }}" name="{{ $field('date') }}" class="input"
-               value="{{ $value('date', now()->toDateString()) }}" required>
+               value="{{ old($path('date'), $row?->date instanceof \Carbon\CarbonInterface ? $row->date->toDateString() : ($row?->date ?? now()->toDateString())) }}" required>
     </div>
 
     <div class="field m-0">
         <label class="label" for="amount-{{ $index }}">Nominal <span class="req">*</span></label>
         <div class="input-group">
-            <span class="input-affix input-affix-end">Rp</span>
+            <span class="input-affix input-affix-start">{{ \App\Support\Money::symbol() }}</span>
             <input type="text" inputmode="numeric" id="amount-{{ $index }}" name="{{ $field('amount') }}"
                    class="input" placeholder="0" required
                    value="{{ $value('amount') !== '' ? \App\Support\Money::parse($value('amount')) : '' }}">

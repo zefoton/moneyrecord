@@ -41,10 +41,19 @@
                                     'sent' => 'badge-income',
                                     'failed' => 'badge-expense',
                                     'queued', 'sending' => 'badge-warning',
-                                    default => '',
+                                    default => 'badge-neutral',
+                                };
+                                $statusLabel = match ($campaign->status) {
+                                    'draft' => 'Draf',
+                                    'queued' => 'Dalam Antrean',
+                                    'sending' => 'Mengirim',
+                                    'sent' => 'Terkirim',
+                                    'failed' => 'Gagal',
+                                    'cancelled' => 'Dibatalkan',
+                                    default => ucfirst($campaign->status),
                                 };
                             @endphp
-                            <span class="badge {{ $statusBadge }}">{{ ucfirst($campaign->status) }}</span>
+                            <span class="badge {{ $statusBadge }}">{{ $statusLabel }}</span>
                         </dd>
                     </div>
                     <div class="sys-dl-row">
@@ -108,8 +117,15 @@
                                                     'failed' => 'badge-expense',
                                                     default => 'badge-warning',
                                                 };
+                                                $recipientLabel = match ($recipient->status) {
+                                                    'pending' => 'Menunggu',
+                                                    'sent' => 'Terkirim',
+                                                    'opened' => 'Dibuka',
+                                                    'failed' => 'Gagal',
+                                                    default => ucfirst($recipient->status),
+                                                };
                                             @endphp
-                                            <span class="badge {{ $recipientBadge }}">{{ ucfirst($recipient->status) }}</span>
+                                            <span class="badge {{ $recipientBadge }}">{{ $recipientLabel }}</span>
                                         </td>
                                         <td class="sys-break-cell text-muted">{{ $recipient->error ?: '' }}</td>
                                     </tr>

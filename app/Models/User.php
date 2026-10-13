@@ -233,6 +233,25 @@ class User extends Authenticatable
         return $this->hasMany(AiChat::class);
     }
 
+    public function ownedSharedBooks()
+    {
+        return $this->hasMany(SharedBook::class, 'owner_id');
+    }
+
+    public function sharedBooks()
+    {
+        return $this->belongsToMany(SharedBook::class, 'shared_book_members')
+            ->withPivot('role', 'created_at')
+            ->withTimestamps();
+    }
+
+    public function allSharedBooks()
+    {
+        return SharedBook::where('owner_id', $this->id)
+            ->orWhereHas('members', fn ($q) => $q->where('users.id', $this->id))
+            ->latest();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /**

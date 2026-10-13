@@ -170,6 +170,7 @@ class ReceiptScanner
         $text = match ($provider) {
             AiProvider::Anthropic => $data['content'][0]['text'] ?? '',
             AiProvider::Gemini   => $data['candidates'][0]['content']['parts'][0]['text'] ?? '',
+            AiProvider::Ollama   => $data['message']['content'] ?? '',
             default              => $data['choices'][0]['message']['content'] ?? '',
         };
 
@@ -235,21 +236,27 @@ class ReceiptScanner
         return $items;
     }
 
-    /** Accepts 25000, "25.000", "25,000", "Rp25.000". */
+    /** Accepts 25000, "25.000", "25,000", "Rp25.000", "25.000,00". */
     private function parseAmount($value): float
     {
         if (! is_numeric($value) && ! is_string($value)) {
             return 0.0;
         }
 
-        $raw = (string) $value;
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $raw = trim((string) preg_replace('/^(Rp|IDR)\s*/i', '', trim($value)));
 
         // If it looks like grouped thousands ("25.000" / "1.234,56"), drop the
-        // separator used for grouping before casting.
+        // separator used for grouping and normalise decimal comma to dot.
         if (preg_match('/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/', $raw)) {
-            $raw = str_replace('.', '', $raw);
+            $raw = str_replace(',', '.', str_replace('.', '', $raw));
         } elseif (preg_match('/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/', $raw)) {
             $raw = str_replace(',', '', $raw);
+        } elseif (preg_match('/^\d+,\d{1,2}$/', $raw)) {
+            $raw = str_replace(',', '.', $raw);
         }
 
         return (float) preg_replace('/[^0-9.]/', '', $raw);

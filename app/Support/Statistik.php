@@ -23,7 +23,7 @@ final class Statistik
      * @param  Collection<int, Asset>  $aset
      * @return array{income: float, expense: float, net: float}
      */
-    public static function ringkasan(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset): array
+    public static function ringkasan(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset, ?string $categoryId = null): array
     {
         $assetIds = $aset->pluck('id')->all();
 
@@ -35,6 +35,7 @@ final class Statistik
             ->ownedBy($user->id)
             ->betweenDates($from->toDateString(), $to->toDateString())
             ->whereIn('transactions.asset_id', $assetIds)
+            ->when($categoryId, fn ($q, $id) => $q->where('transactions.category_id', $id))
             ->whereIn('transactions.type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
             ->selectRaw('transactions.type as type, SUM(transactions.amount) as total')
             ->groupBy('transactions.type')
@@ -52,7 +53,7 @@ final class Statistik
      * @param  Collection<int, Asset>  $aset
      * @return Collection<int, object>
      */
-    public static function perKategori(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset, string $type): Collection
+    public static function perKategori(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset, string $type, ?string $categoryId = null): Collection
     {
         $assetIds = $aset->pluck('id')->all();
 
@@ -66,6 +67,7 @@ final class Statistik
             ->whereIn('transactions.asset_id', $assetIds)
             ->where('transactions.type', $type)
             ->whereNotNull('transactions.category_id')
+            ->when($categoryId, fn ($q, $id) => $q->where('transactions.category_id', $id))
             ->join('categories', 'categories.id', '=', 'transactions.category_id')
             ->selectRaw('categories.name as name, SUM(transactions.amount) as total')
             ->groupBy('categories.name')
@@ -149,7 +151,7 @@ final class Statistik
      * @param  Collection<int, Asset>  $aset
      * @return array{income: array<string, float>, expense: array<string, float>}
      */
-    public static function trenHarian(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset): array
+    public static function trenHarian(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset, ?string $categoryId = null): array
     {
         $assetIds = $aset->pluck('id')->all();
 
@@ -161,6 +163,7 @@ final class Statistik
             ->ownedBy($user->id)
             ->betweenDates($from->toDateString(), $to->toDateString())
             ->whereIn('transactions.asset_id', $assetIds)
+            ->when($categoryId, fn ($q, $id) => $q->where('transactions.category_id', $id))
             ->whereIn('transactions.type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
             ->selectRaw('transactions.date as date, transactions.type as type, SUM(transactions.amount) as total')
             ->groupBy('transactions.date', 'transactions.type')
@@ -170,7 +173,7 @@ final class Statistik
         $expense = [];
 
         foreach ($rows as $row) {
-            $key = (string) $row->date;
+            $key = substr((string) $row->date, 0, 10);
 
             if ($row->type === Transaction::TYPE_INCOME) {
                 $income[$key] = (float) $row->total;
@@ -180,5 +183,62 @@ final class Statistik
         }
 
         return ['income' => $income, 'expense' => $expense];
+    }
+
+    /**
+     * Daily trend series for dashboard stat tile sparklines (one data point per day).
+     *
+     * @param  Collection<int, Asset>  $aset
+     * @return array{saldo: list<float>, income: list<float>, expense: list<float>, net: list<float>}
+     */
+    public static function sparklineHarian(User $user, CarbonInterface $from, CarbonInterface $to, Collection $aset): array
+    {
+        $assetIds = $aset->pluck('id')->all();
+        if ($assetIds === []) {
+            return ['saldo' => [], 'income' => [], 'expense' => [], 'net' => []];
+        }
+
+        $daily = self::trenHarian($user, $from, $to, $aset);
+        $incomeByDate = $daily['income'];
+        $expenseByDate = $daily['expense'];
+
+        $incomeSeries = [];
+        $expenseSeries = [];
+        $netSeries = [];
+        $saldoSeries = [];
+
+        $runningSaldo = self::totalSaldo($aset);
+        $totalInc = (float) array_sum($incomeByDate);
+        $totalExp = (float) array_sum($expenseByDate);
+        $startingSaldo = max(0.0, $runningSaldo - ($totalInc - $totalExp));
+        $cumulativeNet = 0.0;
+
+        $cursor = $from->copy()->startOfDay();
+        $endCursor = $to->isAfter(now()) ? now()->endOfDay() : $to->copy()->endOfDay();
+        if ($cursor->isAfter($endCursor)) {
+            $endCursor = $cursor->copy()->endOfDay();
+        }
+
+        while ($cursor->lte($endCursor)) {
+            $dateStr = $cursor->toDateString();
+            $inc = (float) ($incomeByDate[$dateStr] ?? 0.0);
+            $exp = (float) ($expenseByDate[$dateStr] ?? 0.0);
+            $diff = $inc - $exp;
+            $cumulativeNet += $diff;
+
+            $incomeSeries[] = $inc;
+            $expenseSeries[] = $exp;
+            $netSeries[] = $diff;
+            $saldoSeries[] = max(0.0, $startingSaldo + $cumulativeNet);
+
+            $cursor = $cursor->addDay();
+        }
+
+        return [
+            'saldo'   => $saldoSeries,
+            'income'  => $incomeSeries,
+            'expense' => $expenseSeries,
+            'net'     => $netSeries,
+        ];
     }
 }

@@ -36,7 +36,7 @@ class FeedbackController extends Controller
 
         $screenshot = null;
         if ($request->hasFile('screenshot')) {
-            $screenshot = $request->file('screenshot')->store('feedback', 'public');
+            $screenshot = $request->file('screenshot')->store('feedback', 'local');
         }
 
         $report = FeedbackReport::create([

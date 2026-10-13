@@ -86,9 +86,10 @@ final class SvgChart
         foreach ($rows as $i => $row) {
             $value = max(0, (int) $row['value']);
             $h = $value === 0 ? 2 : round($value / $top * ($height - $padBottom - 14));
-            $x = 20 + $i * ($barWidth + $gap);
             $y = $height - $padBottom - $h;
-            $show = $n <= 31 || $i % max(1, (int) ceil($n / 15)) === 0;
+            $x = 20 + $i * ($barWidth + $gap);
+            $step = $n > 8 ? max(2, (int) ceil($n / 6)) : 1;
+            $show = $step === 1 || ($i % $step === 0) || ($i === $n - 1);
             $bars .= '<rect x="'.$x.'" y="'.$y.'" width="'.$barWidth.'" height="'.$h.'" rx="3" fill="currentColor"><title>'.e((string) $row['label']).': '.number_format($value).'</title></rect>';
             $labels .= $show
                 ? '<text x="'.($x + $barWidth / 2).'" y="'.($height - 8).'" text-anchor="middle" class="vis-axis-label">'.e((string) $row['label']).'</text>'
@@ -149,7 +150,7 @@ final class SvgChart
                 'label' => e((string) $row['label']),
                 'value' => (int) $row['value'],
                 'title' => e((string) $row['label']).': '.number_format((int) $row['value']),
-                'show'  => $n <= 31 || $i % max(1, (int) ceil($n / 15)) === 0,
+                'show'  => ($n <= 8) || ($i % max(2, (int) ceil($n / 6)) === 0) || ($i === $n - 1),
             ];
         }
 
@@ -225,7 +226,7 @@ final class SvgChart
             .'<defs><linearGradient id="'.$gradId.'" x1="0" y1="0" x2="0" y2="1">'
             .'<stop offset="0%" class="vis-stop-top"/><stop offset="100%" class="vis-stop-bot"/>'
             .'</linearGradient></defs>'
-            .'<polygon class="vis-area" points="'.implode(' ', array_map(fn ($p) => $p['x'].','.$p['y'], $points)).' '.$close.'" fill="url(#'.$gradId.').'
+            .'<polygon class="vis-area" points="'.implode(' ', array_map(fn ($p) => $p['x'].','.$p['y'], $points)).' '.$close.'" fill="url(#'.$gradId.')"></polygon>'
             .'<polyline class="vis-line" points="'.$coords.'"></polyline>'
             .'<g class="vis-line-dots">'
             .implode('', array_map(fn ($p) => '<circle cx="'.$p['x'].'" cy="'.$p['y'].'" r="3"><title>'.$p['title'].'</title></circle>', $points))
@@ -279,5 +280,58 @@ final class SvgChart
         return '<div class="vis-pie">'
             .'<svg viewBox="0 0 200 200" role="img" aria-label="Grafik pie">'.$segments.'</svg>'
             .$legend.'</div>';
+    }
+
+    /**
+     * Mini sparkline area chart for stat tiles (80x32).
+     *
+     * @param  list<int|float>  $values
+     * @param  string  $theme  'brand' | 'income' | 'expense'
+     */
+    public static function sparkline(array $values, string $theme = 'brand'): string
+    {
+        $themeClass = match ($theme) {
+            'income'  => 'stat-sparkline-income',
+            'expense' => 'stat-sparkline-expense',
+            default   => 'stat-sparkline-brand',
+        };
+
+        $n = count($values);
+        $w = 80;
+        $h = 32;
+        $baseY = 27;
+
+        // If no data or all zero values: render a subtle baseline
+        if ($n < 2 || (max($values) == 0 && min($values) == 0)) {
+            return '<svg class="stat-sparkline '.$themeClass.'" viewBox="0 0 '.$w.' '.$h.'" aria-hidden="true">'
+                .'<line x1="0" y1="'.$baseY.'" x2="'.$w.'" y2="'.$baseY.'" class="sparkline-line" stroke-dasharray="2 2" opacity="0.35" />'
+                .'</svg>';
+        }
+
+        $min = (float) min($values);
+        $max = (float) max($values);
+        $range = max(1.0, $max - $min);
+        $plotH = 21.0;
+
+        $points = [];
+        foreach ($values as $i => $v) {
+            $x = round($i * ($w / max(1, $n - 1)), 1);
+            $ratio = ((float) $v - $min) / $range;
+            $y = round($baseY - ($ratio * $plotH), 1);
+            $points[] = [$x, $y];
+        }
+
+        $lineD = 'M '.$points[0][0].' '.$points[0][1];
+        for ($i = 1; $i < count($points); $i++) {
+            $lineD .= ' L '.$points[$i][0].' '.$points[$i][1];
+        }
+
+        $last = $points[count($points) - 1];
+        $areaD = $lineD.' L '.$last[0].' '.$h.' L '.$points[0][0].' '.$h.' Z';
+
+        return '<svg class="stat-sparkline '.$themeClass.'" viewBox="0 0 '.$w.' '.$h.'" aria-hidden="true">'
+            .'<path d="'.$areaD.'" class="sparkline-area" />'
+            .'<path d="'.$lineD.'" class="sparkline-line" />'
+            .'</svg>';
     }
 }

@@ -75,6 +75,7 @@ class MailService
             $message = new GenericMail($subject, $bodyHtml);
 
             $message->from($config['from_address'], $config['from_name']);
+            $message->to($recipient);
 
             $mailer->send($message);
 

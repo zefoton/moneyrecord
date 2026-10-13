@@ -10,13 +10,6 @@
         @csrf
 
         <div class="card-body">
-            @if (session('success'))
-                <div class="alert alert-success mb-4" role="alert">
-                    <i class="fa-solid fa-circle-check alert-icon" aria-hidden="true"></i>
-                    <div>{{ session('success') }}</div>
-                </div>
-            @endif
-
             <div class="grid-2">
                 <div class="field m-0">
                     <label class="label" for="fb-category">Kategori <span class="req">*</span></label>
@@ -38,7 +31,7 @@
 
             <div class="field m-0 mt-3">
                 <label class="label" for="fb-message">Pesan <span class="req">*</span></label>
-                <textarea id="fb-message" name="message" class="input" rows="6" required minlength="5" maxlength="2000"
+                <textarea id="fb-message" name="message" class="textarea" rows="6" required minlength="5" maxlength="2000"
                           placeholder="Ceritakan apa yang terjadi…">{{ old('message') }}</textarea>
             </div>
         </div>

@@ -40,7 +40,7 @@
             <div class="empty">
                 <span class="empty-icon"><i class="fa-solid fa-book" aria-hidden="true"></i></span>
                 <p class="empty-title">Belum ada artikel</p>
-                <p class="empty-text">Tulis artikel pertama untuk documentation halaman bantuan.</p>
+                <p class="empty-text">Tulis artikel pertama untuk dokumentasi halaman bantuan.</p>
                 <a href="{{ route('admin.articles.create') }}" class="btn btn-primary btn-sm">Tulis Artikel</a>
             </div>
         @else

@@ -59,6 +59,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('debt_payments');
         Schema::dropIfExists('debts');
     }
 };

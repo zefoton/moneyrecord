@@ -68,6 +68,7 @@ class HistoryController extends Controller
             'to'       => ['nullable', 'date'],
             'asset_id' => ['nullable', 'uuid'],
             'kategori' => ['nullable', 'uuid'],
+            'type'     => ['nullable', 'in:income,expense,transfer'],
         ]);
 
         [$from, $to] = $this->resolvePeriod($filter);
@@ -96,11 +97,11 @@ class HistoryController extends Controller
             fputcsv($handle, [
                 $row->date?->format('Y-m-d'),
                 $label,
-                $row->category?->name ?? '-',
-                $row->asset?->name ?? '-',
-                $row->toAsset?->name ?? '-',
+                $this->safeCsvCell($row->category?->name ?? '-'),
+                $this->safeCsvCell($row->asset?->name ?? '-'),
+                $this->safeCsvCell($row->toAsset?->name ?? '-'),
                 number_format((float) $row->amount, 0, ',', '.'),
-                $row->description ?? '',
+                $this->safeCsvCell($row->description ?? ''),
             ], ';');
         }
 
@@ -126,6 +127,7 @@ class HistoryController extends Controller
             'to'       => ['nullable', 'date'],
             'asset_id' => ['nullable', 'uuid'],
             'kategori' => ['nullable', 'uuid'],
+            'type'     => ['nullable', 'in:income,expense,transfer'],
         ]);
 
         [$from, $to] = $this->resolvePeriod($filter);
@@ -151,6 +153,15 @@ class HistoryController extends Controller
 
     // ----------------------------------------------------------------- helpers
 
+    private function safeCsvCell(string $value): string
+    {
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) && $value !== '-') {
+            return "'".$value;
+        }
+
+        return $value;
+    }
+
     /** @param array<string, mixed> $filter */
     private function baseQuery($user, array $filter): \Illuminate\Database\Eloquent\Builder
     {
@@ -172,14 +183,19 @@ class HistoryController extends Controller
     {
         $period = $filter['periode'] ?? 'month';
 
+        if ($period === 'custom') {
+            $from = CarbonImmutable::parse($filter['from'] ?? now()->subMonth()->toDateString())->startOfDay();
+            $to   = CarbonImmutable::parse($filter['to'] ?? now()->toDateString())->endOfDay();
+
+            return $from->greaterThan($to)
+                ? [$to->startOfDay(), $from->endOfDay()]
+                : [$from, $to];
+        }
+
         return match ($period) {
             'week' => [
                 CarbonImmutable::now()->subDays(6)->startOfDay(),
                 CarbonImmutable::now()->endOfDay(),
-            ],
-            'custom' => [
-                CarbonImmutable::parse($filter['from'] ?? now()->subMonth()->toDateString())->startOfDay(),
-                CarbonImmutable::parse($filter['to'] ?? now()->toDateString())->endOfDay(),
             ],
             default => [
                 CarbonImmutable::now()->startOfMonth(),

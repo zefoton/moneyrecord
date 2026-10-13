@@ -37,7 +37,9 @@ class AiController extends Controller
             ], 403);
         }
 
-        if (blank($setting->api_key)) {
+        $provider = \App\Models\AiProvider::tryFrom((string) $setting->provider) ?? \App\Models\AiProvider::OpenAi;
+
+        if ($provider->requiresApiKey() && blank($setting->api_key)) {
             return response()->json([
                 'ok' => false,
                 'status' => 'missing_key',
@@ -155,7 +157,7 @@ class AiController extends Controller
             'image.required' => 'Pilih foto struk atau screenshot rekening dulu.',
             'image.mimes'    => 'Format harus JPG, PNG, atau WEBP.',
             'image.max'      => 'Ukuran gambar maksimal 8 MB.',
-        ], [], ['image' => 'gambar']);
+        ], ['image' => 'gambar']);
 
         $path = $request->file('image')->store('struk', 'public');
 
@@ -239,7 +241,7 @@ Aturan:
 2. Jawab berdasarkan DATA REAL pengguna yang disertakan di bawah. Jangan mengarang angka.
 3. Kalau datanya tidak cukup untuk menjawab, katakan terus terang bahwa datanya kurang.
 4. Beri angka dalam format Rupiah (contoh: Rp 150.000).
-5. Kamu bisa memberi saran, tetapi climbing Investment advice keuangan bukan nasihat profesional.
+5. Kamu bisa memberi saran keuangan praktis, tetapi ingatkan bahwa ini bukan nasihat investasi profesional.
 6. Jawab singkat dan terstruktur. Hindari jawaban yang terlalu panjang.
 
 DATA KEUANGAN PENGGUNA SAAT INI:

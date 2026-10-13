@@ -21,8 +21,8 @@ class ManageController extends Controller
         $user = $request->user();
 
         return view('pages.categories', [
-            'income'  => $user->categories()->where('type', 'income')->get(),
-            'expense' => $user->categories()->where('type', 'expense')->get(),
+            'income'  => $user->categories()->where('type', 'income')->withCount('transactions')->get(),
+            'expense' => $user->categories()->where('type', 'expense')->withCount('transactions')->get(),
         ]);
     }
 
@@ -43,7 +43,7 @@ class ManageController extends Controller
         }
 
         $order = (new Category)->nextDisplayOrder($user->id, $data['type']);
-        $palette = CategoryTemplates::paletteAt($data['type'], $order);
+        $palette = CategoryTemplates::paletteAt($data['type'], max(0, $order - 1));
 
         Category::create([
             'user_id'       => $user->id,

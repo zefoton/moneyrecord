@@ -55,15 +55,53 @@
         if (log) log.scrollTop = log.scrollHeight;
     }
 
-    /** Escape user/AI text, then allow a tiny, fixed set of markdown tags. */
-    function renderMarkdown(md) {
-        const box = document.createElement('div');
-        box.textContent = String(md || '');
-        // Only escape; the server already sanitised the stored copy.
-        return box.innerHTML;
+    const SAFE_TAGS = new Set(['P', 'STRONG', 'EM', 'B', 'I', 'CODE', 'PRE', 'UL', 'OL', 'LI', 'BR', 'A']);
+
+    /** Escape user text or safely reconstruct sanitized server HTML. */
+    function appendSafeContent(target, content, isSanitizedHtml) {
+        if (!isSanitizedHtml) {
+            target.textContent = String(content || '');
+            return;
+        }
+        const doc = new DOMParser().parseFromString(String(content || ''), 'text/html');
+        function cleanNode(node) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return document.createTextNode(node.textContent || '');
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                return null;
+            }
+            const tag = node.tagName.toUpperCase();
+            if (!SAFE_TAGS.has(tag)) {
+                const frag = document.createDocumentFragment();
+                node.childNodes.forEach((child) => {
+                    const c = cleanNode(child);
+                    if (c) frag.appendChild(c);
+                });
+                return frag;
+            }
+            const el = document.createElement(tag.toLowerCase());
+            if (tag === 'A') {
+                const href = node.getAttribute('href') || '';
+                if (/^https?:\/\//i.test(href)) {
+                    el.setAttribute('href', href);
+                    el.setAttribute('target', '_blank');
+                    el.setAttribute('rel', 'noopener noreferrer');
+                }
+            }
+            node.childNodes.forEach((child) => {
+                const c = cleanNode(child);
+                if (c) el.appendChild(c);
+            });
+            return el;
+        }
+        doc.body.childNodes.forEach((child) => {
+            const c = cleanNode(child);
+            if (c) target.appendChild(c);
+        });
     }
 
-    function addMessage(role, text) {
+    function addMessage(role, text, isSanitizedHtml = false) {
         if (!log) return null;
 
         const wrap = document.createElement('div');
@@ -78,7 +116,7 @@
 
         const bubble = document.createElement('div');
         bubble.className = 'ai-msg-bubble';
-        bubble.innerHTML = renderMarkdown(text);
+        appendSafeContent(bubble, text, isSanitizedHtml);
 
         wrap.append(avatar, bubble);
         log.append(wrap);
@@ -111,7 +149,7 @@
         if (sendBtn) sendBtn.disabled = true;
         if (input) input.value = '';
 
-        addMessage('user', message);
+        addMessage('user', message, false);
         const typing = showTyping();
 
         const { ok, data } = await App.request('/api/ai/chat', {
@@ -124,20 +162,20 @@
 
         if (!ok || !data) {
             addMessage('assistant',
-                'Maaf, couldn’t send the message. Please check your connection and try again.');
+                'Maaf, pesan gagal dikirim. Periksa koneksi internetmu lalu coba lagi.', false);
         } else if (data.ok) {
-            addMessage('assistant', data.content);
+            addMessage('assistant', data.content, true);
         } else {
             // Server already returns a plain-language, actionable explanation.
-            const wrap = addMessage('assistant', data.message || 'There was a problem.');
+            const wrap = addMessage('assistant', data.message || 'Terjadi kendala pada asisten AI.', false);
             if (data.status && data.status !== 'unknown') {
                 const link = document.createElement('a');
-                link.href = '/settings/ai';
-                link.textContent = 'Open AI Settings →';
+                link.href = '/pengaturan/ai';
+                link.textContent = 'Buka Pengaturan AI →';
                 link.className = 'ai-settings-link';
                 wrap?.querySelector('.ai-msg-bubble')?.append(link);
             }
-            App.toast(data.message || 'There was a problem with the AI.', 'error');
+            App.toast(data.message || 'Terjadi kendala pada asisten AI.', 'error');
         }
 
         busy = false;
@@ -147,6 +185,55 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         if (!panel) return;
+
+        // Resizer (drag to resize panel width, discrete CSP-safe data-width)
+        const resizer = document.getElementById('ai-resizer');
+        if (resizer) {
+            let startX = 0;
+            let startW = 0;
+            let isResizing = false;
+
+            resizer.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                isResizing = true;
+                startX = e.clientX;
+                startW = panel.getBoundingClientRect().width;
+                resizer.classList.add('is-active');
+                document.body.classList.add('ai-resizing');
+
+                const onMouseMove = (moveEv) => {
+                    if (!isResizing) return;
+                    const delta = startX - moveEv.clientX; // dragging leftwards increases width
+                    const targetW = Math.max(320, Math.min(window.innerWidth * 0.85, startW + delta));
+                    const step = Math.round(targetW / 20) * 20;
+                    const clamped = Math.max(320, Math.min(800, step));
+                    panel.setAttribute('data-width', String(clamped));
+                    try {
+                        localStorage.setItem('mr_ai_panel_w', String(clamped));
+                    } catch (_) {}
+                };
+
+                const onMouseUp = () => {
+                    if (!isResizing) return;
+                    isResizing = false;
+                    resizer.classList.remove('is-active');
+                    document.body.classList.remove('ai-resizing');
+                    document.removeEventListener('mousemove', onMouseMove);
+                    document.removeEventListener('mouseup', onMouseUp);
+                };
+
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+                e.preventDefault();
+            });
+
+            try {
+                const savedW = localStorage.getItem('mr_ai_panel_w');
+                if (savedW && !isNaN(Number(savedW))) {
+                    panel.setAttribute('data-width', savedW);
+                }
+            } catch (_) {}
+        }
 
         fab?.addEventListener('click', () => (isOpen() ? close() : open()));
         navToggle?.addEventListener('click', () => (isOpen() ? close() : open()));
@@ -158,16 +245,16 @@
 
         resetBtn?.addEventListener('click', async () => {
             const ok = await App.confirm({
-                title: 'Start a new conversation?',
-                message: 'All messages in this conversation will be deleted. This action cannot be undone.',
-                confirmText: 'Yes, start new',
+                title: 'Mulai percakapan baru?',
+                message: 'Semua pesan di percakapan ini akan dihapus. Tindakan ini tidak bisa dibatalkan.',
+                confirmText: 'Ya, mulai baru',
                 danger: true,
             });
             if (!ok) return;
 
             await App.request('/api/ai/reset', { method: 'POST', body: {} });
             if (log) log.innerHTML = '';
-            App.toast('Started a new conversation.', 'success');
+            App.toast('Percakapan baru dimulai.', 'success');
         });
 
         form?.addEventListener('submit', (e) => {
@@ -229,7 +316,7 @@
             row.innerHTML =
                 '<div class="ai-scan-row-head">' +
                     '<input type="checkbox" class="scan-check" checked aria-label="Pilih baris ini">' +
-                    '<select class="select scan-type" style="padding:4px 26px 4px 8px;font-size:.78rem">' +
+                    '<select class="select select-compact scan-type">' +
                         '<option value="expense">Pengeluaran</option>' +
                         '<option value="income">Pemasukan</option>' +
                     '</select>' +
@@ -237,14 +324,11 @@
                         '<i class="fa-solid fa-xmark"></i>' +
                     '</button>' +
                 '</div>' +
-                '<div class="grid-2" style="gap:6px">' +
-                    '<input type="text" inputmode="numeric" class="input scan-amount" ' +
-                        'style="padding:6px 10px;font-size:.82rem" aria-label="Nominal">' +
-                    '<input type="date" class="input scan-date" ' +
-                        'style="padding:6px 10px;font-size:.82rem" aria-label="Tanggal">' +
+                '<div class="grid-2 gap-1-5">' +
+                    '<input type="text" inputmode="numeric" class="input input-compact scan-amount" aria-label="Nominal">' +
+                    '<input type="date" class="input input-compact scan-date" aria-label="Tanggal">' +
                 '</div>' +
-                '<input type="text" class="input scan-desc" ' +
-                    'style="padding:6px 10px;font-size:.82rem" aria-label="Keterangan" placeholder="Keterangan">' +
+                '<input type="text" class="input input-compact scan-desc" aria-label="Keterangan" placeholder="Keterangan">' +
                 '<input type="hidden" class="scan-hint" value="">';
 
             row.querySelector('.scan-type').value = item.type === 'income' ? 'income' : 'expense';
@@ -367,11 +451,6 @@
             }
         });
     });
-
-        // Open automatically the first time, once, so the feature is discoverable.
-        if (!sessionStorage.getItem('mr_ai_seen')) {
-            sessionStorage.setItem('mr_ai_seen', '1');
-            setTimeout(open, 700);
-        }
+        // Do not auto-open chatbot on page load to respect user preferences.
     });
 })();

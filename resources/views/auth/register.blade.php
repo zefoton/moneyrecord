@@ -28,44 +28,44 @@
 
             <div class="field">
                 <label class="label" for="nama_lengkap">Nama Lengkap <span class="req">*</span></label>
-                <input type="text" id="nama_lengkap" name="nama_lengkap" class="input"
-                       value="{{ old('nama_lengkap') }}" required autocomplete="name" maxlength="50"
-                       @error('nama_lengkap') is-invalid @enderror>
+                <input type="text" id="nama_lengkap" name="nama_lengkap"
+                       class="input @error('nama_lengkap') is-invalid @enderror"
+                       value="{{ old('nama_lengkap') }}" required autocomplete="name" maxlength="50">
                 @error('nama_lengkap')<p class="field-error">{{ $message }}</p>@enderror
             </div>
 
             <div class="field">
                 <label class="label" for="username">Username <span class="req">*</span></label>
-                <input type="text" id="username" name="username" class="input"
+                <input type="text" id="username" name="username"
+                       class="input @error('username') is-invalid @enderror"
                        value="{{ old('username') }}" required autocomplete="username"
-                       pattern="[a-zA-Z0-9_.\-]{3,50}" maxlength="50"
-                       @error('username') is-invalid @enderror>
+                       pattern="[a-zA-Z0-9_.\-]{3,50}" maxlength="50">
                 @error('username')<p class="field-error">{{ $message }}</p>@enderror
             </div>
 
             <div class="field">
                 <label class="label" for="email">Email <span class="req">*</span></label>
-                <input type="email" id="email" name="email" class="input"
-                       value="{{ old('email') }}" required autocomplete="email" maxlength="100"
-                       @error('email') is-invalid @enderror>
+                <input type="email" id="email" name="email"
+                       class="input @error('email') is-invalid @enderror"
+                       value="{{ old('email') }}" required autocomplete="email" maxlength="100">
                 @error('email')<p class="field-error">{{ $message }}</p>@enderror
             </div>
 
             <div class="field">
                 <label class="label" for="no_tlpn">Nomor WhatsApp <span class="text-muted">(opsional)</span></label>
-                <input type="tel" id="no_tlpn" name="no_tlpn" class="input"
+                <input type="tel" id="no_tlpn" name="no_tlpn"
+                       class="input @error('no_tlpn') is-invalid @enderror"
                        value="{{ old('no_tlpn') }}" autocomplete="tel" maxlength="20"
-                       placeholder="0812xxxxxxxx"
-                       @error('no_tlpn') is-invalid @enderror>
+                       placeholder="0812xxxxxxxx">
                 @error('no_tlpn')<p class="field-error">{{ $message }}</p>@enderror
             </div>
 
             <div class="field">
                 <label class="label" for="password">Password <span class="req">*</span></label>
                 <div class="input-group">
-                    <input type="password" id="password" name="password" class="input"
-                           required autocomplete="new-password" minlength="8"
-                           @error('password') is-invalid @enderror>
+                    <input type="password" id="password" name="password"
+                           class="input @error('password') is-invalid @enderror"
+                           required autocomplete="new-password" minlength="8">
                     <button type="button" class="input-affix cursor-pointer" data-toggle-password="password"
                             aria-label="Tampilkan password">
                         <i class="fa-solid fa-eye" aria-hidden="true"></i>
@@ -98,7 +98,8 @@
             <div class="field">
                 <label class="checkbox">
                     <input type="checkbox" name="agree_terms" value="1" required
-                           @checked(old('agree_terms')) @error('agree_terms') is-invalid @enderror>
+                           class="@error('agree_terms') is-invalid @enderror"
+                           @checked(old('agree_terms'))>
                     <span class="text-sm">
                         Saya menyetujui
                         <a href="{{ route('legal.terms') }}" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a>
@@ -126,18 +127,6 @@
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
-    // Password visibility toggles
-    document.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-toggle-password]');
-        if (!btn) return;
-        var input = document.getElementById(btn.dataset.togglePassword);
-        if (!input) return;
-        var show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.innerHTML = '<i class="fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye') + '" aria-hidden="true"></i>';
-        btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
-    });
-
     // Strength meter (purely advisory)
     var pw = document.getElementById('password');
     var meter = document.getElementById('pw-strength');

@@ -30,6 +30,12 @@ final class Money
             : "{$sign}{$formatted} {$symbol}";
     }
 
+    /** Active currency symbol (e.g. "Rp", "$") for form input affixes. */
+    public static function symbol(): string
+    {
+        return CurrencyCatalog::active()['symbol'];
+    }
+
     /** Compact form for chart axes: 1_500_000 -> "1,5 jt". */
     public static function compact(int|float|string|null $amount): string
     {

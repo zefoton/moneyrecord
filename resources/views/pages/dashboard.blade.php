@@ -2,51 +2,45 @@
 
 @section('title', 'Dashboard')
 @section('page-title', 'Dashboard')
-@section('page-subtitle', 'Ringkasan keuanganmu bulan ' . \App\Support\Tanggal::bulan($bulan))
+@section('page-subtitle', 'Ringkasan keuangan: ' . $labelPeriode)
 
 @section('content')
 
 @include('partials.announcement-banner')
 
-{{-- ---------- Month switcher ---------- --}}
-<div class="flex items-center justify-between gap-3 flex-wrap mb-4">
-    <div class="flex items-center gap-2">
-        @if (\App\Support\Tanggal::pilihanBulan(1, $bulan->subMonth())[0]['value'] !== $bulan->format('Y-m'))
-            <a href="{{ route('dashboard', ['bulan' => $bulan->subMonth()->format('Y-m')]) }}"
-               class="btn btn-secondary btn-icon btn-sm" aria-label="Bulan sebelumnya" rel="prev">
-                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-            </a>
+{{-- ---------- Date Range Filter & Asset Picker Toolbar ---------- --}}
+<div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+    <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2 flex-wrap">
+        @if(request('chart'))
+            <input type="hidden" name="chart" value="{{ request('chart') }}">
         @endif
-
-        <label class="sr-only" for="bulan-filter">Pilih bulan</label>
-        <select id="bulan-filter" class="select input-auto-sm"
-                data-on-change="navigate"
-                data-navigate-url="{{ route('dashboard') }}?bulan=">
-            @foreach ($pilihanBulan as $opsi)
-                <option value="{{ $opsi['value'] }}" @selected($opsi['value'] === $bulan->format('Y-m'))>
-                    {{ $opsi['label'] }}
-                </option>
-            @endforeach
-        </select>
-
-        @if ($bulan->format('Y-m') !== now()->format('Y-m'))
-            <a href="{{ route('dashboard', ['bulan' => now()->format('Y-m')]) }}" class="btn btn-ghost btn-sm">
-                Bulan ini
-            </a>
-        @endif
-    </div>
+        <div class="flex items-center gap-1.5">
+            <label for="filter-from" class="text-xs font-semibold text-muted">Dari</label>
+            <input type="date" id="filter-from" name="from" value="{{ $dari->format('Y-m-d') }}" class="input input-sm">
+        </div>
+        <div class="flex items-center gap-1.5">
+            <label for="filter-to" class="text-xs font-semibold text-muted">Sampai</label>
+            <input type="date" id="filter-to" name="to" value="{{ $sampai->format('Y-m-d') }}" class="input input-sm">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-filter" aria-hidden="true"></i>
+            <span>Terapkan</span>
+        </button>
+        <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm" title="Kembali ke Bulan Ini">
+            Bulan Ini
+        </a>
+    </form>
 
     <button type="button" class="btn btn-secondary btn-sm"
             data-open-modal="asset-picker"
             aria-haspopup="dialog">
         <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-        Pilih Aset ({{ $aset->count() }})
+        <span>Pilih Aset ({{ $aset->count() }})</span>
     </button>
 </div>
 
-{{-- ---------- Stat tiles ---------- --}}
-{{-- is-bento: the balance tile spans two columns so it anchors the row. --}}
-<div class="stat-grid is-bento mb-4">
+{{-- ---------- Stat tiles (4 columns with real data sparklines) ---------- --}}
+<div class="stat-grid stat-grid-4 mb-4">
     <div class="stat stat-brand">
         <div class="stat-label">
             <span class="stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
@@ -60,6 +54,7 @@
                 dari {{ $aset->count() }} aset
             @endif
         </p>
+        {!! \App\Support\SvgChart::sparkline($sparklines['saldo'] ?? [], 'brand') !!}
     </div>
 
     <div class="stat stat-income">
@@ -68,7 +63,8 @@
             Pemasukan
         </div>
         <p class="stat-value amount-income">{{ \App\Support\Money::rupiah($ringkasan['income']) }}</p>
-        <p class="stat-meta">{{ \App\Support\Tanggal::bulan($bulan) }}</p>
+        <p class="stat-meta">{{ $labelPeriode }}</p>
+        {!! \App\Support\SvgChart::sparkline($sparklines['income'] ?? [], 'income') !!}
     </div>
 
     <div class="stat stat-expense">
@@ -77,7 +73,8 @@
             Pengeluaran
         </div>
         <p class="stat-value amount-expense">{{ \App\Support\Money::rupiah($ringkasan['expense']) }}</p>
-        <p class="stat-meta">{{ \App\Support\Tanggal::bulan($bulan) }}</p>
+        <p class="stat-meta">{{ $labelPeriode }}</p>
+        {!! \App\Support\SvgChart::sparkline($sparklines['expense'] ?? [], 'expense') !!}
     </div>
 
     <div class="stat {{ $ringkasan['net'] >= 0 ? 'stat-income' : 'stat-expense' }}">
@@ -95,6 +92,7 @@
                 <span class="amount-expense">Defisit</span>
             @endif
         </p>
+        {!! \App\Support\SvgChart::sparkline($sparklines['net'] ?? [], $ringkasan['net'] >= 0 ? 'income' : 'expense') !!}
     </div>
 </div>
 
@@ -166,19 +164,24 @@
     @endforeach
 </div>
 
-{{-- ---------- Charts ---------- --}}
+{{-- ---------- Full-Width Cashflow Trend Chart ---------- --}}
 @php $chartType = request('chart', 'bar'); @endphp
-<div class="grid-2 mb-4">
-    <div class="card">
-        <div class="card-head">
-            <div>
-                <h2 class="font-semibold">Pemasukan vs Pengeluaran</h2>
-                <span class="text-xs text-subtle">{{ \App\Support\Tanggal::bulan($bulan) }}</span>
-            </div>
-            @include('partials.chart-type-switch', ['chart' => $chartType])
+<div class="card mb-4">
+    <div class="card-head">
+        <div>
+            <h2 class="font-semibold">{{ in_array($chartType, ['line', 'area']) ? 'Tren Arus Kas Harian' : 'Pemasukan vs Pengeluaran' }}</h2>
+            <span class="text-xs text-subtle">{{ $labelPeriode }}</span>
         </div>
-        <div class="card-body">
-            <div class="chart-canvas">
+        @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'dash-arus'])
+    </div>
+    <div class="card-body">
+        <div class="chart-canvas">
+            @if (in_array($chartType, ['line', 'area']) && !empty($chartArusKas))
+                @include('partials.chart', [
+                    'rows' => $chartArusKas,
+                    'type' => $chartType,
+                ])
+            @else
                 @include('partials.chart', [
                     'rows' => [
                         ['label' => 'Pemasukan', 'value' => (int) $ringkasan['income']],
@@ -186,17 +189,20 @@
                     ],
                     'type' => $chartType === 'pie' ? 'pie' : $chartType,
                 ])
-            </div>
+            @endif
         </div>
     </div>
+</div>
 
+{{-- ---------- Categories + Assets Section ---------- --}}
+<div class="grid-2 mb-4">
     <div class="card">
         <div class="card-head">
             <div>
                 <h2 class="font-semibold">Kategori Pengeluaran</h2>
                 <span class="text-xs text-subtle">{{ $jumlahKategori }} kategori</span>
             </div>
-            @include('partials.chart-type-switch', ['chart' => $chartType])
+            @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'dash-kat'])
         </div>
         <div class="card-body">
             @if ($perKategori->isEmpty())
@@ -218,10 +224,7 @@
             @endif
         </div>
     </div>
-</div>
 
-{{-- ---------- Assets + recent transactions ---------- --}}
-<div class="grid-2">
     <div class="card">
         <div class="card-head">
             <h2 class="font-semibold">Aset Keuangan Kamu</h2>
@@ -230,7 +233,7 @@
             </a>
         </div>
         <div class="card-body">
-            @if ($aset->isEmpty())
+            @if ($semuaAset->isEmpty())
                 <div class="empty">
                     <span class="empty-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
                     <p class="empty-title">Belum ada aset</p>
@@ -239,26 +242,51 @@
                 </div>
             @else
                 <div class="grid-2">
-                    @foreach ($aset as $item)
-                        <div class="card card-pad card-hover no-shadow">
-                            <p class="text-sm text-muted truncate">{{ $item->name }}</p>
-                            <p class="amount text-lg mt-1 {{ $item->balance < 0 ? 'text-expense' : 'text-neutral' }}">
-                                {{ \App\Support\Money::rupiah($item->balance) }}
-                            </p>
+                    <div class="card card-pad card-hover no-shadow relative overflow-hidden flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-sm font-semibold text-muted">Total Saldo</span>
+                                <span class="stat-icon stat-icon-sm"><i class="fa-solid fa-wallet text-brand" aria-hidden="true"></i></span>
+                            </div>
+                            <p class="amount text-xl font-bold">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
+                            <p class="text-xs text-muted mt-1">{{ $aset->count() }} aset aktif terpilih</p>
                         </div>
-                    @endforeach
+                    </div>
+
+                    <div class="card card-pad card-hover no-shadow relative overflow-hidden flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-sm font-semibold text-muted">Pilih Aset</span>
+                                <span class="stat-icon stat-icon-sm"><i class="fa-solid fa-layer-group text-brand" aria-hidden="true"></i></span>
+                            </div>
+                            <p class="text-sm text-muted">Atur aset yang dihitung dalam ringkasan keuangan.</p>
+                        </div>
+                        <div class="mt-3 flex items-center gap-2">
+                            <button type="button" class="btn btn-secondary btn-sm flex-1"
+                                    data-open-modal="asset-picker"
+                                    aria-haspopup="dialog">
+                                <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                                Pilih Aset ({{ $aset->count() }})
+                            </button>
+                            <a href="{{ route('assets.index') }}" class="btn btn-ghost btn-sm btn-icon" title="Kelola Aset" aria-label="Kelola Aset">
+                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </div>
                 </div>
             @endif
         </div>
     </div>
+</div>
 
-    <div class="card">
-        <div class="card-head">
-            <h2 class="font-semibold">Transaksi Terbaru</h2>
-            <a href="{{ route('history.index') }}" class="btn btn-ghost btn-sm">
-                Semua <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-            </a>
-        </div>
+{{-- ---------- Recent Transactions Card ---------- --}}
+<div class="card">
+    <div class="card-head">
+        <h2 class="font-semibold">Transaksi Terbaru</h2>
+        <a href="{{ route('history.index') }}" class="btn btn-ghost btn-sm">
+            Semua <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
         <div class="card-body">
             @if ($transaksiTerbaru->isEmpty())
                 <div class="empty">
@@ -301,7 +329,6 @@
             @endif
         </div>
     </div>
-</div>
 
 {{-- ---------- Asset picker modal ---------- --}}
 <div class="modal-backdrop" id="asset-picker" hidden>

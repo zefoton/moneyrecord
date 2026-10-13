@@ -19,7 +19,7 @@ return new class extends Migration
             $table->boolean('enabled')->default(false);
             $table->text('bot_token')->nullable();              // ENCRYPTED
             $table->string('bot_username')->nullable();
-            $table->string('chat_id', 64)->nullable();           // ENCRYPTED
+            $table->text('chat_id')->nullable();                 // ENCRYPTED
             $table->enum('status', ['unknown', 'ok', 'missing_token', 'invalid_token', 'not_configured', 'chat_not_found', 'network_error'])->default('unknown');
             $table->text('status_message')->nullable();
             $table->timestamp('status_checked_at')->nullable();

@@ -27,9 +27,10 @@
                     </a>
                 @endif
 
+                @php $statusLabels = ['new' => 'Baru', 'read' => 'Dibaca', 'done' => 'Selesai']; @endphp
                 <p class="sys-log-meta text-muted mt-4 mb-0">
                     IP {{ $report->ip ?: '—' }}
-                    · Status awal <span class="role-pill role-user">{{ $report->status }}</span>
+                    · Status <span class="role-pill role-user">{{ $statusLabels[$report->status] ?? ucfirst($report->status) }}</span>
                 </p>
             </div>
         </div>
@@ -64,25 +65,25 @@
 
                 <div class="flex sys-tight">
                     @if ($report->status !== 'done')
-                        <form method="POST" action="{{ route('admin.feedback.done', $report) }}">
+                        <form method="POST" action="{{ route('admin.feedback.done', $report) }}"
+                              data-confirm="Tandai laporan ini selesai tanpa balasan?"
+                              data-confirm-title="Tutup laporan"
+                              data-confirm-text="Ya, selesai"
+                              data-confirm-danger="true">
                             @csrf
                             @method('PUT')
-                            <button type="submit" class="btn btn-secondary btn-sm"
-                                    data-confirm="Tandai laporan ini selesai tanpa balasan?"
-                                    data-confirm-title="Tutup laporan"
-                                    data-confirm-text="Ya, selesai"
-                                    data-confirm-danger="true">
+                            <button type="submit" class="btn btn-secondary btn-sm">
                                 <i class="fa-solid fa-check" aria-hidden="true"></i> Tandai Selesai
                             </button>
                         </form>
                     @else
-                        <form method="POST" action="{{ route('admin.feedback.reopen', $report) }}">
+                        <form method="POST" action="{{ route('admin.feedback.reopen', $report) }}"
+                              data-confirm="Buka kembali laporan ini untuk ditindaklanjuti?"
+                              data-confirm-title="Buka kembali"
+                              data-confirm-text="Ya, buka">
                             @csrf
                             @method('PUT')
-                            <button type="submit" class="btn btn-ghost btn-sm"
-                                    data-confirm="Buka kembali laporan ini untuk ditindaklanjuti?"
-                                    data-confirm-title="Buka kembali"
-                                    data-confirm-text="Ya, buka">
+                            <button type="submit" class="btn btn-ghost btn-sm">
                                 <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Buka Kembali
                             </button>
                         </form>

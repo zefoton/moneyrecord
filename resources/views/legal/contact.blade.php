@@ -17,7 +17,7 @@
 
 <header class="help-topbar">
     <div class="help-topbar-inner">
-        <a href="{{ route('landing') }}" class="help-brand">
+        <a href="{{ auth()->check() ? route('dashboard') : route('landing') }}" class="help-brand">
             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
             <span>Kembali</span>
         </a>
@@ -30,7 +30,7 @@
 
 <main class="help-wrap help-wrap-narrow">
     <h1 class="help-h1">Hubungi Kami</h1>
-    <p class="help-lead">Punya pertanyaan, Bug, atau permintaan? Jangan sungkan menghubungi kami.</p>
+    <p class="help-lead">Punya pertanyaan, laporan bug, atau masukan? Jangan sungkan menghubungi kami.</p>
 
     <section class="help-section">
         <h2>Pertanyaan umum</h2>

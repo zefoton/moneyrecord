@@ -127,7 +127,7 @@ class AnalyticsController extends Controller
                 $bucket = $key;
                 $count = 1;
                 $last = $time;
-            } elseif ($last !== null && $time->diffInMinutes($last) > VisitService::SESSION_GAP_MINUTES) {
+            } elseif ($last !== null && $last->diffInMinutes($time) > VisitService::SESSION_GAP_MINUTES) {
                 $sessions++;
                 if ($count === 1) {
                     $singles++;

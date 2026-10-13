@@ -14,9 +14,9 @@
 
         <div class="field">
             <label class="label" for="name">Nama Aset <span class="req">*</span></label>
-            <input type="text" id="name" name="name" class="input" required maxlength="100"
+            <input type="text" id="name" name="name" class="input @error('name') is-invalid @enderror" required maxlength="100"
                    placeholder="Contoh: BCA Tabungan"
-                   value="{{ old('name') }}" @error('name') is-invalid @enderror>
+                   value="{{ old('name') }}">
             @error('name')<p class="field-error">{{ $message }}</p>@enderror
         </div>
 

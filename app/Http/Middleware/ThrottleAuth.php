@@ -58,10 +58,14 @@ class ThrottleAuth
             foreach ($keys as $key) {
                 RateLimiter::hit($key, $decaySeconds);
             }
-        } elseif ($isLogin) {
+        } elseif ($isLogin && \Illuminate\Support\Facades\Auth::check()) {
             // A correct password clears the identity bucket, so a user who
             // fumbles a few times is never locked out by their own typos.
             RateLimiter::clear($keys[0]);
+        } elseif (! $isLogin) {
+            foreach ($keys as $key) {
+                RateLimiter::hit($key, $decaySeconds);
+            }
         }
 
         $response->headers->set(

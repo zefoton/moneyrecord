@@ -102,6 +102,17 @@ class DebtController extends Controller
         ]);
     }
 
+    public function edit(Request $request, Debt $debt): View
+    {
+        abort_unless($debt->user_id === $request->user()->id, 404);
+
+        return view('pages.debts.form', [
+            'debt'   => $debt,
+            'aset'   => $request->user()->assets,
+            'kontak' => $request->user()->contacts,
+        ]);
+    }
+
     public function update(Request $request, Debt $debt): RedirectResponse
     {
         abort_unless($debt->user_id === $request->user()->id, 404);

@@ -24,7 +24,7 @@
     </div>
 
     <div class="grid-2">
-        @foreach ([['Pemasukan', $income, 'income', 'fa-arrow-trend-up'], ['Pengeluaran', $expense, 'expense', 'fa-arrow-trend-down']] as [$title, $list, $type, $icon])
+        @foreach ([['Pemasukan', $income, 'income', 'fa-solid fa-arrow-trend-up'], ['Pengeluaran', $expense, 'expense', 'fa-solid fa-arrow-trend-down']] as [$title, $list, $type, $icon])
             <div class="card">
                 <div class="card-head">
                     <h2 class="font-semibold">
@@ -47,7 +47,7 @@
                                     data-cat-type="{{ $cat->type }}"
                                     data-cat-icon="{{ $cat->icon }}"
                                     data-cat-color="{{ $cat->color }}"
-                                    data-cat-usage="{{ $cat->transactions()->count() }}">
+                                    data-cat-usage="{{ $cat->transactions_count ?? $cat->transactions()->count() }}">
                                     <div class="flex items-center gap-2">
                                         <span class="cat-chip cc-{{ str_replace('#', '', $cat->color) }}" data-cat-chip>
                                             <i class="{{ $cat->icon ?: ($cat->type === 'income' ? 'fa-solid fa-coins' : 'fa-solid fa-cart-shopping') }}" aria-hidden="true"></i>
@@ -70,7 +70,7 @@
                                         </form>
                                     </div>
                                     <p class="text-xs text-subtle">
-                                        {{ $cat->transactions()->count() }} transaksi
+                                        {{ $cat->transactions_count ?? $cat->transactions()->count() }} transaksi
                                     </p>
                                 </li>
                             @endforeach
@@ -220,16 +220,23 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function wireModal(modal) {
+    function refreshModalState(modal) {
         const grid = modal.querySelector('[data-cat-icon-grid]');
         const typeSel = modal.querySelector('[data-cat-switch-type]');
         const iconInput = modal.querySelector('[data-cat-icon-input]');
         const colorInput = modal.querySelector('[data-cat-color-input]');
+        iconButtons(grid, ICONS[typeSel.value] || ICONS.expense, { active: iconInput.value });
+        paintSwatches(modal, colorInput.value);
+    }
 
-        function rebuildIcons() {
-            const active = iconInput.value;
-            iconButtons(grid, ICONS[typeSel.value] || ICONS.expense, {active: active});
-        }
+    function wireModal(modal) {
+        if (!modal || modal.dataset.wired === '1') return;
+        modal.dataset.wired = '1';
+
+        const grid = modal.querySelector('[data-cat-icon-grid]');
+        const typeSel = modal.querySelector('[data-cat-switch-type]');
+        const iconInput = modal.querySelector('[data-cat-icon-input]');
+        const colorInput = modal.querySelector('[data-cat-color-input]');
 
         grid.addEventListener('click', function (e) {
             const b = e.target.closest('[data-icon]');
@@ -250,16 +257,16 @@ document.addEventListener('DOMContentLoaded', function () {
         typeSel.addEventListener('change', function () {
             const first = ICONS[typeSel.value] && ICONS[typeSel.value][0];
             if (first) iconInput.value = first;
-            rebuildIcons();
+            refreshModalState(modal);
         });
 
-        rebuildIcons();
-        paintSwatches(modal, colorInput.value);
+        refreshModalState(modal);
     }
 
-    // wire once the create modal exists
     const create = document.getElementById('category-create');
+    const edit = document.getElementById('category-edit');
     if (create) wireModal(create);
+    if (edit) wireModal(edit);
 
     document.addEventListener('click', function (e) {
         const btn = e.target.closest('[data-edit-cat]');
@@ -277,7 +284,7 @@ document.addEventListener('DOMContentLoaded', function () {
         iconInput.value = row.dataset.catIcon || (ICONS[row.dataset.catType] || ICONS.expense)[0];
         colorInput.value = row.dataset.catColor || COLORS[0];
 
-        wireModal(modal);
+        refreshModalState(modal);
 
         window.MoneyRecord.openModal(modal);
     });

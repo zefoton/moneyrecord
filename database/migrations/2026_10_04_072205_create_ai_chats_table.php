@@ -43,6 +43,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('receipt_scans');
         Schema::dropIfExists('ai_chats');
     }
 };

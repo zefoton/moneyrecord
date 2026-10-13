@@ -15,12 +15,35 @@ class AssetController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $semuaAset = $user->assets()->withCount('transactions')->get();
+        $totalSaldo = $semuaAset->sum(fn (Asset $a) => (float) $a->balance);
+
+        // Daily trend / history of balance for the area chart (last 30 days)
+        $dari = \Carbon\CarbonImmutable::now()->subDays(29)->startOfDay();
+        $sampai = \Carbon\CarbonImmutable::now()->endOfDay();
+        $spark = \App\Support\Statistik::sparklineHarian($user, $dari, $sampai, $semuaAset);
+        $chartSaldo = [];
+        $cursor = $dari->copy();
+        foreach ($spark['saldo'] as $i => $val) {
+            $chartSaldo[] = [
+                'label' => \App\Support\Tanggal::pendek($cursor),
+                'value' => (int) $val,
+            ];
+            $cursor = $cursor->addDay();
+        }
+
+        $viewMode = $request->query('view', session('assets_view', 'grid'));
+        if ($request->has('view')) {
+            session(['assets_view' => $viewMode]);
+        }
 
         return view('pages.assets', [
-            'aset'       => $user->assets()->withCount('transactions')->get(),
+            'aset'       => $semuaAset,
             'jenisAset'  => AssetType::cases(),
-            'totalSaldo' => $user->assets->sum(fn (Asset $a) => (float) $a->balance),
+            'totalSaldo' => $totalSaldo,
             'terpilih'   => session('selected_assets', []),
+            'chartSaldo' => $chartSaldo,
+            'viewMode'   => in_array($viewMode, ['grid', 'list'], true) ? $viewMode : 'grid',
         ]);
     }
 

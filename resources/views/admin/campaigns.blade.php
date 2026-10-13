@@ -56,11 +56,20 @@
                                                 'sent' => 'badge-income',
                                                 'failed' => 'badge-expense',
                                                 'queued', 'sending' => 'badge-warning',
-                                                'cancelled' => '',
-                                                default => '',
+                                                'cancelled' => 'badge-neutral',
+                                                default => 'badge-neutral',
+                                            };
+                                            $statusLabel = match ($campaign->status) {
+                                                'draft' => 'Draf',
+                                                'queued' => 'Dalam Antrean',
+                                                'sending' => 'Mengirim',
+                                                'sent' => 'Terkirim',
+                                                'failed' => 'Gagal',
+                                                'cancelled' => 'Dibatalkan',
+                                                default => ucfirst($campaign->status),
                                             };
                                         @endphp
-                                        <span class="badge {{ $statusBadge }}">{{ ucfirst($campaign->status) }}</span>
+                                        <span class="badge {{ $statusBadge }}">{{ $statusLabel }}</span>
                                     </td>
                                     <td class="num">{{ $campaign->sent_count }}</td>
                                     <td class="num">{{ $campaign->failed_count }}</td>

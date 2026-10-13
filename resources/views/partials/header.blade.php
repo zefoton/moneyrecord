@@ -22,12 +22,11 @@
                    @if(request()->routeIs('transactions.index')) list="transaction-suggestions" @endif>
         </form>
 
-        {{-- AI button: desktop lives in the navbar, mobile uses the FAB --}}
-        @if($aiReady ?? false)
-            <button type="button" class="btn btn-secondary btn-sm header-ai-btn" id="ai-toggle"
-                    aria-label="Buka asisten AI" aria-expanded="false">
-                <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
-                <span class="header-ai-label">Asisten AI</span>
+        {{-- AI button: desktop lives in the navbar (icon only), mobile uses the FAB --}}
+        @if($aiEnabled ?? ($aiState['enabled'] ?? true))
+            <button type="button" class="btn btn-secondary btn-icon header-ai-btn" id="ai-toggle"
+                    aria-label="Buka asisten AI" title="Asisten AI" aria-expanded="false">
+                <i class="fa-solid fa-wand-magic-sparkles text-brand" aria-hidden="true"></i>
             </button>
         @endif
 
@@ -47,7 +46,7 @@
                 <i class="fa-solid fa-chevron-down header-avatar-caret" aria-hidden="true"></i>
             </button>
 
-            <div class="user-menu-panel" id="user-menu-panel" role="menu" hidden>
+            <div class="user-menu-panel" id="user-menu-panel" data-user-menu-panel role="menu" hidden>
                 <p class="user-menu-head">
                     <strong class="truncate">{{ auth()->user()->nama_lengkap }}</strong>
                     <span class="text-xs text-muted truncate">{{ auth()->user()->email }}</span>
@@ -56,14 +55,23 @@
                     <i class="fa-solid fa-user" aria-hidden="true"></i>
                     Profil
                 </a>
-                <div class="user-menu-item" role="menuitem">
-                    <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
-                    <span>Tema</span>
-                    <button type="button" class="btn btn-secondary btn-sm user-menu-theme-btn" data-theme-toggle
-                            aria-label="Ganti tema terang/gelap">
-                        <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
-                        <span data-theme-label>Terang</span>
-                    </button>
+                <div class="user-menu-item user-menu-theme-row" role="menuitem">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                        <span>Tema</span>
+                    </div>
+                    <div class="theme-pill-group" role="group" aria-label="Pilih tema">
+                        <button type="button" class="theme-pill-btn" data-theme-set="light" data-theme-toggle
+                                aria-label="Mode Terang" title="Mode Terang">
+                            <i class="fa-solid fa-sun" aria-hidden="true"></i>
+                            <span>Terang</span>
+                        </button>
+                        <button type="button" class="theme-pill-btn" data-theme-set="dark"
+                                aria-label="Mode Gelap" title="Mode Gelap">
+                            <i class="fa-solid fa-moon" aria-hidden="true"></i>
+                            <span>Gelap</span>
+                        </button>
+                    </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf

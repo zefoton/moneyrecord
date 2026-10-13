@@ -88,9 +88,34 @@
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('trx-form');
     const container = document.getElementById('rows-container');
     const template = document.getElementById('row-template');
-    if (!container || !template) return;
+
+    // Type <-> fields: transfers need a destination, not a category.
+    function syncType(scope) {
+        if (!scope) return;
+        const type = scope.querySelector('select[name="type"], select[name$="[type]"]');
+        if (!type) return;
+        const isTransfer = type.value === 'transfer';
+        scope.querySelectorAll('[data-when-transfer]').forEach(function (el) { el.hidden = !isTransfer; });
+        scope.querySelectorAll('[data-when-not-transfer]').forEach(function (el) { el.hidden = isTransfer; });
+        if (window.MoneyRecord && typeof window.MoneyRecord.filterCategoriesForType === 'function') {
+            window.MoneyRecord.filterCategoriesForType(type);
+        }
+    }
+
+    if (!container || !template) {
+        if (form) {
+            syncType(form);
+            form.addEventListener('change', function (e) {
+                if (e.target.matches('select[name="type"], select[name$="[type]"]')) {
+                    syncType(form);
+                }
+            });
+        }
+        return;
+    }
 
     const counter = document.getElementById('row-count');
     const sameAsFirst = document.getElementById('same-as-first');
@@ -115,12 +140,12 @@ document.addEventListener('DOMContentLoaded', function () {
         container.appendChild(row);
 
         // "Same as first row" mirrors the primary asset + category.
-        if (fromLast) {
+        if (fromLast || sameAsFirst?.checked) {
             const source = container.querySelectorAll('.trx-row');
-            const src = source[source.length - 2];
+            const src = fromLast ? source[source.length - 2] : source[0];
             const dst = source[source.length - 1];
             if (src && dst) {
-                ['asset_id', 'category_id'].forEach(function (name) {
+                ['type', 'asset_id', 'category_id'].forEach(function (name) {
                     const s = src.querySelector('[name$="[' + name + ']"]');
                     const d = dst.querySelector('[name$="[' + name + ']"]');
                     if (s && d) d.value = s.value;
@@ -128,6 +153,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
+        syncType(row);
         renumber();
     }
 
@@ -140,15 +166,6 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.closest('.trx-row').remove();
         renumber();
     });
-
-    // Type <-> fields: transfers need a destination, not a category.
-    function syncType(scope) {
-        const type = scope.querySelector('[name$="[type]"]');
-        if (!type) return;
-        const isTransfer = type.value === 'transfer';
-        scope.querySelectorAll('[data-when-transfer]').forEach(function (el) { el.hidden = !isTransfer; });
-        scope.querySelectorAll('[data-when-not-transfer]').forEach(function (el) { el.hidden = isTransfer; });
-    }
 
     container.addEventListener('change', function (e) {
         if (!e.target.matches('[name$="[type]"]')) return;

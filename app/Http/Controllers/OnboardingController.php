@@ -165,15 +165,15 @@ class OnboardingController extends Controller
             'expense'  => ['required', 'array', 'min:1'],
             'expense.*' => ['string', 'max:60'],
         ], [
-            'income'   => 'kategori pemasukan',
-            'income.*' => 'kategori pemasukan',
-            'expense'  => 'kategori pengeluaran',
-            'expense.*' => 'kategori pengeluaran',
-        ], [
             'income.required'  => 'Isi minimal satu kategori pemasukan.',
             'expense.required' => 'Isi minimal satu kategori pengeluaran.',
             'income.min'       => 'Isi minimal satu kategori pemasukan.',
             'expense.min'      => 'Isi minimal satu kategori pengeluaran.',
+        ], [
+            'income'   => 'kategori pemasukan',
+            'income.*' => 'kategori pemasukan',
+            'expense'  => 'kategori pengeluaran',
+            'expense.*' => 'kategori pengeluaran',
         ]);
 
         $created = DB::transaction(function () use ($user, $data) {

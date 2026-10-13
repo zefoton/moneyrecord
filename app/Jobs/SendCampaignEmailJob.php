@@ -52,23 +52,28 @@ class SendCampaignEmailJob implements ShouldQueue
         $recipient->save();
 
         DB::transaction(function () use ($campaign, $result) {
-            $campaign->lockForUpdate();
+            $locked = Campaign::query()->whereKey($campaign->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return;
+            }
 
             if ($result['ok']) {
-                $campaign->sent_count++;
+                $locked->sent_count++;
             } else {
-                $campaign->failed_count++;
+                $locked->failed_count++;
             }
 
-            $campaign->save();
-
-            if ($campaign->sent_count + $campaign->failed_count >= $campaign->total_recipients) {
-                $campaign->status = $campaign->sent_count > 0
+            if (
+                $locked->status !== Campaign::STATUS_CANCELLED
+                && ($locked->sent_count + $locked->failed_count >= $locked->total_recipients)
+            ) {
+                $locked->status = $locked->sent_count > 0
                     ? Campaign::STATUS_SENT
                     : Campaign::STATUS_FAILED;
-                $campaign->sent_at = $campaign->sent_at ?? now();
-                $campaign->save();
+                $locked->sent_at = $locked->sent_at ?? now();
             }
+
+            $locked->save();
         });
     }
 }

@@ -13,7 +13,7 @@
                 </span>
                 <div class="min-0">
                     <p class="font-semibold truncate">{{ $user->nama_lengkap }}</p>
-                    <p class="text-sm text-muted truncate">@{{ $user->username }}</p>
+                    <p class="text-sm text-muted truncate">{{ '@'.$user->username }}</p>
                 </div>
             </div>
 
@@ -46,25 +46,40 @@
 
                 <div class="field">
                     <label class="label" for="current_password">Password Lama <span class="req">*</span></label>
-                    <input type="password" id="current_password" name="current_password" class="input"
-                           required autocomplete="current-password"
-                           @error('current_password') is-invalid @enderror>
+                    <div class="input-group">
+                        <input type="password" id="current_password" name="current_password"
+                               class="input @error('current_password') is-invalid @enderror"
+                               required autocomplete="current-password">
+                        <button type="button" class="input-affix cursor-pointer" data-toggle-password="current_password" aria-label="Tampilkan password lama">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     @error('current_password')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
 
                 <div class="field">
                     <label class="label" for="new_password">Password Baru <span class="req">*</span></label>
-                    <input type="password" id="new_password" name="password" class="input"
-                           required minlength="8" autocomplete="new-password"
-                           @error('password') is-invalid @enderror>
+                    <div class="input-group">
+                        <input type="password" id="new_password" name="password"
+                               class="input @error('password') is-invalid @enderror"
+                               required minlength="8" autocomplete="new-password">
+                        <button type="button" class="input-affix cursor-pointer" data-toggle-password="new_password" aria-label="Tampilkan password baru">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <p class="field-hint">Minimal 8 karakter. Gabungan huruf, angka, dan simbol lebih kuat.</p>
                     @error('password')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
 
                 <div class="field">
                     <label class="label" for="new_password_confirmation">Konfirmasi Password Baru <span class="req">*</span></label>
-                    <input type="password" id="new_password_confirmation" name="password_confirmation" class="input"
-                           required minlength="8" autocomplete="new-password">
+                    <div class="input-group">
+                        <input type="password" id="new_password_confirmation" name="password_confirmation" class="input"
+                               required minlength="8" autocomplete="new-password">
+                        <button type="button" class="input-affix cursor-pointer" data-toggle-password="new_password_confirmation" aria-label="Tampilkan konfirmasi password">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary">

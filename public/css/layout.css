@@ -152,13 +152,15 @@
 .header-ai-btn i { color: var(--brand-600); }
 
 .header-avatar {
-    width: 36px; height: 36px; flex-shrink: 0;
-    display: grid; place-items: center;
+    min-width: 36px; height: 36px; padding: 0 11px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     border-radius: var(--radius-pill);
     background: var(--graphite);
-    color: #fff; font-weight: 500; font-size: .9rem;
+    color: #fff; font-weight: 600; font-size: .88rem;
+    transition: background-color .16s var(--ease), transform .12s var(--ease);
 }
-.header-avatar:hover { color: #fff; background: #000; }
+.header-avatar .header-avatar-caret { color: rgba(255, 255, 255, .75); }
+.header-avatar:hover { color: #fff; background: #1e293b; }
 
 /* ============================================================ footer */
 .app-footer {

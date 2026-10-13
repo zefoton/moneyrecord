@@ -13,13 +13,6 @@
     <meta name="theme-color" content="#000000">
     <meta name="color-scheme" content="dark">
 
-    {{-- PWA / installability --}}
-    <link rel="manifest" href="{{ route('manifest') }}">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Money Record">
-    <link rel="apple-touch-icon" href="{{ asset('logo/logo-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 
     {{-- Design system --}}

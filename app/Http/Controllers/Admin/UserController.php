@@ -160,12 +160,13 @@ class UserController extends Controller
             'email'        => ['required', 'email:rfc', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
             'no_tlpn'      => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'role'         => ['sometimes', Rule::in([UserRole::User->value, UserRole::Admin->value])],
-        ], [], [
-            'nama_lengkap' => 'nama lengkap',
-            'no_tlpn' => 'nomor telepon',
+        ], [
             'username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, dan strip.',
             'username.unique' => 'Username ini sudah dipakai.',
             'email.unique' => 'Email ini sudah terdaftar.',
+        ], [
+            'nama_lengkap' => 'nama lengkap',
+            'no_tlpn' => 'nomor telepon',
         ]);
 
         $old = [
@@ -278,7 +279,7 @@ class UserController extends Controller
         $user->forceFill([
             'is_suspended'      => true,
             'suspension_reason' => $data['reason'],
-            'suspended_until'   => $until !== null ? CarbonImmutable::parse($until) : null,
+            'suspended_until'   => $until !== null ? CarbonImmutable::parse($until)->endOfDay() : null,
             'banned_at'         => null,
             'banned_reason'     => null,
         ])->save();
@@ -302,6 +303,10 @@ class UserController extends Controller
     public function unsuspend(Request $request, User $user, AdminAudit $audit, SecurityLogger $security): RedirectResponse
     {
         if (($guard = $this->ownerOrSelfGuard($request, $user)) !== null) {
+            return back()->with('error', $guard);
+        }
+
+        if (($guard = $this->staffPrivilegeGuard($request, $user)) !== null) {
             return back()->with('error', $guard);
         }
 

@@ -77,7 +77,7 @@
         <div class="card">
             <div class="card-head">
                 <h2 class="font-semibold">Pendaftaran 30 Hari Terakhir</h2>
-                @include('partials.chart-type-switch', ['chart' => $chartType])
+                @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'adm-users'])
             </div>
             <div class="card-body">
                 <div class="admin-chart">
@@ -92,7 +92,7 @@
         <div class="card">
             <div class="card-head">
                 <h2 class="font-semibold">Transaksi 30 Hari Terakhir</h2>
-                @include('partials.chart-type-switch', ['chart' => $chartType])
+                @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'adm-trx'])
             </div>
             <div class="card-body">
                 <div class="admin-chart">
@@ -159,7 +159,7 @@
                                             <span class="admin-avatar">{{ \Illuminate\Support\Str::of($u->nama_lengkap)->substr(0,1)->upper() }}</span>
                                             <div class="min-0">
                                                 <div class="font-semibold truncate">{{ $u->nama_lengkap }}</div>
-                                                <div class="text-xs text-subtle truncate">@{{ $u->username }}</div>
+                                                <div class="text-xs text-subtle truncate">{{ '@'.$u->username }}</div>
                                             </div>
                                         </div>
                                     </td>

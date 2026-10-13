@@ -24,7 +24,7 @@
             <div>
                 <strong>{{ $setting->status === 'ok' ? 'Telegram tersambung' : 'Telegram belum siap' }}</strong>
                 @if ($setting->status_message)<br>{{ $setting->status_message }}@endif
-                @if ($setting->bot_username)<br>Bot: <code>@{{ $setting->bot_username }}</code>@endif
+                @if ($setting->bot_username)<br>Bot: <code>{{ '@'.$setting->bot_username }}</code>@endif
             </div>
         </div>
     @endif

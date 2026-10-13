@@ -47,7 +47,7 @@
                     <div class="field m-0">
                         <label class="label" for="amount">Nominal <span class="req">*</span></label>
                         <div class="input-group">
-                            <span class="input-affix input-affix-start">Rp</span>
+                            <span class="input-affix input-affix-start">{{ \App\Support\Money::symbol() }}</span>
                             <input type="text" inputmode="numeric" id="amount" name="amount" class="input"
                                    required placeholder="0"
                                    value="{{ old('amount', $debt ? \App\Support\Money::parse($debt->amount) : '') }}">

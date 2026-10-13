@@ -27,6 +27,7 @@ class Category extends Model
     /** @var list<string> */
     protected $fillable = [
         'user_id',
+        'shared_book_id',
         'name',
         'type',
         'icon',

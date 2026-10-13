@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Menghentikan seluruh container Money Record (data tetap aman di named volume).
+# Menghentikan seluruh service Money Record (data tetap aman).
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
-docker compose -f "${APP_DIR}/docker-compose.yml" down
-echo "✓ Container stopped."
+exec "${APP_DIR}/start.sh" stop

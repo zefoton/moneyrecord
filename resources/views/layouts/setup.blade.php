@@ -49,7 +49,7 @@
         </div>
 
         <p class="setup-foot">
-            <button type="button" class="btn btn-ghost btn-sm" form="logout-form">
+            <button type="submit" class="btn btn-ghost btn-sm" form="logout-form">
                 Keluar dari akun
             </button>
         </p>

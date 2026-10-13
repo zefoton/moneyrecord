@@ -1,0 +1,456 @@
+/**
+ * AI assistant sidebar.
+ *
+ * Desktop: docked drawer that pushes the content column (body.ai-open).
+ * Mobile : full-screen sheet opened from the floating action button.
+ *
+ * All rendering uses textContent / createElement — the AI's answer is never
+ * injected as raw HTML from this file. Markdown is rendered server-side by
+ * MarkdownSanitizer.
+ */
+(function () {
+    'use strict';
+
+    const App = window.MoneyRecord;
+    if (!App) return;
+
+    const panel = document.getElementById('ai-panel');
+    const fab = document.getElementById('ai-fab');
+    const navToggle = document.getElementById('ai-toggle');
+    const closeBtn = document.getElementById('ai-close');
+    const resetBtn = document.getElementById('ai-reset');
+    const form = document.getElementById('ai-form');
+    const input = document.getElementById('ai-input');
+    const sendBtn = document.getElementById('ai-send');
+    const log = document.getElementById('ai-log');
+    const chips = document.getElementById('ai-chips');
+
+    let busy = false;
+
+    function isOpen() {
+        return panel?.classList.contains('is-open');
+    }
+
+    function open() {
+        if (!panel) return;
+        panel.classList.add('is-open');
+        panel.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('ai-open');
+        navToggle?.setAttribute('aria-expanded', 'true');
+        fab?.setAttribute('aria-expanded', 'true');
+        if (window.innerWidth < 1024) input?.focus();
+        scrollDown();
+    }
+
+    function close() {
+        if (!panel) return;
+        panel.classList.remove('is-open');
+        panel.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('ai-open');
+        navToggle?.setAttribute('aria-expanded', 'false');
+        fab?.setAttribute('aria-expanded', 'false');
+    }
+
+    function scrollDown() {
+        if (log) log.scrollTop = log.scrollHeight;
+    }
+
+    const SAFE_TAGS = new Set(['P', 'STRONG', 'EM', 'B', 'I', 'CODE', 'PRE', 'UL', 'OL', 'LI', 'BR', 'A']);
+
+    /** Escape user text or safely reconstruct sanitized server HTML. */
+    function appendSafeContent(target, content, isSanitizedHtml) {
+        if (!isSanitizedHtml) {
+            target.textContent = String(content || '');
+            return;
+        }
+        const doc = new DOMParser().parseFromString(String(content || ''), 'text/html');
+        function cleanNode(node) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return document.createTextNode(node.textContent || '');
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                return null;
+            }
+            const tag = node.tagName.toUpperCase();
+            if (!SAFE_TAGS.has(tag)) {
+                const frag = document.createDocumentFragment();
+                node.childNodes.forEach((child) => {
+                    const c = cleanNode(child);
+                    if (c) frag.appendChild(c);
+                });
+                return frag;
+            }
+            const el = document.createElement(tag.toLowerCase());
+            if (tag === 'A') {
+                const href = node.getAttribute('href') || '';
+                if (/^https?:\/\//i.test(href)) {
+                    el.setAttribute('href', href);
+                    el.setAttribute('target', '_blank');
+                    el.setAttribute('rel', 'noopener noreferrer');
+                }
+            }
+            node.childNodes.forEach((child) => {
+                const c = cleanNode(child);
+                if (c) el.appendChild(c);
+            });
+            return el;
+        }
+        doc.body.childNodes.forEach((child) => {
+            const c = cleanNode(child);
+            if (c) target.appendChild(c);
+        });
+    }
+
+    function addMessage(role, text, isSanitizedHtml = false) {
+        if (!log) return null;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'ai-msg is-' + role;
+
+        const avatar = document.createElement('span');
+        avatar.className = 'ai-msg-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.innerHTML = role === 'user'
+            ? '<i class="fa-solid fa-user"></i>'
+            : '<i class="fa-solid fa-sparkles"></i>';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'ai-msg-bubble';
+        appendSafeContent(bubble, text, isSanitizedHtml);
+
+        wrap.append(avatar, bubble);
+        log.append(wrap);
+        scrollDown();
+        return wrap;
+    }
+
+    function showTyping() {
+        const wrap = document.createElement('div');
+        wrap.className = 'ai-msg is-assistant';
+        wrap.id = 'ai-typing';
+        wrap.innerHTML =
+            '<span class="ai-msg-avatar" aria-hidden="true"><i class="fa-solid fa-sparkles"></i></span>' +
+            '<div class="ai-msg-bubble"><span class="ai-typing">' +
+            '<span></span><span></span><span></span></span></div>';
+        log?.append(wrap);
+        scrollDown();
+        return wrap;
+    }
+
+    function hideTyping() {
+        document.getElementById('ai-typing')?.remove();
+    }
+
+    async function send(text) {
+        const message = (text ?? input?.value ?? '').trim();
+        if (!message || busy) return;
+
+        busy = true;
+        if (sendBtn) sendBtn.disabled = true;
+        if (input) input.value = '';
+
+        addMessage('user', message, false);
+        const typing = showTyping();
+
+        const { ok, data } = await App.request('/api/ai/chat', {
+            method: 'POST',
+            body: { message },
+        });
+
+        hideTyping();
+        typing?.remove();
+
+        if (!ok || !data) {
+            addMessage('assistant',
+                'Maaf, pesan gagal dikirim. Periksa koneksi internetmu lalu coba lagi.', false);
+        } else if (data.ok) {
+            addMessage('assistant', data.content, true);
+        } else {
+            // Server already returns a plain-language, actionable explanation.
+            const wrap = addMessage('assistant', data.message || 'Terjadi kendala pada asisten AI.', false);
+            if (data.status && data.status !== 'unknown') {
+                const link = document.createElement('a');
+                link.href = '/pengaturan/ai';
+                link.textContent = 'Buka Pengaturan AI →';
+                link.className = 'ai-settings-link';
+                wrap?.querySelector('.ai-msg-bubble')?.append(link);
+            }
+            App.toast(data.message || 'Terjadi kendala pada asisten AI.', 'error');
+        }
+
+        busy = false;
+        if (sendBtn) sendBtn.disabled = false;
+        input?.focus();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!panel) return;
+
+        // Resizer (drag to resize panel width, discrete CSP-safe data-width)
+        const resizer = document.getElementById('ai-resizer');
+        if (resizer) {
+            let startX = 0;
+            let startW = 0;
+            let isResizing = false;
+
+            resizer.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                isResizing = true;
+                startX = e.clientX;
+                startW = panel.getBoundingClientRect().width;
+                resizer.classList.add('is-active');
+                document.body.classList.add('ai-resizing');
+
+                const onMouseMove = (moveEv) => {
+                    if (!isResizing) return;
+                    const delta = startX - moveEv.clientX; // dragging leftwards increases width
+                    const targetW = Math.max(320, Math.min(window.innerWidth * 0.85, startW + delta));
+                    const step = Math.round(targetW / 20) * 20;
+                    const clamped = Math.max(320, Math.min(800, step));
+                    panel.setAttribute('data-width', String(clamped));
+                    try {
+                        localStorage.setItem('mr_ai_panel_w', String(clamped));
+                    } catch (_) {}
+                };
+
+                const onMouseUp = () => {
+                    if (!isResizing) return;
+                    isResizing = false;
+                    resizer.classList.remove('is-active');
+                    document.body.classList.remove('ai-resizing');
+                    document.removeEventListener('mousemove', onMouseMove);
+                    document.removeEventListener('mouseup', onMouseUp);
+                };
+
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+                e.preventDefault();
+            });
+
+            try {
+                const savedW = localStorage.getItem('mr_ai_panel_w');
+                if (savedW && !isNaN(Number(savedW))) {
+                    panel.setAttribute('data-width', savedW);
+                }
+            } catch (_) {}
+        }
+
+        fab?.addEventListener('click', () => (isOpen() ? close() : open()));
+        navToggle?.addEventListener('click', () => (isOpen() ? close() : open()));
+        closeBtn?.addEventListener('click', close);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isOpen()) close();
+        });
+
+        resetBtn?.addEventListener('click', async () => {
+            const ok = await App.confirm({
+                title: 'Mulai percakapan baru?',
+                message: 'Semua pesan di percakapan ini akan dihapus. Tindakan ini tidak bisa dibatalkan.',
+                confirmText: 'Ya, mulai baru',
+                danger: true,
+            });
+            if (!ok) return;
+
+            await App.request('/api/ai/reset', { method: 'POST', body: {} });
+            if (log) log.innerHTML = '';
+            App.toast('Percakapan baru dimulai.', 'success');
+        });
+
+        form?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            send();
+        });
+
+        input?.addEventListener('keydown', (e) => {
+            // Enter sends; Shift+Enter makes a new line.
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                send();
+            }
+        });
+
+        input?.addEventListener('input', () => {
+            // Auto-grow is handled in CSS (field-sizing: content) — writing
+            // el.style.height here is blocked by the nonce-only style-src.
+        });
+
+        chips?.addEventListener('click', (e) => {
+            const chip = e.target.closest('.ai-chip');
+            if (chip) send(chip.dataset.prompt || '');
+        });
+
+
+    // ------------------------------------------------------- receipt scan
+
+    const scanBtn = document.getElementById('ai-scan-btn');
+    const scanFile = document.getElementById('ai-scan-file');
+    const scanStatus = document.getElementById('ai-scan-status');
+    const scanModal = document.getElementById('ai-scan-result');
+    const scanRows = document.getElementById('scan-rows');
+    const scanForm = document.getElementById('scan-form');
+    const scanSave = document.getElementById('scan-save');
+
+    function rupiah(v) {
+        return 'Rp ' + Math.round(Number(v) || 0).toLocaleString('id-ID');
+    }
+
+    function setScanStatus(text, tone) {
+        if (!scanStatus) return;
+        scanStatus.textContent = text;
+        scanStatus.className = 'ai-scan-status text-xs' + (tone ? ' is-' + tone : '');
+    }
+
+    /** Render the editable review rows for the detected items. */
+    function renderScanRows(items) {
+        if (!scanRows) return;
+        scanRows.innerHTML = '';
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        items.forEach(function (item, i) {
+            const row = document.createElement('div');
+            row.className = 'ai-scan-row is-selected';
+            row.dataset.index = i;
+
+            row.innerHTML =
+                '<div class="ai-scan-row-head">' +
+                    '<input type="checkbox" class="scan-check" checked aria-label="Pilih baris ini">' +
+                    '<select class="select select-compact scan-type">' +
+                        '<option value="expense">Pengeluaran</option>' +
+                        '<option value="income">Pemasukan</option>' +
+                    '</select>' +
+                    '<button type="button" class="btn btn-ghost btn-icon btn-sm ml-auto" data-drop aria-label="Hapus baris">' +
+                        '<i class="fa-solid fa-xmark"></i>' +
+                    '</button>' +
+                '</div>' +
+                '<div class="grid-2 gap-1-5">' +
+                    '<input type="text" inputmode="numeric" class="input input-compact scan-amount" aria-label="Nominal">' +
+                    '<input type="date" class="input input-compact scan-date" aria-label="Tanggal">' +
+                '</div>' +
+                '<input type="text" class="input input-compact scan-desc" aria-label="Keterangan" placeholder="Keterangan">' +
+                '<input type="hidden" class="scan-hint" value="">';
+
+            row.querySelector('.scan-type').value = item.type === 'income' ? 'income' : 'expense';
+            row.querySelector('.scan-amount').value = Math.round(Number(item.amount) || 0);
+            row.querySelector('.scan-date').value = item.date || today;
+            row.querySelector('.scan-desc').value = item.description || '';
+            row.querySelector('.scan-hint').value = item.category_hint || '';
+
+            const check = row.querySelector('.scan-check');
+            check.addEventListener('change', function () {
+                row.classList.toggle('is-selected', check.checked);
+            });
+
+            row.querySelector('[data-drop]').addEventListener('click', function () {
+                row.remove();
+            });
+
+            scanRows.appendChild(row);
+        });
+    }
+
+    scanBtn?.addEventListener('click', function () { scanFile?.click(); });
+
+    scanFile?.addEventListener('change', async function () {
+        const file = scanFile.files[0];
+        if (!file) return;
+
+        if (file.size > 8 * 1024 * 1024) {
+            setScanStatus('Gambar terlalu besar (maks 8 MB).', 'error');
+            scanFile.value = '';
+            return;
+        }
+
+        setScanStatus('Membaca struk… biasanya 5–20 detik.', 'busy');
+        scanBtn.disabled = true;
+
+        const body = new FormData();
+        body.append('image', file);
+        body.append('_token', App.config.csrf);
+
+        try {
+            const res = await fetch('/api/ai/scan-struk', {
+                method: 'POST',
+                body,
+                headers: {
+                    'X-CSRF-TOKEN': App.config.csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                },
+                credentials: 'same-origin',
+            });
+
+            const data = await res.json().catch(function () { return null; });
+
+            if (!data) {
+                setScanStatus('Gagal memproses gambar. Coba lagi.', 'error');
+            } else if (!data.ok) {
+                setScanStatus(data.message || 'Pindai struk gagal.', 'error');
+                App.toast(data.message || 'Pindai struk gagal.', 'error', 8000);
+            } else {
+                setScanStatus('', '');
+                renderScanRows(data.items || []);
+                App.openModal(scanModal);
+                if (!(data.items || []).length) {
+                    App.toast('Tidak ada transaksi yang terbaca dari gambar ini.', 'warning');
+                }
+            }
+        } catch (_) {
+            setScanStatus('Tidak bisa menghubungi server. Cek koneksimu.', 'error');
+        } finally {
+            scanBtn.disabled = false;
+            scanFile.value = '';
+        }
+    });
+
+    // Save only the ticked rows, through the standard transaction endpoint.
+    scanForm?.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const assetId = scanForm.querySelector('#scan-asset').value;
+        if (!assetId) {
+            App.toast('Pilih aset dulu.', 'error');
+            return;
+        }
+
+        const rows = Array.from(scanForm.querySelectorAll('.ai-scan-row'))
+            .filter(function (r) { return r.querySelector('.scan-check').checked; })
+            .map(function (r) {
+                const amount = Number(String(r.querySelector('.scan-amount').value).replace(/\D/g, ''));
+                return {
+                    type: r.querySelector('.scan-type').value,
+                    date: r.querySelector('.scan-date').value,
+                    amount: amount > 0 ? amount : 0,
+                    asset_id: assetId,
+                    description: r.querySelector('.scan-desc').value || 'Dari struk',
+                };
+            })
+            .filter(function (r) { return r.amount > 0; });
+
+        if (!rows.length) {
+            App.toast('Centang minimal satu transaksi.', 'warning');
+            return;
+        }
+
+        scanSave.disabled = true;
+        scanSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan…';
+
+        App.request('/transaksi', { method: 'POST', body: { rows: rows } }).then(function (res) {
+            scanSave.disabled = false;
+            scanSave.innerHTML = '<i class="fa-solid fa-check"></i> Simpan Terpilih';
+
+            if (res.ok && res.data && res.data.success) {
+                App.closeModal(scanModal);
+                App.toast(res.data.message || 'Transaksi tersimpan.', 'success');
+                window.location.href = '/transaksi';
+            } else {
+                const msg = (res.data && res.data.message)
+                    || 'Gagal menyimpan. Periksa kembali isianmu.';
+                App.toast(msg, 'error', 7000);
+            }
+        });
+    });
+        // Do not auto-open chatbot on page load to respect user preferences.
+    });
+})();

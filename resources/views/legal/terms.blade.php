@@ -44,11 +44,11 @@
             'Kamu bebas mengekspor datamu kapan saja lewat fitur CSV dan PDF, dan bisa menghapus akunmu kapan saja dengan menghubungi kami.',
         ]],
         ['3. Penggunaan yang Dilarang', [
-            'Jangan gunakan aplikasi ini untuk aktivitas yang melanggar hukum yang melanggar hukum.',
+            'Jangan gunakan aplikasi ini untuk aktivitas yang melanggar hukum.',
             'Jangan mencoba menembus keamanan, mengakses data pengguna lain, atau mengganggu layanan kami.',
             'Kami berhak menonaktifkan akun yang melanggar ketentuan ini.',
         ]],
-        ['4. Fitur AI dan Provider pihak ketiga', [
+        ['4. Fitur AI dan Provider Pihak Ketiga', [
             'Fitur asisten AI memakai API key milikmu sendiri dari provider pilihanmu.',
             'Money Record tidak menyediakan, memiliki, atau menjamin model AI apa pun.',
             'Biaya pemakaian AI sepenuhnya menjadi tanggung jawabmu kepada provider terkait.',
@@ -58,12 +58,12 @@
             'Integrasi Telegram memakai bot token milikmu sendiri.',
             'Kami tidak bertanggung jawab atas pengiriman pesan yang gagal karena kesalahan konfigurasi atau layanan pihak ketiga.',
         ]],
-        ['6.@b Dukungan dan Ketersediaan', [
-            'Kami strives menjaga layanan tetap tersedia, tetapi tidak menjamin layanan bebas gangguan.',
+        ['6. Dukungan dan Ketersediaan', [
+            'Kami berupaya menjaga layanan tetap tersedia, tetapi tidak menjamin layanan bebas gangguan.',
             'Fitur dapat berubah atau ditambahkan sewaktu-waktu.',
         ]],
         ['7. Perubahan Ketentuan', [
-            ' Ketentuan ini dapat diperbarui. Perubahan besar akan kami umumkan di dalam aplikasi.',
+            'Ketentuan ini dapat diperbarui. Perubahan besar akan kami umumkan di dalam aplikasi.',
             'Dengan tetap memakai layanan setelah perubahan, kamu dianggap menyetujuinya.',
         ]],
         ['8. Kontak', [

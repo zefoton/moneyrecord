@@ -19,7 +19,8 @@
     </button>
 @endif
 
-<aside class="ai-panel" id="ai-panel" aria-label="Asisten AI Money Record" aria-hidden="true">
+<aside class="ai-panel" id="ai-panel" aria-label="Asisten AI Money Record" aria-hidden="true" data-width="380">
+    <div class="ai-resizer" id="ai-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah ukuran panel" title="Tarik untuk mengubah ukuran"></div>
     <div class="ai-head">
         <span class="ai-head-icon"><i class="fa-solid fa-sparkles" aria-hidden="true"></i></span>
         <div class="ai-head-text">

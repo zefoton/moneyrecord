@@ -12,6 +12,9 @@
     {{-- ---------- Rentang & Pengaturan ---------- --}}
     <div class="grid-2 items-start mb-4">
         <form method="GET" action="{{ route('admin.analitik.index') }}" class="card">
+            @if (request()->filled('chart'))
+                <input type="hidden" name="chart" value="{{ $chartType }}">
+            @endif
             <div class="card-head"><h2 class="font-semibold">Rentang Waktu</h2></div>
             <div class="card-body">
                 <div class="field">

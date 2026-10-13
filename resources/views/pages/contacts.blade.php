@@ -31,7 +31,7 @@
 
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <p class="text-sm text-muted">
-            Kontak memudahkan mengisi data peminjam atau peminjam, dan menautkan catatan utang piutang.
+            Kontak memudahkan mengisi data peminjam atau pemberi pinjaman, dan menautkan catatan utang piutang.
         </p>
         <button type="button" class="btn btn-primary btn-sm" data-open-modal="contact-create">
             <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Kontak

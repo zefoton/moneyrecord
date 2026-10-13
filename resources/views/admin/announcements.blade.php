@@ -55,15 +55,15 @@
                                        aria-label="Edit {{ $a->title }}">
                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                     </a>
-                                    <form method="POST" action="{{ route('admin.announcements.destroy', $a) }}">
+                                    <form method="POST" action="{{ route('admin.announcements.destroy', $a) }}"
+                                          data-confirm="Hapus pengumuman &quot;{{ $a->title }}&quot;?"
+                                          data-confirm-title="Hapus pengumuman"
+                                          data-confirm-text="Ya, hapus"
+                                          data-confirm-danger="true">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-ghost btn-icon btn-sm btn-danger"
-                                                title="Hapus" aria-label="Hapus {{ $a->title }}"
-                                                data-confirm="Hapus pengumuman &quot;{{ $a->title }}&quot;?"
-                                                data-confirm-title="Hapus pengumuman"
-                                                data-confirm-text="Ya, hapus"
-                                                data-confirm-danger="true">
+                                                title="Hapus" aria-label="Hapus {{ $a->title }}">
                                             <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
                                         </button>
                                     </form>

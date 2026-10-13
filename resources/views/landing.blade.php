@@ -9,9 +9,6 @@
     @include('partials.theme-head')
     @include('partials.seo-head')
     <meta name="theme-color" content="#000000">
-
-    <link rel="manifest" href="{{ route('manifest') }}">
-    <link rel="apple-touch-icon" href="{{ asset('logo/logo-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
@@ -19,6 +16,9 @@
     
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/landing.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 </head>
 <body class="landing-body">
 
@@ -33,12 +33,19 @@
             <a href="#fitur" class="btn btn-ghost btn-sm">Fitur</a>
             <a href="#cara-kerja" class="btn btn-ghost btn-sm">Cara Kerja</a>
             <a href="{{ route('help.index') }}" class="btn btn-ghost btn-sm">Bantuan</a>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-theme-toggle aria-label="Ganti tema terang/gelap" title="Ganti tema">
+                <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
+            </button>
             <a href="{{ route('login') }}" class="btn btn-secondary btn-sm">Masuk</a>
             <a href="{{ route('register') }}" class="btn btn-primary btn-sm">Daftar Gratis</a>
         </nav>
 
-        <div class="lp-links">
+        <div class="lp-links lp-nav-links-mobile">
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-theme-toggle aria-label="Ganti tema terang/gelap">
+                <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
+            </button>
             <a href="{{ route('login') }}" class="btn btn-secondary btn-sm">Masuk</a>
+            <a href="{{ route('register') }}" class="btn btn-primary btn-sm">Daftar</a>
         </div>
     </div>
 </header>

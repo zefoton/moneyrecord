@@ -21,7 +21,9 @@ final class AiStatus
             return self::disabled();
         }
 
-        if (blank($setting->api_key)) {
+        $provider = AiProvider::tryFrom((string) $setting->provider) ?? AiProvider::OpenAi;
+
+        if ($provider->requiresApiKey() && blank($setting->api_key)) {
             return self::state(
                 'missing_key',
                 'API key belum diisi',
@@ -55,10 +57,13 @@ final class AiStatus
 
     public static function isUsable(?AiSetting $setting): bool
     {
-        return $setting !== null
-            && $setting->enabled
-            && filled($setting->api_key)
-            && filled($setting->model);
+        if ($setting === null || ! $setting->enabled || blank($setting->model)) {
+            return false;
+        }
+
+        $provider = AiProvider::tryFrom((string) $setting->provider) ?? AiProvider::OpenAi;
+
+        return ! $provider->requiresApiKey() || filled($setting->api_key);
     }
 
     public static function disabled(): array
@@ -104,7 +109,7 @@ final class AiStatus
             ],
             default => [
                 'AI belum siap digunakan',
-                'Ada yang perlu diperbaiki di pengaturan AI. Buka Pengaturan AI untukdetailnya.',
+                'Ada yang perlu diperbaiki di pengaturan AI. Buka Pengaturan AI untuk detailnya.',
             ],
         };
 

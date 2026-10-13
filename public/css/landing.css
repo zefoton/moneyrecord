@@ -153,7 +153,10 @@
 .lp-shot img { width: 100%; height: auto; display: block; }
 .lp-shot-caption { padding: 14px 18px; font-size: .84rem; color: var(--text-muted); font-weight: 500; }
 
+.lp-nav-links-mobile { display: none; }
+
 @media (max-width: 640px) {
     .lp-nav-links-desktop { display: none; }
+    .lp-nav-links-mobile  { display: flex; align-items: center; gap: 8px; }
     .lp-section { padding: 48px 18px; }
 }

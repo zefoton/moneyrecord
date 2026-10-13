@@ -58,6 +58,7 @@
                         @foreach ($providers as $provider)
                             <option value="{{ $provider->value }}"
                                     data-needs-base="{{ $provider->needsBaseUrl() ? '1' : '0' }}"
+                                    data-requires-key="{{ $provider->requiresApiKey() ? '1' : '0' }}"
                                     data-default-base="{{ $provider->defaultBaseUrl() }}"
                                     @selected(old('provider', $setting?->provider) === $provider->value)>
                                 {{ $provider->label() }}
@@ -100,10 +101,10 @@
                 <div class="field">
                     <label class="label" for="model">Model</label>
                     <div class="flex gap-2">
-                        <select id="model" name="model" class="select" disabled>
-                            <option value="">Isi API key dulu, lalu muat daftar model</option>
+                        <select id="model" class="select" disabled>
+                            <option value="">{{ ($setting?->available_models ?? []) !== [] ? 'Pilih model…' : 'Isi API key dulu, lalu muat daftar model' }}</option>
                             @foreach ($setting?->available_models ?? [] as $m)
-                                <option value="{{ $m['id'] }}" @selected($setting?->model === $m['id'])>
+                                <option value="{{ $m['id'] }}" @selected(old('model', $setting?->model) === $m['id'])>
                                     {{ $m['label'] }}
                                 </option>
                             @endforeach
@@ -175,17 +176,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const tempEl = document.getElementById('temperature');
     const tempVal = document.getElementById('temp-value');
 
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('[data-toggle-password]');
-        if (!btn) return;
-        const input = document.getElementById(btn.dataset.togglePassword);
-        const show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.innerHTML = '<i class="fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye') + '"></i>';
-    });
-
     function syncProvider() {
         const opt = providerEl.selectedOptions[0];
+        if (!opt) return;
         const needsBase = opt.dataset.needsBase === '1';
         baseField.hidden = !needsBase;
         hintEl.textContent = opt.textContent.trim();
@@ -194,37 +187,45 @@ document.addEventListener('DOMContentLoaded', function () {
         if (needsBase && !baseEl.value && opt.dataset.defaultBase) {
             baseEl.value = opt.dataset.defaultBase;
         }
+        unlockModels();
     }
 
     function syncModel() {
         // Keep the real (hidden) input in sync so the form posts one value.
-        modelHidden.value = modelSel.value;
+        if (modelSel.value) {
+            modelHidden.value = modelSel.value;
+        }
     }
 
     function unlockModels() {
+        const opt = providerEl.selectedOptions[0];
+        const requiresKey = opt ? opt.dataset.requiresKey !== '0' : true;
         const hasKey = keyEl.value.trim() !== '';
         const saved = @json((bool) $setting?->api_key);
-        const ready = hasKey || saved;
+        const ready = !requiresKey || hasKey || saved;
 
         modelSel.disabled = !ready;
 
         if (ready) {
-            if (!modelSel.options.length || modelSel.options[0].value === '') {
-                modelSel.innerHTML = '<option value="">Pilih model…</option>';
+            if (modelSel.options.length <= 1) {
+                const current = modelHidden.value;
+                modelSel.innerHTML = '<option value="">Pilih model…</option>' +
+                    (current ? '<option value="' + App.escape(current) + '" selected>' + App.escape(current) + '</option>' : '');
+            } else if (modelSel.options[0].value === '') {
+                modelSel.options[0].textContent = 'Pilih model…';
             }
             modelHidden.value = modelSel.value || modelHidden.value;
-        } else {
+        } else if (modelSel.options.length <= 1) {
             modelSel.innerHTML = '<option value="">Isi API key dulu, lalu muat daftar model</option>';
         }
     }
 
     providerEl.addEventListener('change', syncProvider);
-    modelSel.addEventListener('change', syncModel);
+    modelSel.addEventListener('change', function () { modelHidden.value = modelSel.value; });
     keyEl.addEventListener('input', unlockModels);
     tempEl.addEventListener('input', function () { tempVal.textContent = tempEl.value; });
 
     syncProvider();
-    unlockModels();
     syncModel();
 
     document.getElementById('load-models')?.addEventListener('click', async function () {

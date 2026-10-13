@@ -54,6 +54,11 @@ enum AiProvider: string
         return $this === self::Custom || $this === self::Ollama;
     }
 
+    public function requiresApiKey(): bool
+    {
+        return $this !== self::Ollama;
+    }
+
     public function defaultBaseUrl(): ?string
     {
         return match ($this) {

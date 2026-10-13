@@ -1,13 +1,13 @@
 @php
     $menu = [
-        ['route' => 'dashboard',    'label' => 'Dashboard',    'icon' => 'fa-solid fa-grid-2'],
+        ['route' => 'dashboard',    'label' => 'Dashboard',    'icon' => 'fa-solid fa-table-cells-large'],
         ['route' => 'transactions.index', 'label' => 'Transaksi',    'icon' => 'fa-solid fa-arrow-right-arrow-left'],
         ['route' => 'history.index',      'label' => 'Riwayat',      'icon' => 'fa-solid fa-clock-rotate-left'],
         ['route' => 'analisis',     'label' => 'Analisis',     'icon' => 'fa-solid fa-chart-pie'],
         ['route' => 'assets.index',       'label' => 'Aset',         'icon' => 'fa-solid fa-wallet'],
         ['route' => 'debts.index',       'label' => 'Hutang Piutang', 'icon' => 'fa-solid fa-handshake'],
         ['route' => 'categories.index',  'label' => 'Kategori',       'icon' => 'fa-solid fa-tags'],
-        ['route' => 'contacts.index',    'label' => 'Kontak',        'icon' => 'fa-solid fa-address-book'],
+        ['route' => 'shared.index',      'label' => 'Catat Bersama',  'icon' => 'fa-solid fa-users-rectangle'],
     ];
     $utility = [
         ['route' => 'profile',   'label' => 'Profil',        'icon' => 'fa-solid fa-user'],
@@ -32,10 +32,13 @@
         <p class="sidebar-section">Menu Utama</p>
         <ul class="sidebar-list">
             @foreach ($menu as $item)
+                @php
+                    $isActive = request()->routeIs($item['route']) || ($item['route'] === 'shared.index' && request()->routeIs('shared.*'));
+                @endphp
                 <li>
                     <a href="{{ route($item['route']) }}"
-                       class="sidebar-link {{ request()->routeIs($item['route']) ? 'is-active' : '' }}"
-                       @if(request()->routeIs($item['route'])) aria-current="page" @endif>
+                       class="sidebar-link {{ $isActive ? 'is-active' : '' }}"
+                       @if($isActive) aria-current="page" @endif>
                         <i class="{{ $item['icon'] }}" aria-hidden="true"></i>
                         <span>{{ $item['label'] }}</span>
                     </a>

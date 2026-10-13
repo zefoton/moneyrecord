@@ -30,16 +30,19 @@ class TransactionController extends Controller
             'to'    => ['nullable', 'date'],
         ]);
 
-        $hasFilter = (bool) array_filter($filter);
+        $hasFilter = collect($filter)->contains(fn ($v) => $v !== null && $v !== '');
         $limited = false;
 
         $query = Transaction::query()
             ->ownedBy($user->id)
             ->with(['category', 'asset', 'toAsset'])
-            ->when($filter['q'] ?? null, fn ($q, $search) => $q->where(function ($sub) use ($search) {
-                $sub->where('description', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%");
-            }))
+            ->when(filled($filter['q'] ?? null), function ($q) use ($filter) {
+                $search = $filter['q'];
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('description', 'like', "%{$search}%")
+                        ->orWhere('notes', 'like', "%{$search}%");
+                });
+            })
             ->when($filter['type'] ?? null, fn ($q, $type) => $q->where('type', $type))
             ->when($filter['from'] ?? null, fn ($q, $from) => $q->whereDate('date', '>=', $from))
             ->when($filter['to'] ?? null, fn ($q, $to) => $q->whereDate('date', '<=', $to))
@@ -120,7 +123,7 @@ class TransactionController extends Controller
             ->with('success', 'Transaksi berhasil diperbarui.');
     }
 
-    public function destroy(Request $request, Transaction $trx): RedirectResponse
+    public function destroy(Request $request, Transaction $trx): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $this->authorizeOwner($request, $trx);
 

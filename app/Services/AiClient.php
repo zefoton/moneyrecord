@@ -33,18 +33,20 @@ class AiClient
     {
         $provider = AiProvider::tryFrom($setting->provider) ?? AiProvider::OpenAI;
 
-        if (blank($setting->api_key)) {
+        if ($provider->requiresApiKey() && blank($setting->api_key)) {
             return $this->fail('missing_key', 'API key belum diisi.');
         }
 
-        $payload = $provider === AiProvider::Anthropic
-            ? $this->anthropicPayload($messages, $setting)
-            : $this->openAiPayload($messages, $setting, $provider);
+        $payload = match ($provider) {
+            AiProvider::Anthropic => $this->anthropicPayload($messages, $setting),
+            AiProvider::Gemini    => $this->geminiPayload($messages, $setting),
+            default               => $this->openAiPayload($messages, $setting, $provider),
+        };
 
-        $url = $this->chatUrl($provider, $setting->base_url);
+        $url = $this->chatUrl($provider, $setting->api_key, $setting->base_url, $setting->model);
 
         try {
-            $response = Http::withHeaders($this->headersFor($provider, $setting->api_key, $setting->base_url))
+            $response = Http::withHeaders($this->headersFor($provider, (string) $setting->api_key, $setting->base_url))
                 ->timeout(self::TIMEOUT)
                 ->acceptJson()
                 ->asJson()
@@ -74,7 +76,7 @@ class AiClient
     {
         $provider = AiProvider::tryFrom($setting->provider) ?? AiProvider::OpenAI;
 
-        if (blank($setting->api_key)) {
+        if ($provider->requiresApiKey() && blank($setting->api_key)) {
             return [
                 'ok' => false, 'status' => 'missing_key',
                 'message' => 'Isi API key terlebih dahulu, lalu muat daftar model.',
@@ -116,13 +118,15 @@ class AiClient
             ];
         }
 
+        $models = $this->parseModels($provider, $response->json());
+
         return [
             'ok' => true,
             'status' => 'ok',
-            'message' => count($response->json('data', [])) > 0
+            'message' => count($models) > 0
                 ? 'Daftar model berhasil dimuat.'
                 : 'Provider tidak mengembalikan model apa pun untuk key ini.',
-            'models' => $this->parseModels($provider, $response->json()),
+            'models' => $models,
         ];
     }
 
@@ -138,9 +142,43 @@ class AiClient
             'temperature' => $setting->temperature,
         ];
 
-        // Gemini ignores these two and errors on some endpoints.
-        if ($provider === AiProvider::Gemini) {
-            unset($payload['max_tokens']);
+        if ($provider === AiProvider::Ollama) {
+            $payload['stream'] = false;
+        }
+
+        return $payload;
+    }
+
+    /** @return array<string, mixed> */
+    private function geminiPayload(array $messages, AiSetting $setting): array
+    {
+        $system = array_values(array_filter(
+            array_map(fn ($m) => $m['role'] === 'system' ? $m['content'] : null, $messages)
+        ));
+
+        $contents = [];
+        foreach ($messages as $m) {
+            if ($m['role'] === 'system') {
+                continue;
+            }
+            $contents[] = [
+                'role'  => $m['role'] === 'assistant' ? 'model' : 'user',
+                'parts' => [['text' => (string) $m['content']]],
+            ];
+        }
+
+        $payload = [
+            'contents' => $contents,
+            'generationConfig' => [
+                'maxOutputTokens' => $setting->max_tokens,
+                'temperature'     => $setting->temperature,
+            ],
+        ];
+
+        if ($system !== []) {
+            $payload['systemInstruction'] = [
+                'parts' => [['text' => implode("\n\n", $system)]],
+            ];
         }
 
         return $payload;
@@ -188,14 +226,15 @@ class AiClient
         };
     }
 
-    private function chatUrl(AiProvider $provider, ?string $apiKey, ?string $baseUrl): string
+    private function chatUrl(AiProvider $provider, ?string $apiKey, ?string $baseUrl, ?string $model = null): string
     {
         $base = rtrim($baseUrl ?: ($provider->defaultBaseUrl() ?? ''), '/');
+        $modelSlug = $this->stripGeminiPrefix((string) $model);
 
         return match ($provider) {
             AiProvider::Anthropic => $base.'/messages',
             AiProvider::Ollama    => $base.'/api/chat',
-            AiProvider::Gemini    => $base.'/models/'.rawurlencode((string) $this->modelSlug).':generateContent?key='.urlencode($apiKey),
+            AiProvider::Gemini    => $base.'/models/'.rawurlencode($modelSlug).':generateContent?key='.urlencode((string) $apiKey),
             default               => $base.'/chat/completions',
         };
     }

@@ -5,8 +5,8 @@
 
 @section('content')
     <p class="setup-lead">
-        Supaya nanti gampang cari transactionsmu, kelompokkan uang masuk dan keluar.
-        Tambahkan Minimal satu kategori untuk masing-masing.
+        Supaya nanti gampang cari transaksimu, kelompokkan uang masuk dan keluar.
+        Tambahkan minimal satu kategori untuk masing-masing.
     </p>
 
     <form method="POST" action="{{ route('setup.categories.store') }}">
@@ -14,7 +14,7 @@
 
         @foreach (['income' => 'Kategori Pemasukan', 'expense' => 'Kategori Pengeluaran'] as $type => $label)
             <div class="field">
-                <label class="label" for="{{ $type }}">
+                <label class="label" for="{{ $type }}-0">
                     {{ $label }} <span class="req">*</span>
                     @if ($sudahAda->contains($type))
                         <span class="badge badge-income">sudah ada</span>

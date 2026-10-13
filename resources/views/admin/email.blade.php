@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Email & Campaig')
+@section('title', 'Email & Campaign')
 @section('page-title', 'Email & Campaign')
 
 @section('content')

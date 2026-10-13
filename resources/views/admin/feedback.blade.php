@@ -66,9 +66,12 @@
                                 @endif
                             </td>
                             <td>
-                                @php $pill = ['new' => 'role-admin', 'read' => 'role-user', 'done' => 'role-super']; @endphp
+                                @php
+                                    $pill = ['new' => 'role-admin', 'read' => 'role-user', 'done' => 'role-super'];
+                                    $statusLabels = ['new' => 'Baru', 'read' => 'Dibaca', 'done' => 'Selesai'];
+                                @endphp
                                 <span class="role-pill {{ $pill[$r->status] ?? 'role-user' }}">
-                                    {{ ucfirst($r->status) }}
+                                    {{ $statusLabels[$r->status] ?? ucfirst($r->status) }}
                                 </span>
                             </td>
                             <td class="sys-right sys-nowrap-cell text-muted">
