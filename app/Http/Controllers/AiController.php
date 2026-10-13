@@ -37,7 +37,7 @@ class AiController extends Controller
             ], 403);
         }
 
-        $provider = \App\Models\AiProvider::tryFrom((string) $setting->provider) ?? \App\Models\AiProvider::OpenAi;
+        $provider = \App\Models\AiProvider::tryFrom((string) $setting->provider) ?? \App\Models\AiProvider::OpenAI;
 
         if ($provider->requiresApiKey() && blank($setting->api_key)) {
             return response()->json([

@@ -37,5 +37,7 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('aiHtml', function ($expression) {
             return "<?php echo app(\\App\\Services\\MarkdownSanitizer::class)->toHtml($expression); ?>";
         });
+
+        \Illuminate\Pagination\Paginator::defaultView('partials.pagination');
     }
 }

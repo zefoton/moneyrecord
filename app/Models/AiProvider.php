@@ -71,6 +71,18 @@ enum AiProvider: string
         };
     }
 
+    public function defaultModel(): ?string
+    {
+        return match ($this) {
+            self::OpenAI     => 'gpt-4o-mini',
+            self::Anthropic  => 'claude-3-5-haiku-20241022',
+            self::Gemini     => 'gemini-3.1-flash-lite',
+            self::OpenRouter => 'meta-llama/llama-3.1-8b-instruct:free',
+            self::Ollama     => 'llama3.2',
+            self::Custom     => null,
+        };
+    }
+
     /**
      * Where the model list is fetched from. Returns null when the provider does
      * not expose a list (models are typed manually instead).
@@ -79,7 +91,9 @@ enum AiProvider: string
      */
     public function modelsEndpoint(?string $baseUrl, ?string $apiKey): ?array
     {
-        $base = rtrim($baseUrl ?: ($this->defaultBaseUrl() ?? ''), '/');
+        $base = $this->needsBaseUrl()
+            ? rtrim((string) $baseUrl, '/')
+            : rtrim($this->defaultBaseUrl() ?? '', '/');
 
         if ($base === '') {
             return null;

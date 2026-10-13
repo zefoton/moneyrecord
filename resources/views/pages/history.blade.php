@@ -121,8 +121,27 @@
 
     {{-- ---------- table ---------- --}}
     <div class="card">
-        <div class="card-head">
-            <h2 class="font-semibold">{{ $rows->total() }} transaksi</h2>
+        <div class="card-head flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-2">
+                <h2 class="font-semibold">{{ $rows->total() }} transaksi</h2>
+                @if ($rows->total() > 0)
+                    <span class="text-xs text-subtle">(Halaman {{ $rows->currentPage() }} dari {{ max(1, $rows->lastPage()) }})</span>
+                @endif
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="per_page_select" class="text-xs text-muted">Tampilkan:</label>
+                <select id="per_page_select"
+                        class="select select-compact input-auto-sm"
+                        data-on-change="navigate"
+                        data-navigate-url="{{ url()->current() . '?' . (count(request()->except('per_page', 'page')) ? http_build_query(request()->except('per_page', 'page')) . '&' : '') . 'per_page=' }}"
+                        aria-label="Jumlah transaksi per halaman">
+                    @foreach ([5 => '5', 10 => '10', 25 => '25', 50 => '50', 100 => '100'] as $ppVal => $ppLabel)
+                        <option value="{{ $ppVal }}" @selected((int) ($filter['per_page'] ?? 10) === $ppVal)>
+                            {{ $ppLabel }} / hal
+                        </option>
+                    @endforeach
+                </select>
+            </div>
         </div>
 
         @if ($rows->isEmpty())
@@ -183,9 +202,7 @@
                 </table>
             </div>
 
-            @if ($rows->hasPages())
-                <div class="card-foot">{{ $rows->links() }}</div>
-            @endif
+            <div class="card-foot">{{ $rows->links() }}</div>
         @endif
     </div>
 @endsection

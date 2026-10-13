@@ -11,8 +11,11 @@
 {{-- ---------- Date Range Filter & Asset Picker Toolbar ---------- --}}
 <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
     <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2 flex-wrap">
-        @if(request('chart'))
-            <input type="hidden" name="chart" value="{{ request('chart') }}">
+        @if(request('chart_flow'))
+            <input type="hidden" name="chart_flow" value="{{ request('chart_flow') }}">
+        @endif
+        @if(request('chart_cat'))
+            <input type="hidden" name="chart_cat" value="{{ request('chart_cat') }}">
         @endif
         <div class="flex items-center gap-1.5">
             <label for="filter-from" class="text-xs font-semibold text-muted">Dari</label>
@@ -164,45 +167,47 @@
     @endforeach
 </div>
 
-{{-- ---------- Full-Width Cashflow Trend Chart ---------- --}}
-@php $chartType = request('chart', 'bar'); @endphp
-<div class="card mb-4">
-    <div class="card-head">
-        <div>
-            <h2 class="font-semibold">{{ in_array($chartType, ['line', 'area']) ? 'Tren Arus Kas Harian' : 'Pemasukan vs Pengeluaran' }}</h2>
-            <span class="text-xs text-subtle">{{ $labelPeriode }}</span>
-        </div>
-        @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'dash-arus'])
-    </div>
-    <div class="card-body">
-        <div class="chart-canvas">
-            @if (in_array($chartType, ['line', 'area']) && !empty($chartArusKas))
-                @include('partials.chart', [
-                    'rows' => $chartArusKas,
-                    'type' => $chartType,
-                ])
-            @else
-                @include('partials.chart', [
-                    'rows' => [
-                        ['label' => 'Pemasukan', 'value' => (int) $ringkasan['income']],
-                        ['label' => 'Pengeluaran', 'value' => (int) $ringkasan['expense']],
-                    ],
-                    'type' => $chartType === 'pie' ? 'pie' : $chartType,
-                ])
-            @endif
-        </div>
-    </div>
-</div>
-
-{{-- ---------- Categories + Assets Section ---------- --}}
+{{-- ---------- Charts (2 Columns: Cashflow Flow on Left, Categories on Right) ---------- --}}
+@php
+    $chartFlow = request('chart_flow', 'bar');
+    $chartCat  = request('chart_cat', 'bar');
+@endphp
 <div class="grid-2 mb-4">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2 class="font-semibold">{{ in_array($chartFlow, ['line', 'area']) ? 'Tren Arus Kas Harian' : 'Pemasukan vs Pengeluaran' }}</h2>
+                <span class="text-xs text-subtle">{{ $labelPeriode }}</span>
+            </div>
+            @include('partials.chart-type-switch', ['chart' => $chartFlow, 'paramName' => 'chart_flow', 'idSuffix' => 'dash-flow'])
+        </div>
+        <div class="card-body">
+            <div class="chart-canvas">
+                @if (in_array($chartFlow, ['line', 'area']) && !empty($chartArusKas))
+                    @include('partials.chart', [
+                        'rows' => $chartArusKas,
+                        'type' => $chartFlow,
+                    ])
+                @else
+                    @include('partials.chart', [
+                        'rows' => [
+                            ['label' => 'Pemasukan', 'value' => (int) $ringkasan['income']],
+                            ['label' => 'Pengeluaran', 'value' => (int) $ringkasan['expense']],
+                        ],
+                        'type' => $chartFlow === 'pie' ? 'pie' : $chartFlow,
+                    ])
+                @endif
+            </div>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-head">
             <div>
                 <h2 class="font-semibold">Kategori Pengeluaran</h2>
                 <span class="text-xs text-subtle">{{ $jumlahKategori }} kategori</span>
             </div>
-            @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'dash-kat'])
+            @include('partials.chart-type-switch', ['chart' => $chartCat, 'paramName' => 'chart_cat', 'idSuffix' => 'dash-cat'])
         </div>
         <div class="card-body">
             @if ($perKategori->isEmpty())
@@ -216,7 +221,7 @@
                 <div class="chart-canvas">
                     @include('partials.chart', [
                         'rows' => $perKategori->map(fn ($k) => ['label' => $k->name, 'value' => (int) $k->total])->all(),
-                        'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                        'type' => $chartCat === 'pie' ? 'pie' : $chartCat,
                         'horizontal' => true,
                         'max' => 7,
                     ])
@@ -224,111 +229,124 @@
             @endif
         </div>
     </div>
-
-    <div class="card">
-        <div class="card-head">
-            <h2 class="font-semibold">Aset Keuangan Kamu</h2>
-            <a href="{{ route('assets.index') }}" class="btn btn-ghost btn-sm">
-                Kelola <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-            </a>
-        </div>
-        <div class="card-body">
-            @if ($semuaAset->isEmpty())
-                <div class="empty">
-                    <span class="empty-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
-                    <p class="empty-title">Belum ada aset</p>
-                    <p class="empty-text">Tambahkan dompet, rekening, atau investasi untuk mulai mencatat.</p>
-                    <a href="{{ route('assets.index') }}" class="btn btn-primary btn-sm">Tambah Aset</a>
-                </div>
-            @else
-                <div class="grid-2">
-                    <div class="card card-pad card-hover no-shadow relative overflow-hidden flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between gap-2 mb-2">
-                                <span class="text-sm font-semibold text-muted">Total Saldo</span>
-                                <span class="stat-icon stat-icon-sm"><i class="fa-solid fa-wallet text-brand" aria-hidden="true"></i></span>
-                            </div>
-                            <p class="amount text-xl font-bold">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
-                            <p class="text-xs text-muted mt-1">{{ $aset->count() }} aset aktif terpilih</p>
-                        </div>
-                    </div>
-
-                    <div class="card card-pad card-hover no-shadow relative overflow-hidden flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between gap-2 mb-2">
-                                <span class="text-sm font-semibold text-muted">Pilih Aset</span>
-                                <span class="stat-icon stat-icon-sm"><i class="fa-solid fa-layer-group text-brand" aria-hidden="true"></i></span>
-                            </div>
-                            <p class="text-sm text-muted">Atur aset yang dihitung dalam ringkasan keuangan.</p>
-                        </div>
-                        <div class="mt-3 flex items-center gap-2">
-                            <button type="button" class="btn btn-secondary btn-sm flex-1"
-                                    data-open-modal="asset-picker"
-                                    aria-haspopup="dialog">
-                                <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-                                Pilih Aset ({{ $aset->count() }})
-                            </button>
-                            <a href="{{ route('assets.index') }}" class="btn btn-ghost btn-sm btn-icon" title="Kelola Aset" aria-label="Kelola Aset">
-                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            @endif
-        </div>
-    </div>
 </div>
 
-{{-- ---------- Recent Transactions Card ---------- --}}
-<div class="card">
-    <div class="card-head">
-        <h2 class="font-semibold">Transaksi Terbaru</h2>
-        <a href="{{ route('history.index') }}" class="btn btn-ghost btn-sm">
-            Semua <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-        </a>
-    </div>
-        <div class="card-body">
-            @if ($transaksiTerbaru->isEmpty())
-                <div class="empty">
-                    <span class="empty-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
-                    <p class="empty-title">Belum ada transaksi</p>
-                    <p class="empty-text">Catat pemasukan atau pengeluaran pertamamu.</p>
-                    <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-sm">Tambah Transaksi</a>
+{{-- ---------- Assets (Top 5) + Recent Transactions (5 Latest) ---------- --}}
+<div class="grid-2 mb-4">
+    {{-- Aset Keuangan Kamu (List Top 5) --}}
+    <div class="card flex flex-col justify-between">
+        <div>
+            <div class="card-head">
+                <div>
+                    <h2 class="font-semibold">Aset Keuangan Kamu</h2>
+                    <span class="text-xs text-subtle">5 aset saldo teratas</span>
                 </div>
-            @else
-                <div class="table-wrap">
-                    <table class="table">
-                        <caption class="sr-only">Delapan transaksi terakhir</caption>
-                        <tbody>
-                            @foreach ($transaksiTerbaru as $trx)
-                                <tr>
-                                    <td>
-                                        <div class="truncate max-150">
-                                            {{ $trx->category?->name ?? ($trx->isTransfer() ? 'Transfer' : 'Tanpa kategori') }}
-                                        </div>
-                                        <div class="text-xs text-subtle">
-                                            {{ \App\Support\Tanggal::pendek($trx->date) }}
-                                        </div>
-                                    </td>
-                                    <td class="num">
-                                        @if ($trx->isTransfer())
-                                            <span class="text-xs text-muted">
-                                                {{ $trx->asset?->name }} &rarr; {{ $trx->toAsset?->name }}
-                                            </span>
-                                        @else
-                                            <span class="amount {{ $trx->type === 'income' ? 'amount-income' : 'amount-expense' }}">
-                                                {{ $trx->type === 'income' ? '+' : '-' }}{{ \App\Support\Money::rupiah($trx->amount) }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+                <a href="{{ route('assets.index') }}" class="btn btn-ghost btn-sm">
+                    Kelola <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                @if ($topAset->isEmpty())
+                    <div class="empty">
+                        <span class="empty-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
+                        <p class="empty-title">Belum ada aset</p>
+                        <p class="empty-text">Tambahkan dompet, rekening, atau investasi untuk mulai mencatat.</p>
+                        <a href="{{ route('assets.index') }}" class="btn btn-primary btn-sm">Tambah Aset</a>
+                    </div>
+                @else
+                    <ul class="divide-y">
+                        @foreach ($topAset as $item)
+                            <li class="flex items-center justify-between py-2.5">
+                                <div class="flex items-center gap-3">
+                                    <span class="stat-icon stat-icon-sm">
+                                        <i class="fa-solid {{ $item->type === 'bank' ? 'fa-building-columns' : ($item->type === 'investment' ? 'fa-chart-line' : 'fa-wallet') }} text-brand" aria-hidden="true"></i>
+                                    </span>
+                                    <div>
+                                        <p class="font-semibold text-sm leading-tight">{{ $item->name }}</p>
+                                        <p class="text-xs text-muted">{{ ucfirst($item->type ?? 'rekening') }}</p>
+                                    </div>
+                                </div>
+                                <span class="amount text-sm font-semibold {{ $item->balance < 0 ? 'amount-expense' : '' }}">
+                                    {{ \App\Support\Money::rupiah($item->balance) }}
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
         </div>
+        @if ($semuaAset->isNotEmpty())
+            <div class="card-foot">
+                <a href="{{ route('assets.index') }}" class="btn btn-secondary btn-sm w-full">
+                    Lihat Semua Aset ({{ $semuaAset->count() }}) <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+                </a>
+            </div>
+        @endif
     </div>
+
+    {{-- Transaksi Terbaru (5 Transaksi) --}}
+    <div class="card flex flex-col justify-between">
+        <div>
+            <div class="card-head">
+                <div>
+                    <h2 class="font-semibold">Transaksi Terbaru</h2>
+                    <span class="text-xs text-subtle">5 transaksi terakhir</span>
+                </div>
+                <a href="{{ route('history.index') }}" class="btn btn-ghost btn-sm">
+                    Semua <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                @if ($transaksiTerbaru->isEmpty())
+                    <div class="empty">
+                        <span class="empty-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
+                        <p class="empty-title">Belum ada transaksi</p>
+                        <p class="empty-text">Catat pemasukan atau pengeluaran pertamamu.</p>
+                        <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-sm">Tambah Transaksi</a>
+                    </div>
+                @else
+                    <div class="table-wrap">
+                        <table class="table">
+                            <caption class="sr-only">Lima transaksi terakhir</caption>
+                            <tbody>
+                                @foreach ($transaksiTerbaru as $trx)
+                                    <tr>
+                                        <td>
+                                            <div class="truncate max-150">
+                                                {{ $trx->category?->name ?? ($trx->isTransfer() ? 'Transfer' : 'Tanpa kategori') }}
+                                            </div>
+                                            <div class="text-xs text-subtle">
+                                                {{ \App\Support\Tanggal::pendek($trx->date) }}
+                                            </div>
+                                        </td>
+                                        <td class="num">
+                                            @if ($trx->isTransfer())
+                                                <span class="text-xs text-muted">
+                                                    {{ $trx->asset?->name }} &rarr; {{ $trx->toAsset?->name }}
+                                                </span>
+                                            @else
+                                                <span class="amount {{ $trx->type === 'income' ? 'amount-income' : 'amount-expense' }}">
+                                                    {{ $trx->type === 'income' ? '+' : '-' }}{{ \App\Support\Money::rupiah($trx->amount) }}
+                                                </span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+        </div>
+        @if ($transaksiTerbaru->isNotEmpty())
+            <div class="card-foot">
+                <a href="{{ route('history.index') }}" class="btn btn-secondary btn-sm w-full">
+                    Lihat Semua Transaksi <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+                </a>
+            </div>
+        @endif
+    </div>
+</div>
 
 {{-- ---------- Asset picker modal ---------- --}}
 <div class="modal-backdrop" id="asset-picker" hidden>

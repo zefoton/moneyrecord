@@ -41,14 +41,17 @@ class DashboardController extends Controller
             $user, $dari, $sampai, $semuaAset, Transaction::TYPE_EXPENSE
         );
 
-        // 5. Recent transactions
+        // 5. Recent transactions (5 latest transactions)
         $transaksiTerbaru = Transaction::query()
             ->ownedBy($user->id)
             ->with(['category', 'asset', 'toAsset'])
             ->latest('date')
             ->latest('created_at')
-            ->limit(8)
+            ->limit(5)
             ->get();
+
+        // Top 5 assets by balance
+        $topAset = $semuaAset->sortByDesc('balance')->take(5)->values();
 
         // 6. Sparklines & Daily Cashflow
         $sparklinesAll = Statistik::sparklineHarian($user, $dari, $sampai, $semuaAset);
@@ -85,6 +88,7 @@ class DashboardController extends Controller
             'labelPeriode'     => $labelPeriode,
             'pilihanBulan'     => Tanggal::pilihanBulan(12),
             'aset'             => $asetTerpilih,
+            'topAset'          => $topAset,
             'user'             => $user,
             'semuaAset'        => $semuaAset,
             'totalSaldo'       => $totalSaldo,

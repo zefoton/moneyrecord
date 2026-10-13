@@ -29,13 +29,19 @@ class HistoryController extends Controller
             'asset_id' => ['nullable', 'uuid'],
             'kategori' => ['nullable', 'uuid'],
             'type'     => ['nullable', 'in:income,expense,transfer'],
+            'per_page' => ['nullable', 'integer', 'in:5,10,25,50,100'],
         ]);
 
         [$from, $to] = $this->resolvePeriod($filter);
 
+        $perPage = (int) ($filter['per_page'] ?? 10);
+        if (! in_array($perPage, [5, 10, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
+
         $rows = $this->baseQuery($user, $filter)
             ->betweenDates($from->toDateString(), $to->toDateString())
-            ->paginate(30)
+            ->paginate($perPage)
             ->withQueryString();
 
         $totals = $this->baseQuery($user, $filter)

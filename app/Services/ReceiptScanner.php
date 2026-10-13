@@ -81,7 +81,9 @@ class ReceiptScanner
     private function call(AiSetting $setting, string $base64Image, string $mime): array
     {
         $provider = AiProvider::tryFrom($setting->provider) ?? AiProvider::OpenAI;
-        $base = rtrim($setting->base_url ?: ($provider->defaultBaseUrl() ?? ''), '/');
+        $base = $provider->needsBaseUrl()
+            ? rtrim((string) $setting->base_url, '/')
+            : rtrim($provider->defaultBaseUrl() ?? '', '/');
 
         $prompt = <<<'TEXT'
         Read this receipt or bank-statement image and return EVERY payment line as JSON.
@@ -316,10 +318,14 @@ class ReceiptScanner
 
     private function url(AiProvider $provider, string $base, ?string $model, ?string $key): string
     {
+        $modelSlug = str_starts_with((string) $model, 'models/')
+            ? substr((string) $model, strlen('models/'))
+            : (string) $model;
+
         return match ($provider) {
             AiProvider::Anthropic => $base.'/messages',
             AiProvider::Ollama    => $base.'/api/chat',
-            AiProvider::Gemini    => $base.'/models/'.rawurlencode((string) $model).':generateContent?key='.urlencode((string) $key),
+            AiProvider::Gemini    => $base.'/models/'.rawurlencode($modelSlug).':generateContent?key='.urlencode((string) $key),
             default               => $base.'/chat/completions',
         };
     }

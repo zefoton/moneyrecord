@@ -124,10 +124,13 @@ class SettingsController extends Controller
             : ($existing?->api_key);
 
         // SSRF guard: never dial a user-chosen address without checking it.
-        $baseUrl = app(BaseUrlGuard::class)->validate(
-            $provider,
-            filled($data['base_url'] ?? null) ? $data['base_url'] : $provider->defaultBaseUrl(),
-        );
+        $baseUrl = $provider->needsBaseUrl()
+            ? app(BaseUrlGuard::class)->validate($provider, filled($data['base_url'] ?? null) ? $data['base_url'] : $provider->defaultBaseUrl())
+            : $provider->defaultBaseUrl();
+
+        $model = filled($data['model'] ?? null)
+            ? $data['model']
+            : ($existing?->provider === $provider->value ? $existing?->model : $provider->defaultModel());
 
         $setting = AiSetting::updateOrCreate(
             ['user_id' => $user->id],
@@ -136,7 +139,7 @@ class SettingsController extends Controller
                 'provider'    => $provider->value,
                 'api_key'     => $apiKey,
                 'base_url'    => $baseUrl,
-                'model'       => $data['model'] ?? null,
+                'model'       => $model,
                 'max_tokens'  => $data['max_tokens'] ?? 1024,
                 'temperature' => $data['temperature'] ?? 0.7,
                 // Changing provider invalidates the previous diagnosis.
@@ -154,9 +157,21 @@ class SettingsController extends Controller
      */
     public function loadModels(Request $request, AiClient $client): JsonResponse
     {
-        $setting = $request->user()->aiSetting;
+        $user = $request->user();
+        $setting = $user->aiSetting;
 
-        if ($setting === null || blank($setting->api_key)) {
+        $providerInput = $request->input('provider');
+        $provider = $providerInput ? AiProvider::tryFrom($providerInput) : null;
+        if (! $provider && $setting) {
+            $provider = AiProvider::tryFrom($setting->provider);
+        }
+        $provider = $provider ?? AiProvider::OpenAI;
+
+        $apiKey = filled($request->input('api_key'))
+            ? $request->input('api_key')
+            : ($setting?->api_key);
+
+        if ($provider->requiresApiKey() && blank($apiKey)) {
             return response()->json([
                 'ok' => false,
                 'message' => 'Isi API key dulu, lalu muat daftar model.',
@@ -164,19 +179,31 @@ class SettingsController extends Controller
             ], 422);
         }
 
-        $result = $client->models($setting);
+        $baseUrl = $provider->needsBaseUrl()
+            ? ($request->input('base_url') ?: $setting?->base_url ?: $provider->defaultBaseUrl())
+            : $provider->defaultBaseUrl();
+
+        $querySetting = new AiSetting([
+            'provider' => $provider->value,
+            'api_key'  => $apiKey,
+            'base_url' => $baseUrl,
+        ]);
+
+        $result = $client->models($querySetting);
 
         if ($result['ok']) {
+            if ($setting) {
+                $setting->update([
+                    'available_models'  => $result['models'],
+                    'models_fetched_at' => now(),
+                    'status'            => 'unknown',
+                    'status_message'    => null,
+                ]);
+            }
+        } elseif ($setting) {
             $setting->update([
-                'available_models' => $result['models'],
-                'models_fetched_at' => now(),
-                'status'      => 'unknown',
-                'status_message' => null,
-            ]);
-        } else {
-            $setting->update([
-                'status'         => $result['status'],
-                'status_message' => $result['message'],
+                'status'            => $result['status'],
+                'status_message'    => $result['message'],
                 'status_checked_at' => now(),
             ]);
         }
@@ -189,30 +216,68 @@ class SettingsController extends Controller
      */
     public function testAi(Request $request, AiClient $client): JsonResponse
     {
-        $setting = $request->user()->aiSetting;
+        $user = $request->user();
+        $setting = $user->aiSetting;
 
-        if ($setting === null || blank($setting->api_key) || blank($setting->model)) {
+        $providerInput = $request->input('provider');
+        $provider = $providerInput ? AiProvider::tryFrom($providerInput) : null;
+        if (! $provider && $setting) {
+            $provider = AiProvider::tryFrom($setting->provider);
+        }
+        $provider = $provider ?? AiProvider::OpenAI;
+
+        $apiKey = filled($request->input('api_key'))
+            ? $request->input('api_key')
+            : ($setting?->api_key);
+
+        $model = filled($request->input('model'))
+            ? $request->input('model')
+            : ($setting?->model ?: $provider->defaultModel());
+
+        if ($provider->requiresApiKey() && blank($apiKey)) {
             return response()->json([
                 'ok' => false,
                 'message' => 'Lengkapi API key dan model dulu sebelum melakukan tes.',
             ], 422);
         }
 
-        $result = $client->chat($setting, [[
+        if (blank($model)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Lengkapi API key dan model dulu sebelum melakukan tes.',
+            ], 422);
+        }
+
+        $baseUrl = $provider->needsBaseUrl()
+            ? ($request->input('base_url') ?: $setting?->base_url ?: $provider->defaultBaseUrl())
+            : $provider->defaultBaseUrl();
+
+        $probeSetting = new AiSetting([
+            'provider'    => $provider->value,
+            'api_key'     => $apiKey,
+            'base_url'    => $baseUrl,
+            'model'       => $model,
+            'max_tokens'  => 256,
+            'temperature' => 0.7,
+        ]);
+
+        $result = $client->chat($probeSetting, [[
             'role' => 'user',
             'content' => 'Balas dengan satu kata: berhasil',
         ]]);
 
-        $setting->update([
-            'status'         => $result['ok'] ? 'ok' : $result['status'],
-            'status_message' => $result['ok'] ? null : $result['message'],
-            'status_checked_at' => now(),
-        ]);
+        if ($setting) {
+            $setting->update([
+                'status'            => $result['ok'] ? 'ok' : $result['status'],
+                'status_message'    => $result['ok'] ? null : $result['message'],
+                'status_checked_at' => now(),
+            ]);
+        }
 
         return response()->json([
             'ok' => $result['ok'],
             'message' => $result['ok']
-                ? 'Berhasil! Model "'.$setting->model.'" merespons dengan normal.'
+                ? 'Berhasil! Model "'.$model.'" merespons dengan normal.'
                 : $result['message'],
         ], $result['ok'] ? 200 : 502);
     }

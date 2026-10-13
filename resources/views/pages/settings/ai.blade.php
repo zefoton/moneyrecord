@@ -234,7 +234,12 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memuat…';
 
-        const { ok, data } = await App.request('/pengaturan/ai/models', { method: 'POST', body: {} });
+        const payload = {
+            provider: providerEl.value,
+            api_key: keyEl.value,
+            base_url: baseEl.value,
+        };
+        const { ok, data } = await App.request('/pengaturan/ai/models', { method: 'POST', body: payload });
         btn.disabled = false;
         btn.innerHTML = original;
 
@@ -285,7 +290,13 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengetes…';
 
-        const { ok, data } = await App.request('/pengaturan/ai/test', { method: 'POST', body: {} });
+        const payload = {
+            provider: providerEl.value,
+            api_key: keyEl.value,
+            base_url: baseEl.value,
+            model: modelHidden.value || modelSel.value,
+        };
+        const { ok, data } = await App.request('/pengaturan/ai/test', { method: 'POST', body: payload });
 
         btn.disabled = false;
         btn.innerHTML = original;

@@ -228,7 +228,9 @@ class AiClient
 
     private function chatUrl(AiProvider $provider, ?string $apiKey, ?string $baseUrl, ?string $model = null): string
     {
-        $base = rtrim($baseUrl ?: ($provider->defaultBaseUrl() ?? ''), '/');
+        $base = $provider->needsBaseUrl()
+            ? rtrim((string) $baseUrl, '/')
+            : rtrim($provider->defaultBaseUrl() ?? '', '/');
         $modelSlug = $this->stripGeminiPrefix((string) $model);
 
         return match ($provider) {
@@ -365,13 +367,24 @@ class AiClient
                 fn ($m) => ['id' => (string) ($m['name'] ?? ''), 'label' => (string) ($m['name'] ?? '')],
                 $data['models'] ?? []
             ),
-            AiProvider::Gemini => array_map(
-                fn ($m) => [
-                    'id'    => $this->stripGeminiPrefix((string) ($m['name'] ?? '')),
-                    'label' => $this->stripGeminiPrefix((string) ($m['displayName'] ?? $m['name'] ?? '')),
-                ],
+            AiProvider::Gemini => array_values(array_filter(array_map(
+                function ($m) {
+                    $methods = $m['supportedGenerationMethods'] ?? ['generateContent'];
+                    if (! in_array('generateContent', $methods, true)) {
+                        return null;
+                    }
+                    $id = $this->stripGeminiPrefix((string) ($m['name'] ?? ''));
+                    // Filter out deprecated models that return 404 for new users
+                    if (in_array($id, ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'], true)) {
+                        return null;
+                    }
+                    return [
+                        'id'    => $id,
+                        'label' => $this->stripGeminiPrefix((string) ($m['displayName'] ?? $m['name'] ?? '')),
+                    ];
+                },
                 $data['models'] ?? []
-            ),
+            ))),
             default => array_map(
                 fn ($m) => [
                     'id'    => (string) ($m['id'] ?? ''),
@@ -383,7 +396,7 @@ class AiClient
 
         // Drop blanks, dedupe, sort for a stable dropdown.
         return collect($rows)
-            ->filter(fn ($m) => filled($m['id']))
+            ->filter(fn ($m) => filled($m['id'] ?? null))
             ->unique('id')
             ->sortBy('id')
             ->values()

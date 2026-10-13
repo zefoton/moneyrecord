@@ -73,12 +73,24 @@ final class SvgChart
 
         $top = max(1, max(array_map(fn ($r) => (int) $r['value'], $rows)));
         $n = count($rows);
-        $width = max(320, $n * 22 + 40);
         $height = 180;
         $padBottom = 26;
 
-        $barWidth = 14;
-        $gap = $n > 1 ? ($width - 40 - $barWidth * $n) / ($n - 1) : 0;
+        $barWidth = match (true) {
+            $n === 1 => 80,
+            $n === 2 => 64,
+            $n <= 4  => 44,
+            $n <= 7  => 28,
+            $n <= 14 => 18,
+            default  => 14,
+        };
+
+        $width = max(320, $n <= 5 ? 320 : $n * 22 + 40);
+        $totalBars = $barWidth * $n;
+        $availableSpace = $width - 60;
+        $gap = $n > 1 ? max(16, ($availableSpace - $totalBars) / ($n - 1)) : 0;
+        $actualWidth = max($width, (int) round(60 + $totalBars + ($gap * ($n - 1))));
+        $startX = ($actualWidth - ($totalBars + ($gap * ($n - 1)))) / 2;
 
         $bars = '';
         $labels = '';
@@ -87,7 +99,7 @@ final class SvgChart
             $value = max(0, (int) $row['value']);
             $h = $value === 0 ? 2 : round($value / $top * ($height - $padBottom - 14));
             $y = $height - $padBottom - $h;
-            $x = 20 + $i * ($barWidth + $gap);
+            $x = round($startX + $i * ($barWidth + $gap));
             $step = $n > 8 ? max(2, (int) ceil($n / 6)) : 1;
             $show = $step === 1 || ($i % $step === 0) || ($i === $n - 1);
             $bars .= '<rect x="'.$x.'" y="'.$y.'" width="'.$barWidth.'" height="'.$h.'" rx="3" fill="currentColor"><title>'.e((string) $row['label']).': '.number_format($value).'</title></rect>';
@@ -96,7 +108,7 @@ final class SvgChart
                 : '';
         }
 
-        return '<svg class="vis-columns" viewBox="0 0 '.$width.' '.$height.'" role="img" aria-label="Grafik tren">'.$bars.$labels.'</svg>';
+        return '<svg class="vis-columns" viewBox="0 0 '.$actualWidth.' '.$height.'" role="img" aria-label="Grafik tren">'.$bars.$labels.'</svg>';
     }
 
     /**
