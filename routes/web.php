@@ -27,6 +27,9 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SharedBookController;
+use App\Http\Controllers\Auth\PasswordResetOtpController;
+use App\Http\Controllers\SafemodeController;
+use App\Http\Middleware\EnforceSessionSlug;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,7 +56,29 @@ Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])
         ->middleware('throttle.auth')->name('register.store');
+    Route::get('/register/otp', [AuthController::class, 'showRegisterOtp'])->name('register.otp');
+    Route::post('/register/otp', [AuthController::class, 'verifyRegisterOtp'])
+        ->middleware('throttle.auth')->name('register.otp.verify');
+    Route::get('/register/sukses', [AuthController::class, 'registerSuccess'])->name('register.success');
+
+    // Forgot password via OTP
+    Route::get('/lupa-password', [PasswordResetOtpController::class, 'showRequestForm'])->name('password.request');
+    Route::post('/lupa-password', [PasswordResetOtpController::class, 'sendOtp'])
+        ->middleware('throttle:5,1')->name('password.email');
+    Route::get('/lupa-password/otp', [PasswordResetOtpController::class, 'showOtpForm'])->name('password.otp');
+    Route::post('/lupa-password/otp', [PasswordResetOtpController::class, 'verifyOtp'])
+        ->middleware('throttle:5,1')->name('password.otp.verify');
+    Route::get('/lupa-password/reset', [PasswordResetOtpController::class, 'showResetForm'])->name('password.reset.form');
+    Route::post('/lupa-password/reset', [PasswordResetOtpController::class, 'updatePassword'])
+        ->middleware('throttle:5,1')->name('password.update');
 });
+
+// Safemode admin emergency routes (/adm_001)
+Route::get('/adm_001', [SafemodeController::class, 'index'])->name('safemode.index');
+Route::post('/adm_001/login', [SafemodeController::class, 'login'])
+    ->middleware('throttle.auth')->name('safemode.login');
+Route::post('/adm_001/disable', [SafemodeController::class, 'disable'])
+    ->name('safemode.disable');
 
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')->name('logout');
@@ -111,8 +136,7 @@ Route::middleware('auth')->prefix('setup')->group(function () {
 | Authenticated app
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth')->group(function () {
-
+Route::middleware(['auth', EnforceSessionSlug::class])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     // ---- Feedback (Modul 4) ----
@@ -196,10 +220,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengaturan/telegram', [SettingsController::class, 'telegram'])->name('settings.telegram');
     Route::put('/pengaturan/telegram', [SettingsController::class, 'saveTelegram'])->name('settings.telegram.save');
     Route::post('/pengaturan/telegram/test', [SettingsController::class, 'testTelegram'])->name('settings.telegram.test')->middleware('throttle:10,1');
+});
 
-    // ---- Admin panel ----
-    // `role:` is the single gate: role:admin = staff, role:superadmin = owner.
-    Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
+// ---- Admin panel ----
+// `role:` is the single gate: role:admin = staff, role:superadmin = owner.
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->group(function () {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
 
         Route::get('artikel', [AdminArticleController::class, 'index'])->name('articles.index');
@@ -247,23 +272,13 @@ Route::middleware('auth')->group(function () {
         Route::delete('pengguna/{user}', [AdminUserController::class, 'destroy'])
             ->name('users.destroy')->middleware('throttle:10,1');
 
-        // ---- Modul 7 (Bagian 3): Email & Campaign ----
+        // ---- Modul 7 (Bagian 3): Email Server ----
         Route::prefix('email')->name('email.')->group(function () {
             Route::get('/', [AdminMailController::class, 'index'])->name('index');
             Route::put('config', [AdminMailController::class, 'config'])
                 ->name('config')->middleware('throttle:20,1');
             Route::post('test', [AdminMailController::class, 'testSend'])
                 ->name('test')->middleware('throttle:5,1');
-
-            Route::get('campaigns', [AdminMailController::class, 'indexCampaigns'])->name('campaigns');
-            Route::get('campaigns/tambah', [AdminMailController::class, 'createCampaign'])->name('campaigns.create');
-            Route::post('campaigns', [AdminMailController::class, 'storeCampaign'])
-                ->name('campaigns.store')->middleware('throttle:20,1');
-            Route::get('campaigns/{campaign}', [AdminMailController::class, 'showCampaign'])->name('campaigns.show');
-            Route::post('campaigns/{campaign}/kirim', [AdminMailController::class, 'dispatchCampaign'])
-                ->name('campaigns.dispatch')->middleware('throttle:10,1');
-            Route::post('campaigns/{campaign}/batal', [AdminMailController::class, 'cancelCampaign'])
-                ->name('campaigns.cancel')->middleware('throttle:20,1');
         });
 
         // ---- Modul 7 (Bagian 4): SEO & Meta ----
@@ -316,14 +331,15 @@ Route::middleware('auth')->group(function () {
         });
     });
 
-    // ---- Impersonation exit (Modul 2) ----
-    // Deliberately outside the role:admin prefix: while impersonating, the
-    // active role is the target user's, so that gate would answer 404 and the
-    // superadmin could never get back to the panel.
-    Route::post('/impersonate/stop', [AdminUserController::class, 'stopImpersonation'])
-        ->name('impersonate.stop');
+// ---- Impersonation exit (Modul 2) ----
+// Deliberately outside the role:admin prefix: while impersonating, the
+// active role is the target user's, so that gate would answer 404 and the
+// superadmin could never get back to the panel.
+Route::post('/impersonate/stop', [AdminUserController::class, 'stopImpersonation'])
+    ->name('impersonate.stop')->middleware('auth');
 
-    // ---- AI assistant (JSON) ----
+// ---- AI assistant (JSON) ----
+Route::middleware('auth')->group(function () {
     Route::post('/api/ai/chat', [AiController::class, 'chat'])->name('api.ai.chat');
     Route::post('/api/ai/reset', [AiController::class, 'reset'])->name('api.ai.reset');
     Route::post('/api/ai/scan-struk', [AiController::class, 'scanReceipt'])->name('api.ai.scan');

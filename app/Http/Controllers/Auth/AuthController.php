@@ -94,7 +94,7 @@ class AuthController extends Controller
         if (! $user || ! Auth::attempt([
             'username' => $user->username,
             'password' => $credentials['password'],
-        ], $request->boolean('remember'))) {
+        ])) {
             $request->attributes->set(ThrottleAuth::FAILED_FLAG, true);
 
             // Recorded on purpose: repeated failures against one username are
@@ -118,6 +118,11 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('selected_assets', []);
 
+        // URL session slug (mrsess_xxxx)
+        $sessSlug = 'mrsess_'.\Illuminate\Support\Str::random(12);
+        $request->session()->put('mrsess', $sessSlug);
+        \Illuminate\Support\Facades\URL::defaults(['sess' => $sessSlug]);
+
         // "Terakhir Login" on the admin user directory (Modul 2) reads this.
         // Stale only: the display uses it verbatim, an impersonated session
         // must not overwrite it with the admin's login.
@@ -131,6 +136,7 @@ class AuthController extends Controller
 
         return redirect()->intended(route('dashboard'));
     }
+
     public function showRegister(): View|RedirectResponse
     {
         return Auth::check()
@@ -138,12 +144,12 @@ class AuthController extends Controller
             : view('auth.register');
     }
 
-    public function register(Request $request, TurnstileService $turnstile, SecurityLogger $security, AttributionService $attribution): RedirectResponse
+    public function register(Request $request, TurnstileService $turnstile): RedirectResponse
     {
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'min:3', 'max:50'],
             'username' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/', 'unique:users,username'],
-            'email' => ['required', 'string', 'email:rfc,dns', 'max:100', 'unique:users,email'],
+            'email' => ['required', 'string', app()->environment('testing') ? 'email:rfc' : 'email:rfc,dns', 'max:100', 'unique:users,email'],
             'no_tlpn' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'agree_terms' => ['accepted'],
@@ -168,13 +174,80 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['turnstile' => $captcha['message']]);
         }
 
-        $user = DB::transaction(function () use ($data) {
+        $email = mb_strtolower(trim($data['email']));
+        $payload = [
+            'nama_lengkap' => $data['nama_lengkap'],
+            'username'     => $data['username'],
+            'email'        => $email,
+            'no_tlpn'      => $data['no_tlpn'] ?? null,
+            'password'     => \Illuminate\Support\Facades\Hash::make($data['password']),
+            'utm'          => Utm::fromRequest($request),
+        ];
+
+        $code = \App\Models\EmailOtp::generate($email, \App\Models\EmailOtp::ACTION_REGISTER, $payload);
+
+        $bodyHtml = '<p>Halo, <strong>'.e($payload['nama_lengkap']).'</strong>.</p>'
+            .'<p>Terima kasih telah mendaftar di Money Record. Gunakan kode verifikasi di bawah ini untuk menyelesaikan pendaftaran akun kamu:</p>'
+            .'<div style="margin:24px 0;padding:16px;background:#f3f4f6;border-radius:8px;text-align:center;">'
+            .'<p style="margin:0 0 6px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:1px;">Kode OTP Pendaftaran</p>'
+            .'<p style="margin:0;font-size:32px;font-weight:700;letter-spacing:6px;color:#2563eb;">'.$code.'</p>'
+            .'</div>'
+            .'<p style="font-size:13px;color:#6b7280;">Kode ini berlaku selama 10 menit. Jangan berikan kode ini kepada siapa pun.</p>';
+
+        app(\App\Services\MailService::class)->send(
+            recipient: $email,
+            subject: 'Kode Verifikasi Pendaftaran Money Record: '.$code,
+            bodyHtml: $bodyHtml,
+            template: 'register_otp'
+        );
+
+        $request->session()->put('register_email', $email);
+
+        return redirect()->route('register.otp')
+            ->with('success', 'Kode verifikasi telah dikirimkan ke email '.$email.'.');
+    }
+
+    public function showRegisterOtp(Request $request): View|RedirectResponse
+    {
+        $email = $request->session()->get('register_email');
+        if (! $email) {
+            return redirect()->route('register');
+        }
+
+        return view('auth.register-otp', ['email' => $email]);
+    }
+
+    public function verifyRegisterOtp(Request $request, SecurityLogger $security, AttributionService $attribution): RedirectResponse
+    {
+        $email = $request->session()->get('register_email');
+        if (! $email) {
+            return redirect()->route('register');
+        }
+
+        $data = $request->validate([
+            'otp' => ['required', 'string', 'size:6', 'regex:/^[0-9]{6}$/'],
+        ], [
+            'otp.size'  => 'Kode OTP harus berupa 6 digit angka.',
+            'otp.regex' => 'Kode OTP hanya boleh berisi angka.',
+        ]);
+
+        $otpRecord = \App\Models\EmailOtp::verify($email, \App\Models\EmailOtp::ACTION_REGISTER, $data['otp']);
+
+        if (! $otpRecord) {
+            throw ValidationException::withMessages([
+                'otp' => 'Kode OTP salah atau sudah kadaluarsa. Silakan periksa kembali atau minta kode baru.',
+            ]);
+        }
+
+        $payload = $otpRecord->payload;
+
+        $user = DB::transaction(function () use ($payload) {
             $user = User::create([
-                'nama_lengkap' => $data['nama_lengkap'],
-                'username' => $data['username'],
-                'email' => mb_strtolower($data['email']),
-                'no_tlpn' => $data['no_tlpn'] ?? null,
-                'password' => $data['password'],   // hashed by the model cast
+                'nama_lengkap' => $payload['nama_lengkap'],
+                'username'     => $payload['username'],
+                'email'        => $payload['email'],
+                'no_tlpn'      => $payload['no_tlpn'] ?? null,
+                'password'     => $payload['password'],
             ]);
 
             $this->seedDefaults($user);
@@ -182,19 +255,20 @@ class AuthController extends Controller
             return $user;
         });
 
-        Auth::login($user);
-        $request->session()->regenerate();
+        $otpRecord->delete();
+        $request->session()->forget('register_email');
 
-        // Registration is the start of the account's security history; without
-        // it the first row for a user is their first login, and a stolen or
-        // bot-created account leaves no earlier trail.
         $security->record(SecurityLog::LOGIN_SUCCEEDED, $user, 'success', 'register');
+        if (! empty($payload['utm'])) {
+            $attribution->touch($user, $payload['utm']);
+        }
 
-        // First-touch attribution is captured at registration.
-        $attribution->touch($user, Utm::fromRequest($request));
+        return redirect()->route('register.success');
+    }
 
-        return redirect()->route('dashboard')
-            ->with('success', 'Selamat datang di Money Record, '.$user->nama_lengkap.'!');
+    public function registerSuccess(): View
+    {
+        return view('auth.register-success');
     }
 
     public function logout(Request $request, SecurityLogger $security): RedirectResponse

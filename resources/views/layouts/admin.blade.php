@@ -84,7 +84,7 @@
             </a>
             <a href="{{ route('admin.email.index') }}"
                class="admin-link {{ request()->routeIs('admin.email.*') ? 'is-active' : '' }}">
-                <i class="fa-solid fa-envelope" aria-hidden="true"></i> Email & Campaign
+                <i class="fa-solid fa-envelope" aria-hidden="true"></i> Server Email
             </a>
             <a href="{{ route('admin.feedback.index') }}"
                class="admin-link {{ request()->routeIs('admin.feedback.*') ? 'is-active' : '' }}">

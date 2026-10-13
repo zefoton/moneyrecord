@@ -31,7 +31,10 @@
             </div>
 
             <div class="field">
-                <label class="label" for="password">Password</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="label mb-0" for="password">Password</label>
+                    <a href="{{ route('password.request') }}" class="text-xs text-brand hover:underline">Lupa password?</a>
+                </div>
                 <div class="input-group">
                     <input type="password" id="password" name="password" class="input"
                            required autocomplete="current-password"
@@ -45,11 +48,6 @@
                     <p class="field-error">{{ $message }}</p>
                 @enderror
             </div>
-
-            <label class="checkbox mb-4">
-                <input type="checkbox" name="remember" value="1" @checked(old('remember'))>
-                <span class="text-sm">Ingat saya di perangkat ini</span>
-            </label>
 
             {{-- Cloudflare Turnstile: omit entirely when not configured --}}
             @if (config('services.turnstile.site_key'))

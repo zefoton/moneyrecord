@@ -154,31 +154,8 @@
         </div>
     </section>
 
-    {{-- ---------------------------------------------------- shots --}}
-    <section class="lp-section lp-section-alt">
-        <div class="lp-section-inner">
-            <div class="lp-section-head">
-                <p class="lp-eyebrow">Tampilan</p>
-                <h2 class="lp-h2">Bersih, jelas, dan enak dilihat</h2>
-            </div>
-
-            <div class="lp-shots">
-                @foreach ([
-                    ['dashboard-desktop.png', 'Dashboard — ringkasan dan budget'],
-                    ['analisis-desktop.png', 'Analisis — pola pengeluaranmu'],
-                    ['dashboard-mobile.png', 'Tampilan mobile — jalan seperti aplikasi'],
-                ] as [$file, $caption])
-                    <figure class="lp-shot">
-                        <img src="{{ asset('screenshoot/'.$file) }}" alt="{{ $caption }}" loading="lazy" width="640" height="400">
-                        <figcaption class="lp-shot-caption">{{ $caption }}</figcaption>
-                    </figure>
-                @endforeach
-            </div>
-        </div>
-    </section>
-
     {{-- ---------------------------------------------------- faq --}}
-    <section class="lp-section">
+    <section class="lp-section lp-section-alt">
         <div class="lp-section-inner">
             <div class="lp-section-head">
                 <p class="lp-eyebrow">FAQ</p>
@@ -194,11 +171,11 @@
                     ['Saya harus bayar untuk fitur AI?',
                      'Tidak. Kamu memakai API key milikmu sendiri dari provider yang kamu pilih, jadi biaya sepenuhnya di tanganmu. Kalau tidak punya key, kamu tetap bisa memakai semua fitur lain.'],
                     ['Bisa dipakai di HP?',
-                     'Bisa. Aplikasi ini Progressive Web App — bisa dipasang ke layar utama Android dan iPhone, dan berjalan layar penuh seperti aplikasi biasa.'],
+                     'Tentu bisa. Tampilan Money Record sepenuhnya responsif, ringan, dan nyaman digunakan di layar ponsel pintar Android maupun iPhone.'],
                     ['Apakah harus terhubung internet?',
-                     'Untuk membuka halaman yang sudah pernah kamu lihat, tidak perlu. Untuk menyimpan transaksi baru, kamu perlu koneksi.'],
+                     'Untuk mencatat transaksi dan menyinkronkan data keuangan, kamu memerlukan koneksi internet aktif.'],
                     ['Bagaimana kalau lupa password?',
-                     'Hubungi kami dan kami bantu reset. Pastikan kamu menggunakan email yang terdaftar.'],
+                     'Gunakan fitur Lupa Password di halaman masuk. Cukup masukkan email terdaftar kamu, lalu sistem akan mengirimkan 6 digit kode OTP verifikasi untuk mengatur ulang kata sandi dengan cepat dan aman.'],
                 ] as [$q, $a])
                     <details class="lp-faq-item">
                         <summary>{{ $q }}</summary>
@@ -214,7 +191,7 @@
         <div class="lp-section-inner">
             <div class="lp-cta-panel">
                 <h2>Siap mulai mencatat dengan rapi?</h2>
-                <p>Gratis, tanpa kartu kredit, dan bisa uninstall kapan saja. Data kamu tetap milikmu.</p>
+                <p>Gratis, tanpa kartu kredit, dan bisa mulai dalam hitungan detik. Data kamu aman dan terlindungi.</p>
                 <a href="{{ route('register') }}" class="btn btn-lg bg-white-brand">
                     <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                     Buat Akun Gratis
@@ -235,6 +212,5 @@
 </footer>
 
 <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
-@include('partials.pwa')
 </body>
 </html>

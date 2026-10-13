@@ -72,18 +72,24 @@
     </div>
 
     {{-- ---------- charts ---------- --}}
-    @php $chartType = request('chart', 'bar'); @endphp
+    @php
+        $chartUser = request('chart_user', request('chart', 'bar'));
+        $chartTrx  = request('chart_trx', request('chart', 'bar'));
+    @endphp
     <div class="grid-2 mb-4">
         <div class="card">
             <div class="card-head">
-                <h2 class="font-semibold">Pendaftaran 30 Hari Terakhir</h2>
-                @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'adm-users'])
+                <div>
+                    <h2 class="font-semibold">Pendaftaran 30 Hari Terakhir</h2>
+                    <span class="text-xs text-subtle">Tren pengguna baru</span>
+                </div>
+                @include('partials.chart-type-switch', ['chart' => $chartUser, 'paramName' => 'chart_user', 'idSuffix' => 'adm-users'])
             </div>
             <div class="card-body">
                 <div class="admin-chart">
                     @include('partials.chart', [
                         'rows' => collect($trenUser)->map(fn ($r) => ['label' => $r['label'], 'value' => (int) $r['jumlah']])->all(),
-                        'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                        'type' => $chartUser === 'pie' ? 'pie' : $chartUser,
                     ])
                 </div>
             </div>
@@ -91,14 +97,17 @@
 
         <div class="card">
             <div class="card-head">
-                <h2 class="font-semibold">Transaksi 30 Hari Terakhir</h2>
-                @include('partials.chart-type-switch', ['chart' => $chartType, 'idSuffix' => 'adm-trx'])
+                <div>
+                    <h2 class="font-semibold">Transaksi 30 Hari Terakhir</h2>
+                    <span class="text-xs text-subtle">Volume transaksi sistem</span>
+                </div>
+                @include('partials.chart-type-switch', ['chart' => $chartTrx, 'paramName' => 'chart_trx', 'idSuffix' => 'adm-trx'])
             </div>
             <div class="card-body">
                 <div class="admin-chart">
                     @include('partials.chart', [
                         'rows' => collect($trenTransaksi)->map(fn ($r) => ['label' => $r['label'], 'value' => (int) $r['jumlah']])->all(),
-                        'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                        'type' => $chartTrx === 'pie' ? 'pie' : $chartTrx,
                     ])
                 </div>
             </div>

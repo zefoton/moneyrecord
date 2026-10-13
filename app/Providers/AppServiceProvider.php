@@ -39,5 +39,42 @@ class AppServiceProvider extends ServiceProvider
         });
 
         \Illuminate\Pagination\Paginator::defaultView('partials.pagination');
+
+        app('url')->formatPathUsing(function (string $path) {
+            $sess = null;
+            try {
+                if (request()->hasSession() && request()->session()->has('mrsess')) {
+                    $sess = request()->session()->get('mrsess');
+                } elseif (session()->isStarted() && session()->has('mrsess')) {
+                    $sess = session('mrsess');
+                }
+            } catch (\Throwable) {}
+
+            if ($sess) {
+                if (! str_starts_with($path, '/mrsess_')
+                    && ! str_starts_with($path, '/admin')
+                    && ! str_starts_with($path, '/adm_001')
+                    && ! str_starts_with($path, '/api')
+                    && ! str_starts_with($path, '/impersonate')
+                    && ! str_starts_with($path, '/css')
+                    && ! str_starts_with($path, '/js')
+                    && ! str_starts_with($path, '/images')
+                    && ! str_starts_with($path, '/storage')
+                    && ! str_starts_with($path, '/up')
+                    && ! str_starts_with($path, '/login')
+                    && ! str_starts_with($path, '/register')
+                    && ! str_starts_with($path, '/logout')
+                    && ! str_starts_with($path, '/lupa-password')
+                    && ! str_starts_with($path, '/help')
+                    && ! str_starts_with($path, '/hubungi-kontak')
+                    && ! str_starts_with($path, '/syarat-ketentuan')
+                    && ! str_starts_with($path, '/kebijakan-privasi')
+                    && $path !== '/'
+                ) {
+                    return '/' . $sess . $path;
+                }
+            }
+            return $path;
+        });
     }
 }

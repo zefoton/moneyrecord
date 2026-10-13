@@ -52,7 +52,7 @@ class SettingsController extends Controller
         $defaultBefore = CurrencyCatalog::find($data['currency_code'])['before'] ?? true;
         Setting::set('currency.symbol_before', $request->boolean('symbol_before', $defaultBefore), 'currency');
 
-        return back()->with('success', 'Mata uang disimpan.');
+        return redirect()->route('settings.index')->with('success', 'Mata uang disimpan.');
     }
 
     // -------------------------------------------------------------- budget

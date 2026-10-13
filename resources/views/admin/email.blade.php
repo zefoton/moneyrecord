@@ -1,17 +1,9 @@
 @extends('layouts.admin')
 
-@section('title', 'Email & Campaign')
-@section('page-title', 'Email & Campaign')
+@section('title', 'Server Email & SMTP')
+@section('page-title', 'Server Email & SMTP')
 
 @section('content')
-    <div class="flex gap-2 mb-6 flex-wrap">
-        <a href="{{ route('admin.email.index') }}" class="btn btn-sm {{ request()->routeIs('admin.email.index') ? 'btn-primary' : 'btn-secondary' }}">
-            <i class="fa-solid fa-gears" aria-hidden="true"></i> Provider
-        </a>
-        <a href="{{ route('admin.email.campaigns') }}" class="btn btn-sm {{ request()->routeIs('admin.email.campaigns') ? 'btn-primary' : 'btn-secondary' }}">
-            <i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Campaign
-        </a>
-    </div>
 
     <div class="grid-2 items-start">
         <div>

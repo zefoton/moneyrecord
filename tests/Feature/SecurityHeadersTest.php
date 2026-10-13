@@ -141,8 +141,6 @@ class SecurityHeadersTest extends TestCase
     {
         return [
             'admin email' => ['/admin/email'],
-            'admin campaigns' => ['/admin/email/campaigns'],
-            'admin campaign create' => ['/admin/email/campaigns/tambah'],
             'admin seo' => ['/admin/seo'],
             'admin analytics' => ['/admin/analitik'],
         ];

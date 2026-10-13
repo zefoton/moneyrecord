@@ -59,6 +59,15 @@ abstract class TestCase extends BaseTestCase
         return $app;
     }
 
+    protected function tearDown(): void
+    {
+        if (file_exists(storage_path('framework/down'))) {
+            \Illuminate\Support\Facades\Artisan::call('up');
+        }
+
+        parent::tearDown();
+    }
+
     /**
      * Fail fast if the suite is pointed at a real database.
      */

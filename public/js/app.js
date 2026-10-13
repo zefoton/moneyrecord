@@ -485,7 +485,20 @@
                 for (const k of keys) {
                     caches.delete(k);
                 }
-            }).catch(() => {});
+        // Automated countdown redirect
+        const countdownEl = document.querySelector('[data-countdown-redirect]');
+        if (countdownEl) {
+            let seconds = parseInt(countdownEl.dataset.countdownRedirect, 10) || 3;
+            const timerEl = document.getElementById('countdown-timer');
+            const targetUrl = countdownEl.dataset.redirectUrl || '/login';
+            const interval = setInterval(() => {
+                seconds -= 1;
+                if (timerEl) timerEl.textContent = String(seconds);
+                if (seconds <= 0) {
+                    clearInterval(interval);
+                    window.location.href = targetUrl;
+                }
+            }, 1000);
         }
     });
 })();

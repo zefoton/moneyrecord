@@ -31,12 +31,6 @@
                 <p class="guest-brand-text">
                     Catat pemasukan, pengeluaran, aset, dan hutang piutangmu — dengan bantuan asisten AI.
                 </p>
-
-                <ul class="guest-features">
-                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Gratis, tanpa kartu kredit</li>
-                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Jalan di HP seperti aplikasi biasa</li>
-                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Data tersimpan di server kamu sendiri</li>
-                </ul>
             </div>
         </aside>
 

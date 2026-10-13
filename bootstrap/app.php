@@ -22,8 +22,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // routes/web.php serving our own CSP-safe status view instead.
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Transparently rewrite URL session slug prefixes (/mrsess_xxxx/...) to application routes
+        $middleware->prepend(\App\Http\Middleware\HandleSessionSlug::class);
+
         // Every response gets a strict CSP plus hardening headers.
         $middleware->append(SecurityHeaders::class);
+
+        // Exclude safemode /adm_001 from maintenance mode so admin can log in and disable it.
+        $middleware->preventRequestsDuringMaintenance(except: [
+            'adm_001*',
+        ]);
 
         // The app only ever listens on 127.0.0.1:9797 behind a reverse proxy,
         // so X-Forwarded-* must be honoured. Without this Laravel believes every

@@ -38,6 +38,7 @@ else
         php artisan key:generate --force >/dev/null 2>&1 || true
     fi
     php artisan config:clear >/dev/null 2>&1 || true
+    php artisan up >/dev/null 2>&1 || true
 
     exec env \
         APP_ENV=testing \

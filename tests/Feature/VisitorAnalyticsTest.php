@@ -154,7 +154,7 @@ class VisitorAnalyticsTest extends TestCase
         $this->post('/login?utm_source=google&utm_medium=organik&utm_campaign=tentang', [
             'username' => $user->username,
             'password' => 'rahasia123',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect(route('dashboard'));
 
         $attribution = UserAttribution::query()->first();
 
@@ -184,7 +184,7 @@ class VisitorAnalyticsTest extends TestCase
         $this->post('/login?utm_source=twitter&utm_medium=social&utm_campaign=tebar', [
             'username' => $user->username,
             'password' => 'rahasia123',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect(route('dashboard'));
 
         $attribution = UserAttribution::query()->first();
 
@@ -202,7 +202,7 @@ class VisitorAnalyticsTest extends TestCase
         $this->post('/login', [
             'username' => $user->username,
             'password' => 'rahasia123',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect(route('dashboard'));
 
         $this->assertDatabaseCount('user_attributions', 0);
     }
