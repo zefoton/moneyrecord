@@ -1,33 +1,54 @@
 #!/usr/bin/env bash
-# Melihat status & log container.
+# Melihat status Money Record
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
-COMPOSE="docker compose -f ${APP_DIR}/docker-compose.yml"
+
+if [[ -f .env ]]; then
+  set -a; source .env; set +a
+fi
 
 PORT="${APP_PORT:-9797}"
+PID_FILE="${APP_DIR}/storage/logs/server.pid"
+LOG_FILE="${APP_DIR}/storage/logs/server.log"
 
-if docker compose version >/dev/null 2>&1; then
-  echo "▸ Status container:"
-  $COMPOSE ps
-else
-  echo "▸ Mode: Local PHP Server (port ${PORT})"
-  if [[ -f "${APP_DIR}/storage/logs/server.pid" ]]; then
-    echo "  PID: $(cat "${APP_DIR}/storage/logs/server.pid" 2>/dev/null || echo '-')"
+echo "▸ Memeriksa status Money Record..."
+PID="-"
+IS_RUNNING=false
+
+if [[ -f "$PID_FILE" ]]; then
+  PID="$(cat "$PID_FILE" 2>/dev/null || echo '-')"
+  if [[ "$PID" != "-" ]] && kill -0 "$PID" 2>/dev/null; then
+    IS_RUNNING=true
   fi
 fi
 
-echo ""
-if curl -s -f -o /dev/null --max-time 3 "http://127.0.0.1:${PORT}/"; then
-  printf '\033[0;32m✓ HTTP OK — http://127.0.0.1:%s\033[0m\n' "$PORT"
+if ! $IS_RUNNING; then
+  if command -v fuser >/dev/null 2>&1; then
+    ALT_PID="$(fuser "${PORT}/tcp" 2>/dev/null || true)"
+    if [[ -n "$ALT_PID" ]]; then
+      IS_RUNNING=true
+      PID="$ALT_PID"
+    fi
+  fi
+fi
+
+if $IS_RUNNING; then
+  printf '\033[0;32m✓ Server AKTIF (PID: %s, Port: %s)\033[0m\n' "$PID" "$PORT"
 else
-  printf '\033[0;31m✗ HTTP tidak merespons di port %s\033[0m\n' "$PORT"
+  printf '\033[0;31m✗ Server TIDAK BERJALAN\033[0m\n'
 fi
 
 echo ""
-echo "▸ Log (50 baris terakhir):"
-if docker compose version >/dev/null 2>&1; then
-  $COMPOSE logs --tail=50
-elif [[ -f "${APP_DIR}/storage/logs/server.log" ]]; then
-  tail -n 50 "${APP_DIR}/storage/logs/server.log"
+CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${PORT}/" 2>/dev/null || echo "000")"
+if [[ "$CODE" != "000" && -n "$CODE" ]]; then
+  printf '\033[0;32m✓ HTTP OK (Status: %s) — http://127.0.0.1:%s\033[0m\n' "$CODE" "$PORT"
+else
+  printf '\033[0;31m✗ Port %s tidak merespons HTTP\033[0m\n' "$PORT"
+fi
+
+if [[ -f "$LOG_FILE" ]]; then
+  echo ""
+  echo "▸ Log server (20 baris terakhir):"
+  tail -n 20 "$LOG_FILE" 2>/dev/null || true
 fi

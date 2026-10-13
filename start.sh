@@ -1,47 +1,64 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Money Record — Docker control script
-#  Usage: ./start.sh | ./stop.sh | ./restart.sh | ./status.sh | ./logs.sh
+#  Money Record — Application Control Script
+#  Usage: ./start.sh | ./stop.sh | ./restart.sh | ./status.sh
 # =============================================================================
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
 
-# Load .env so DB password stays in one place
+# Load .env
 if [[ -f .env ]]; then
   set -a; source .env; set +a
 fi
 
-DB_PASSWORD="${DB_PASSWORD:-b7nHwsXPdsDsYmcX}"
-MYSQL_ROOT_PASSWORD="${DB_PASSWORD}"
 PORT="${APP_PORT:-9797}"
-COMPOSE="docker compose -f ${APP_DIR}/docker-compose.yml"
+PID_FILE="${APP_DIR}/storage/logs/server.pid"
+LOG_FILE="${APP_DIR}/storage/logs/server.log"
 
 c_ok()   { printf '\033[0;32m%s\033[0m\n' "$*"; }
 c_info() { printf '\033[0;36m%s\033[0m\n' "$*"; }
 c_err()  { printf '\033[0;31m%s\033[0m\n' "$*" >&2; }
 c_warn() { printf '\033[0;33m%s\033[0m\n' "$*"; }
 
-wait_for_http() {
-  local url="http://127.0.0.1:${PORT}/" tries=0
-  while (( tries < 60 )); do
-    if curl -s -f -o /dev/null --max-time 3 "$url"; then
+is_server_running() {
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
       return 0
     fi
-    sleep 1; ((tries++))
+  fi
+  # Fallback: check if port is already listened by php
+  if command -v fuser >/dev/null 2>&1; then
+    if fuser "${PORT}/tcp" >/dev/null 2>&1; then
+      return 0
+    fi
+  elif command -v lsof >/dev/null 2>&1; then
+    if lsof -i ":${PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+wait_for_http() {
+  local tries=0
+  while (( tries < 30 )); do
+    local code
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${PORT}/" 2>/dev/null || echo "000")"
+    if [[ "$code" != "000" && -n "$code" ]]; then
+      return 0
+    fi
+    sleep 1
+    ((tries++))
   done
   return 1
 }
 
-PID_FILE="${APP_DIR}/storage/logs/server.pid"
-LOG_FILE="${APP_DIR}/storage/logs/server.log"
-
-has_docker() {
-  docker compose version >/dev/null 2>&1
-}
-
-stop_local() {
+stop_server() {
+  c_info "▸ Menghentikan service Money Record..."
   if [[ -f "$PID_FILE" ]]; then
     local pid
     pid="$(cat "$PID_FILE" 2>/dev/null || true)"
@@ -54,21 +71,24 @@ stop_local() {
   pkill -f "php -S 0.0.0.0:${PORT}" 2>/dev/null || true
   pkill -f "php -S 127.0.0.1:${PORT}" 2>/dev/null || true
   pkill -f "artisan serve.*${PORT}" 2>/dev/null || true
+  if command -v fuser >/dev/null 2>&1; then
+    fuser -k "${PORT}/tcp" 2>/dev/null || true
+  fi
+  sleep 1
+  c_ok "✓ Server berhasil dihentikan."
 }
 
-start_local() {
-  c_info "▸ Menyiapkan environment lokal Money Record (port ${PORT})..."
+setup_environment() {
+  c_info "▸ Menyiapkan direktori & storage..."
   mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs bootstrap/cache database
+  chmod -R 775 storage bootstrap/cache 2>/dev/null || true
+
   if [[ ! -f .env ]]; then
+    c_info "▸ Membuat file .env dari .env.example..."
     cp .env.example .env
     sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env || true
   fi
   touch database/database.sqlite
-
-  if [[ ! -f vendor/autoload.php ]]; then
-    c_info "▸ Menginstal dependensi Composer..."
-    composer install --no-interaction --prefer-dist --ignore-platform-reqs
-  fi
 
   if ! grep -q '^APP_KEY=base64:' .env 2>/dev/null; then
     c_info "▸ Membuat APP_KEY..."
@@ -78,109 +98,101 @@ start_local() {
   c_info "▸ Menjalankan migrasi database..."
   php artisan migrate --force --no-interaction
 
-  # Seed demo/admin accounts if database is freshly created
+  # Seed dummy / initial accounts if empty
   local user_count
   user_count="$(php artisan tinker --execute='echo \App\Models\User::count();' 2>/dev/null | tr -d '[:space:]' || echo "0")"
   if [[ "$user_count" == "0" ]]; then
-    c_info "▸ Mengisi data awal (seeder)..."
-    php artisan db:seed --force --no-interaction || true
+    c_info "▸ Mengisi data awal (DummyDataSeeder)..."
+    php artisan db:seed --class=DummyDataSeeder --force --no-interaction || php artisan db:seed --force --no-interaction || true
   fi
 
-  c_info "▸ Membersihkan cache..."
+  c_info "▸ Membersihkan cache aplikasi..."
   php artisan optimize:clear >/dev/null 2>&1 || true
+}
 
-  stop_local
+start_server() {
+  if is_server_running; then
+    c_warn "▸ Server sudah berjalan di port ${PORT}."
+    print_info
+    return 0
+  fi
+
+  setup_environment
+
   c_info "▸ Menjalankan server HTTP di 0.0.0.0:${PORT}..."
-  nohup php -S 0.0.0.0:"${PORT}" -t "${APP_DIR}/public" "${APP_DIR}/server.php" > "$LOG_FILE" 2>&1 &
+  if command -v setsid >/dev/null 2>&1; then
+    setsid php -S 0.0.0.0:"${PORT}" -t "${APP_DIR}/public" "${APP_DIR}/server.php" </dev/null >> "$LOG_FILE" 2>&1 &
+  else
+    nohup php -S 0.0.0.0:"${PORT}" -t "${APP_DIR}/public" "${APP_DIR}/server.php" </dev/null >> "$LOG_FILE" 2>&1 &
+  fi
   local s_pid=$!
-  disown "$s_pid" 2>/dev/null || true
   echo "$s_pid" > "$PID_FILE"
 
   if wait_for_http; then
-    c_ok "──────────────────────────────────────────"
-    c_ok " Money Record aktif di: http://127.0.0.1:${PORT}"
-    c_ok "──────────────────────────────────────────"
+    print_info
   else
-    c_err "✗ Service belum merespons. Periksa log:"
-    tail -n 50 "$LOG_FILE" || true
+    c_err "✗ Service belum merespons dalam 30 detik. Periksa log:"
+    tail -n 40 "$LOG_FILE" 2>/dev/null || true
     exit 1
   fi
 }
 
-migrate() {
-  c_info "▸ Menjalankan migrasi database..."
-  $COMPOSE exec -T php php artisan migrate --force --no-interaction || {
-    c_err "Migrasi gagal."; return 1; }
-  c_info "▸ Membersihkan cache..."
-  $COMPOSE exec -T php php artisan config:clear >/dev/null 2>&1 || true
-  $COMPOSE exec -T php php artisan cache:clear  >/dev/null 2>&1 || true
-  $COMPOSE exec -T php php artisan view:clear   >/dev/null 2>&1 || true
-  $COMPOSE exec -T php php artisan route:clear  >/dev/null 2>&1 || true
+print_info() {
+  local pid="-"
+  [[ -f "$PID_FILE" ]] && pid="$(cat "$PID_FILE" 2>/dev/null || echo '-')"
+  c_ok "=========================================================="
+  c_ok "  Money Record Aktif dan Siap Digunakan!"
+  c_ok "=========================================================="
+  c_ok "  URL Akses  : http://localhost:${PORT}"
+  c_ok "  Host & Port: 0.0.0.0:${PORT} (PID: ${pid})"
+  c_ok "----------------------------------------------------------"
+  c_ok "  Akun Superadmin :"
+  c_ok "  • Email    : admin@example.com"
+  c_ok "  • Password : admin12345"
+  c_ok "----------------------------------------------------------"
+  c_ok "  Akun User (Kolaborator) :"
+  c_ok "  • Email    : test@example.com"
+  c_ok "  • Password : password"
+  c_ok "=========================================================="
+  c_info "  Log server : tail -f storage/logs/server.log"
+  c_info "  Hentikan   : ./stop.sh"
+  c_info "  Restart    : ./restart.sh"
+  c_info "  Status     : ./status.sh"
+  c_ok "=========================================================="
+}
+
+run_foreground() {
+  stop_server 2>/dev/null || true
+  setup_environment
+  c_info "▸ Menjalankan server di foreground (Ctrl+C untuk berhenti)..."
+  print_info
+  exec php -S 0.0.0.0:"${PORT}" -t "${APP_DIR}/public" "${APP_DIR}/server.php"
 }
 
 case "${1:-start}" in
   up|start)
-    if has_docker; then
-      c_info "▸ Menyalakan container Money Record..."
-      $COMPOSE up -d --build
-      c_ok "✓ Container berjalan. Menunggu service HTTP..."
-      if wait_for_http; then
-        migrate || c_warn "Migrasi dilewati (mungkin sudah jalankan)."
-        c_ok "──────────────────────────────────────────"
-        c_ok " Money Record aktif di: http://127.0.0.1:${PORT}"
-        c_ok "──────────────────────────────────────────"
-      else
-        c_err "✗ Service belum merespons. Periksa log:"
-        $COMPOSE logs --tail=50 nginx php
-        exit 1
-      fi
-    else
-      start_local
-    fi
+    start_server
     ;;
 
   down|stop)
-    if has_docker; then
-      c_warn "▸ Menghentikan container..."
-      $COMPOSE down
-      c_ok "✓ Semua container stopped."
-    else
-      c_warn "▸ Menghentikan server lokal..."
-      stop_local
-      c_ok "✓ Server lokal dihentikan."
-    fi
+    stop_server
     ;;
 
   restart)
-    if has_docker; then
-      c_info "▸ Restart..."
-      $COMPOSE restart
-      c_ok "✓ Restarted."
-    else
-      stop_local
-      start_local
-    fi
-    ;;
-
-  rebuild)
-    if has_docker; then
-      c_info "▸ Rebuild image & recreate container..."
-      $COMPOSE up -d --build --force-recreate
-      wait_for_http && { migrate || true; c_ok "✓ Rebuild selesai."; } || c_warn "HTTP belum siap."
-    else
-      stop_local
-      start_local
-    fi
+    stop_server
+    start_server
     ;;
 
   run|serve)
-    stop_local
-    c_info "▸ Menjalankan server Money Record di 0.0.0.0:${PORT}..."
-    exec php -S 0.0.0.0:"${PORT}" -t "${APP_DIR}/public" "${APP_DIR}/server.php"
+    run_foreground
+    ;;
+
+  status)
+    exec "${APP_DIR}/status.sh"
     ;;
 
   *)
-    c_err "Usage: $0 {start|stop|restart|rebuild|serve}"
+    c_err "Penggunaan: $0 {start|stop|restart|status|serve}"
     exit 1
     ;;
 esac
