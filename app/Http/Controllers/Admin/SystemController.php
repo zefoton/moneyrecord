@@ -341,6 +341,61 @@ class SystemController extends Controller
         ]);
     }
 
+    public function backupRestore(Request $request, string $file): RedirectResponse
+    {
+        $backup = app(BackupService::class);
+        $safeName = basename($file);
+        $path = $backup->directory().'/'.$safeName;
+
+        abort_if(! is_file($path), 404);
+
+        try {
+            $backup->restore($safeName);
+        } catch (\Throwable $e) {
+            $this->audit->record($request->user(), 'system.backup.restore', null, [], ['file' => $safeName, 'error' => $e->getMessage()], 'Gagal restore database: '.$safeName);
+            $this->security->fromRequest('system.backup.restore', 'failed', ['file' => $safeName, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'Restore gagal: '.$e->getMessage());
+        }
+
+        $this->audit->record($request->user(), 'system.backup.restore', null, [], ['file' => $safeName], 'Restore database dari file: '.$safeName);
+        $this->security->fromRequest('system.backup.restore', 'success', ['file' => $safeName]);
+
+        return back()->with('success', 'Database berhasil dipulihkan dari file "'.$safeName.'".');
+    }
+
+    public function backupUploadRestore(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'backup_file' => ['required', 'file', 'max:102400'],
+        ]);
+
+        $uploaded = $request->file('backup_file');
+        $origName = $uploaded->getClientOriginalName();
+        $ext = strtolower($uploaded->getClientOriginalExtension());
+
+        if (! in_array($ext, ['sql', 'gz'], true) && ! str_ends_with(strtolower($origName), '.sql.gz')) {
+            return back()->with('error', 'Format file tidak didukung. Harap unggah file .sql atau .sql.gz.');
+        }
+
+        $backup = app(BackupService::class);
+        $tempPath = $uploaded->getRealPath();
+
+        try {
+            $backup->restoreFromPath($tempPath);
+        } catch (\Throwable $e) {
+            $this->audit->record($request->user(), 'system.backup.upload_restore', null, [], ['file' => $origName, 'error' => $e->getMessage()], 'Gagal restore unggahan: '.$origName);
+            $this->security->fromRequest('system.backup.upload_restore', 'failed', ['file' => $origName, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'Restore dari file unggahan gagal: '.$e->getMessage());
+        }
+
+        $this->audit->record($request->user(), 'system.backup.upload_restore', null, [], ['file' => $origName], 'Restore database dari unggahan: '.$origName);
+        $this->security->fromRequest('system.backup.upload_restore', 'success', ['file' => $origName]);
+
+        return back()->with('success', 'Database berhasil dipulihkan dari file unggahan "'.$origName.'".');
+    }
+
     public function backupConfig(Request $request): RedirectResponse
     {
         // Flat underscore names on purpose: a dotted `backup.*` key makes

@@ -119,6 +119,10 @@ class BackupService
                 '-p', (string) ($config['port'] ?? 5432),
                 '-U', (string) ($config['username'] ?? 'postgres'),
                 '-d', (string) ($config['database'] ?? 'moneyrecord'),
+                '--clean',
+                '--if-exists',
+                '--inserts',
+                '--column-inserts',
                 '-F', 'p',
                 '-f', $plain,
             ], null, $env);
@@ -531,6 +535,222 @@ class BackupService
             Setting::set('backup.last_status', $status, 'backup');
             Setting::set('backup.last_file', $file, 'backup');
             Setting::set('backup.last_error', $error, 'backup');
+        }
+    }
+
+    /**
+     * Restore database from a named local backup file in the backups directory.
+     *
+     * @throws RuntimeException
+     */
+    public function restore(string $filename): void
+    {
+        $safeName = basename($filename);
+        $path = $this->directory().'/'.$safeName;
+
+        if (! is_file($path)) {
+            throw new RuntimeException("File backup tidak ditemukan: {$safeName}");
+        }
+
+        $this->restoreFromPath($path);
+    }
+
+    /**
+     * Restore database from any given file path (.sql or .sql.gz).
+     *
+     * @throws RuntimeException
+     */
+    public function restoreFromPath(string $path): void
+    {
+        if (! is_file($path)) {
+            throw new RuntimeException("File backup tidak ditemukan di: {$path}");
+        }
+
+        $connection = config('database.default', 'pgsql');
+
+        if ($connection === 'pgsql') {
+            $this->restorePgsql($path);
+
+            return;
+        }
+
+        if ($connection === 'sqlite') {
+            $this->restoreSqlite($path);
+
+            return;
+        }
+
+        if ($connection === 'mysql') {
+            $this->restoreMysql($path);
+
+            return;
+        }
+
+        throw new RuntimeException("Driver database '{$connection}' tidak didukung untuk restore.");
+    }
+
+    /**
+     * Restore PostgreSQL database by streaming and executing SQL statements.
+     */
+    protected function restorePgsql(string $path): void
+    {
+        $config = config('database.connections.pgsql');
+        $dsn = sprintf(
+            'pgsql:host=%s;port=%s;dbname=%s',
+            $config['host'] ?? '127.0.0.1',
+            $config['port'] ?? '5432',
+            $config['database'] ?? 'moneyrecord'
+        );
+        $pdo = new \PDO($dsn, $config['username'] ?? 'postgres', $config['password'] ?? '');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $gz = gzopen($path, 'rb');
+        if ($gz === false) {
+            throw new RuntimeException("Tidak bisa membuka file backup: {$path}");
+        }
+
+        try {
+            $pdo->exec("SET session_replication_role = 'replica';");
+
+            $batch = '';
+            while (! gzeof($gz)) {
+                $line = gzgets($gz);
+                if ($line === false) {
+                    break;
+                }
+                $trimmed = trim($line);
+                // Skip comments and psql specific meta-commands
+                if ($trimmed === '' || str_starts_with($trimmed, '--') || str_starts_with($trimmed, '\\')) {
+                    continue;
+                }
+                $batch .= $line;
+                if (str_ends_with($trimmed, ';')) {
+                    try {
+                        $pdo->exec($batch);
+                    } catch (\Throwable $e) {
+                        if (! str_contains($e->getMessage(), 'does not exist')) {
+                            throw new RuntimeException("Gagal mengeksekusi restore: ".$e->getMessage());
+                        }
+                    }
+                    $batch = '';
+                }
+            }
+
+            if (trim($batch) !== '') {
+                try {
+                    $pdo->exec($batch);
+                } catch (\Throwable $e) {
+                    if (! str_contains($e->getMessage(), 'does not exist')) {
+                        throw new RuntimeException("Gagal mengeksekusi restore: ".$e->getMessage());
+                    }
+                }
+            }
+
+            $pdo->exec("SET session_replication_role = 'origin';");
+            $pdo->exec("SET search_path = public;");
+        } finally {
+            gzclose($gz);
+        }
+    }
+
+    /**
+     * Restore SQLite database from SQL stream.
+     */
+    protected function restoreSqlite(string $path): void
+    {
+        $databasePath = config('database.connections.sqlite.database');
+        if (! $databasePath) {
+            $databasePath = database_path('database.sqlite');
+        }
+
+        $pdo = new \PDO('sqlite:'.$databasePath);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $gz = gzopen($path, 'rb');
+        if ($gz === false) {
+            throw new RuntimeException("Tidak bisa membaca file: {$path}");
+        }
+
+        try {
+            $pdo->exec('PRAGMA foreign_keys = OFF;');
+            $pdo->exec('BEGIN TRANSACTION;');
+
+            $batch = '';
+            while (! gzeof($gz)) {
+                $line = gzgets($gz);
+                if ($line === false) {
+                    break;
+                }
+                $trimmed = trim($line);
+                if ($trimmed === '' || str_starts_with($trimmed, '--')) {
+                    continue;
+                }
+                $batch .= $line;
+                if (str_ends_with($trimmed, ';')) {
+                    $pdo->exec($batch);
+                    $batch = '';
+                }
+            }
+
+            if (trim($batch) !== '') {
+                $pdo->exec($batch);
+            }
+
+            $pdo->exec('COMMIT;');
+            $pdo->exec('PRAGMA foreign_keys = ON;');
+        } finally {
+            gzclose($gz);
+        }
+    }
+
+    /**
+     * Restore MySQL database from SQL stream.
+     */
+    protected function restoreMysql(string $path): void
+    {
+        $config = config('database.connections.mysql');
+        $dsn = sprintf(
+            'mysql:host=%s;port=%s;dbname=%s;charset=%s',
+            $config['host'] ?? '127.0.0.1',
+            $config['port'] ?? '3306',
+            $config['database'] ?? '',
+            $config['charset'] ?? 'utf8mb4'
+        );
+        $pdo = new \PDO($dsn, $config['username'] ?? 'root', $config['password'] ?? '');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $gz = gzopen($path, 'rb');
+        if ($gz === false) {
+            throw new RuntimeException("Tidak bisa membaca file: {$path}");
+        }
+
+        try {
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=0;');
+
+            $batch = '';
+            while (! gzeof($gz)) {
+                $line = gzgets($gz);
+                if ($line === false) {
+                    break;
+                }
+                $trimmed = trim($line);
+                if ($trimmed === '' || str_starts_with($trimmed, '--')) {
+                    continue;
+                }
+                $batch .= $line;
+                if (str_ends_with($trimmed, ';')) {
+                    $pdo->exec($batch);
+                    $batch = '';
+                }
+            }
+
+            if (trim($batch) !== '') {
+                $pdo->exec($batch);
+            }
+
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=1;');
+        } finally {
+            gzclose($gz);
         }
     }
 }

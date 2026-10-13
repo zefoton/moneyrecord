@@ -293,6 +293,69 @@ class SystemToolsTest extends TestCase
             ->assertNotFound();
     }
 
+    #[Test]
+    public function backup_restore_repopulates_database_and_is_audited(): void
+    {
+        $target = base_path('backups/moneyrecord_rst_test.sql.gz');
+        if (! is_dir(base_path('backups'))) {
+            mkdir(base_path('backups'), 0775, true);
+        }
+        file_put_contents($target, 'fake compressed content');
+
+        $this->partialMock(BackupService::class, function ($mock) {
+            $mock->shouldReceive('restore')->once()->with('moneyrecord_rst_test.sql.gz');
+        });
+
+        try {
+            $this->actingAs($this->owner)
+                ->post(route('admin.sistem.backup.restore', 'moneyrecord_rst_test.sql.gz'), [], ['HTTP_REFERER' => route('admin.sistem.index')])
+                ->assertRedirect(route('admin.sistem.index'))
+                ->assertSessionHas('success');
+
+            $this->assertTrue(AdminAuditLog::where('action', 'system.backup.restore')->exists());
+            $this->assertTrue(SecurityLog::where('event', 'system.backup.restore')->exists());
+        } finally {
+            @unlink($target);
+        }
+    }
+
+    #[Test]
+    public function backup_restore_rejects_path_traversal(): void
+    {
+        $this->actingAs($this->owner)
+            ->post(route('admin.sistem.backup.restore', '../.env'), [], ['HTTP_REFERER' => route('admin.sistem.index')])
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function backup_upload_restore_accepts_valid_file_and_is_audited(): void
+    {
+        $this->partialMock(BackupService::class, function ($mock) {
+            $mock->shouldReceive('restoreFromPath')->once();
+        });
+
+        $fakeFile = \Illuminate\Http\UploadedFile::fake()->create('custom_backup.sql.gz', 50, 'application/gzip');
+
+        $this->actingAs($this->owner)
+            ->post(route('admin.sistem.backup.upload_restore'), ['backup_file' => $fakeFile], ['HTTP_REFERER' => route('admin.sistem.index')])
+            ->assertRedirect(route('admin.sistem.index'))
+            ->assertSessionHas('success');
+
+        $this->assertTrue(AdminAuditLog::where('action', 'system.backup.upload_restore')->exists());
+        $this->assertTrue(SecurityLog::where('event', 'system.backup.upload_restore')->exists());
+    }
+
+    #[Test]
+    public function backup_upload_restore_rejects_invalid_extension(): void
+    {
+        $fakeFile = \Illuminate\Http\UploadedFile::fake()->create('malicious.php', 10, 'text/x-php');
+
+        $this->actingAs($this->owner)
+            ->post(route('admin.sistem.backup.upload_restore'), ['backup_file' => $fakeFile], ['HTTP_REFERER' => route('admin.sistem.index')])
+            ->assertRedirect(route('admin.sistem.index'))
+            ->assertSessionHas('error');
+    }
+
     // -------------------------------------------------------------- Cache
 
     #[Test]

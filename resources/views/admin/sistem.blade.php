@@ -281,6 +281,11 @@
             <h2 class="font-semibold">File Backup Lokal
                 <span class="badge">{{ $dirPath }}</span>
             </h2>
+            <div class="card-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-open-modal="backup-upload-restore">
+                    <i class="fa-solid fa-upload" aria-hidden="true"></i> Unggah & Pulihkan
+                </button>
+            </div>
         </div>
         <div class="table-wrap">
             <table class="table">
@@ -301,6 +306,18 @@
                             {{ \Illuminate\Support\Carbon::createFromTimestamp($file['modified'])->isoFormat('DD MMM YYYY, HH:mm') }}
                         </td>
                         <td class="actions">
+                            <form method="POST" action="{{ route('admin.sistem.backup.restore', $file['name']) }}"
+                                  data-confirm="PERINGATAN: Memulihkan database dari file &quot;{{ $file['name'] }}&quot; akan menimpa seluruh data saat ini. Lanjutkan restore?"
+                                  data-confirm-title="Pulihkan Database"
+                                  data-confirm-text="Ya, Pulihkan Sekarang"
+                                  data-confirm-danger="true">
+                                @csrf
+                                <button type="submit" class="btn btn-ghost btn-icon btn-sm text-warning"
+                                        title="Pulihkan {{ $file['name'] }}"
+                                        aria-label="Pulihkan {{ $file['name'] }}">
+                                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                                </button>
+                            </form>
                             <a href="{{ route('admin.sistem.backup.download', $file['name']) }}"
                                class="btn btn-ghost btn-icon btn-sm"
                                title="Unduh {{ $file['name'] }}"
@@ -326,6 +343,40 @@
                 @endforelse
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    {{-- ---------- Modal Upload & Restore ---------- --}}
+    <div class="modal-backdrop" id="backup-upload-restore" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bur-title">
+            <div class="modal-head">
+                <h3 id="bur-title" class="font-semibold text-lg">Unggah & Pulihkan Database</h3>
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('admin.sistem.backup.upload_restore') }}" enctype="multipart/form-data"
+                  data-confirm="PERINGATAN: Memulihkan database dari file unggahan akan menimpa seluruh data saat ini. Lanjutkan restore?"
+                  data-confirm-title="Pulihkan Database"
+                  data-confirm-text="Ya, Pulihkan Sekarang"
+                  data-confirm-danger="true">
+                @csrf
+                <div class="modal-body space-y-4">
+                    <p class="text-sm text-muted">
+                        Pilih file backup (format <code>.sql</code> atau <code>.sql.gz</code>) dari komputer Anda untuk memulihkan seluruh data database.
+                    </p>
+                    <div class="form-group">
+                        <label class="label" for="backup-upload-input">Pilih File Backup</label>
+                        <input type="file" id="backup-upload-input" name="backup_file" accept=".sql,.gz,.sql.gz" required class="input">
+                    </div>
+                </div>
+                <div class="modal-foot">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Pulihkan Database
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 @endsection
