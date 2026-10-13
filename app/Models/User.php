@@ -252,6 +252,11 @@ class User extends Authenticatable
             ->latest();
     }
 
+    public function feedbackReports()
+    {
+        return $this->hasMany(FeedbackReport::class)->latest('created_at');
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /**

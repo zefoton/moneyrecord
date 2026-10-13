@@ -16,10 +16,13 @@ use Illuminate\View\View;
  */
 class FeedbackController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View
     {
+        $feedbacks = $request->user()->feedbackReports()->paginate(10);
+
         return view('pages.feedback', [
             'categories' => FeedbackReport::CATEGORIES,
+            'feedbacks'  => $feedbacks,
         ]);
     }
 
