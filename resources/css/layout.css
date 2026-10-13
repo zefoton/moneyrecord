@@ -20,6 +20,7 @@
     backdrop-filter: blur(3px);
     animation: fade-in .18s var(--ease);
 }
+.sidebar-overlay[hidden] { display: none !important; }
 
 .sidebar-brand {
     display: flex; align-items: center; gap: 10px;
@@ -114,7 +115,7 @@
 .header-left  { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .header-right { display: flex; align-items: center; gap: 10px; }
 
-.header-burger { display: grid; }
+.header-burger { display: grid; place-items: center; }
 .header-titles { min-width: 0; }
 .header-title {
     font-size: 1.1rem; font-weight: 400; letter-spacing: -.02em;

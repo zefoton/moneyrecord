@@ -23,12 +23,10 @@
         </form>
 
         {{-- AI button: desktop lives in the navbar (icon only), mobile uses the FAB --}}
-        @if($aiEnabled ?? ($aiState['enabled'] ?? true))
-            <button type="button" class="btn btn-secondary btn-icon header-ai-btn" id="ai-toggle"
-                    aria-label="Buka asisten AI" title="Asisten AI" aria-expanded="false">
-                <i class="fa-solid fa-wand-magic-sparkles text-brand" aria-hidden="true"></i>
-            </button>
-        @endif
+        <button type="button" class="btn btn-secondary btn-icon header-ai-btn" id="ai-toggle"
+                aria-label="Buka asisten AI" title="Asisten AI" aria-expanded="false">
+            <i class="fa-solid fa-wand-magic-sparkles text-brand" aria-hidden="true"></i>
+        </button>
 
         <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-cta">
             <i class="fa-solid fa-plus" aria-hidden="true"></i>

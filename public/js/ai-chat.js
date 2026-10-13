@@ -28,31 +28,35 @@
     let busy = false;
 
     function isOpen() {
-        return panel?.classList.contains('is-open');
+        const p = panel || document.getElementById('ai-panel');
+        return p?.classList.contains('is-open');
     }
 
     function open() {
-        if (!panel) return;
-        panel.classList.add('is-open');
-        panel.setAttribute('aria-hidden', 'false');
+        const p = panel || document.getElementById('ai-panel');
+        if (!p) return;
+        p.classList.add('is-open');
+        p.setAttribute('aria-hidden', 'false');
         document.body.classList.add('ai-open');
-        navToggle?.setAttribute('aria-expanded', 'true');
-        fab?.setAttribute('aria-expanded', 'true');
-        if (window.innerWidth < 1024) input?.focus();
+        document.getElementById('ai-toggle')?.setAttribute('aria-expanded', 'true');
+        document.getElementById('ai-fab')?.setAttribute('aria-expanded', 'true');
+        if (window.innerWidth < 1024) (input || document.getElementById('ai-input'))?.focus();
         scrollDown();
     }
 
     function close() {
-        if (!panel) return;
-        panel.classList.remove('is-open');
-        panel.setAttribute('aria-hidden', 'true');
+        const p = panel || document.getElementById('ai-panel');
+        if (!p) return;
+        p.classList.remove('is-open');
+        p.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('ai-open');
-        navToggle?.setAttribute('aria-expanded', 'false');
-        fab?.setAttribute('aria-expanded', 'false');
+        document.getElementById('ai-toggle')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('ai-fab')?.setAttribute('aria-expanded', 'false');
     }
 
     function scrollDown() {
-        if (log) log.scrollTop = log.scrollHeight;
+        const l = log || document.getElementById('ai-log');
+        if (l) l.scrollTop = l.scrollHeight;
     }
 
     const SAFE_TAGS = new Set(['P', 'STRONG', 'EM', 'B', 'I', 'CODE', 'PRE', 'UL', 'OL', 'LI', 'BR', 'A']);
@@ -102,7 +106,8 @@
     }
 
     function addMessage(role, text, isSanitizedHtml = false) {
-        if (!log) return null;
+        const l = log || document.getElementById('ai-log');
+        if (!l) return null;
 
         const wrap = document.createElement('div');
         wrap.className = 'ai-msg is-' + role;
@@ -112,27 +117,28 @@
         avatar.setAttribute('aria-hidden', 'true');
         avatar.innerHTML = role === 'user'
             ? '<i class="fa-solid fa-user"></i>'
-            : '<i class="fa-solid fa-sparkles"></i>';
+            : '<i class="fa-solid fa-wand-magic-sparkles"></i>';
 
         const bubble = document.createElement('div');
         bubble.className = 'ai-msg-bubble';
         appendSafeContent(bubble, text, isSanitizedHtml);
 
         wrap.append(avatar, bubble);
-        log.append(wrap);
+        l.append(wrap);
         scrollDown();
         return wrap;
     }
 
     function showTyping() {
+        const l = log || document.getElementById('ai-log');
         const wrap = document.createElement('div');
         wrap.className = 'ai-msg is-assistant';
         wrap.id = 'ai-typing';
         wrap.innerHTML =
-            '<span class="ai-msg-avatar" aria-hidden="true"><i class="fa-solid fa-sparkles"></i></span>' +
+            '<span class="ai-msg-avatar" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>' +
             '<div class="ai-msg-bubble"><span class="ai-typing">' +
             '<span></span><span></span><span></span></span></div>';
-        log?.append(wrap);
+        l?.append(wrap);
         scrollDown();
         return wrap;
     }
@@ -235,9 +241,19 @@
             } catch (_) {}
         }
 
-        fab?.addEventListener('click', () => (isOpen() ? close() : open()));
-        navToggle?.addEventListener('click', () => (isOpen() ? close() : open()));
-        closeBtn?.addEventListener('click', close);
+        // Delegated clicks so the toggle and close buttons ALWAYS work regardless of render timing
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#ai-toggle, .header-ai-btn, #ai-fab, .ai-fab')) {
+                e.preventDefault();
+                isOpen() ? close() : open();
+                return;
+            }
+            if (e.target.closest('#ai-close')) {
+                e.preventDefault();
+                close();
+                return;
+            }
+        });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && isOpen()) close();

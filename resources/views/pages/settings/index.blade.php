@@ -9,7 +9,7 @@
     <div class="flex gap-2 mb-6 flex-wrap">
         <a href="{{ route('settings.index') }}" class="btn btn-primary btn-sm">Umum</a>
         <a href="{{ route('settings.ai') }}" class="btn btn-secondary btn-sm">
-            <i class="fa-solid fa-sparkles" aria-hidden="true"></i> Asisten AI
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Asisten AI
         </a>
         <a href="{{ route('settings.telegram') }}" class="btn btn-secondary btn-sm">
             <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Telegram

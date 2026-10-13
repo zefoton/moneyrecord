@@ -167,28 +167,48 @@
     // -------------------------------------------------------------------- nav
 
     function initSidebar() {
-        const sidebar = document.getElementById('app-sidebar');
-        const overlay = document.getElementById('sidebar-overlay');
-        const toggle = document.getElementById('sidebar-toggle');
-        const close = document.getElementById('sidebar-close');
+        const getSidebar = () => document.getElementById('app-sidebar');
+        const getOverlay = () => document.getElementById('sidebar-overlay');
+        const getToggle = () => document.getElementById('sidebar-toggle');
 
         const open = () => {
+            const sidebar = getSidebar();
+            const overlay = getOverlay();
+            const toggle = getToggle();
             sidebar?.classList.add('is-open');
-            overlay && (overlay.hidden = false);
+            if (overlay) overlay.hidden = false;
             toggle?.setAttribute('aria-expanded', 'true');
             document.body.classList.add('modal-open');
         };
 
         const shut = () => {
+            const sidebar = getSidebar();
+            const overlay = getOverlay();
+            const toggle = getToggle();
             sidebar?.classList.remove('is-open');
             if (overlay) overlay.hidden = true;
             toggle?.setAttribute('aria-expanded', 'false');
             document.body.classList.remove('modal-open');
         };
 
-        toggle?.addEventListener('click', open);
-        close?.addEventListener('click', shut);
-        overlay?.addEventListener('click', shut);
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#sidebar-toggle, .header-burger')) {
+                e.preventDefault();
+                const sidebar = getSidebar();
+                const isOpen = sidebar?.classList.contains('is-open');
+                if (isOpen) { shut(); } else { open(); }
+                return;
+            }
+            if (e.target.closest('#sidebar-close, .sidebar-close, #sidebar-overlay, .sidebar-overlay')) {
+                e.preventDefault();
+                shut();
+                return;
+            }
+            if (e.target.closest('.sidebar-link') && window.innerWidth < 1024) {
+                shut();
+            }
+        });
+
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
 
         // Desktop: return to the docked state when crossing the breakpoint.
@@ -485,6 +505,9 @@
                 for (const k of keys) {
                     caches.delete(k);
                 }
+            }).catch(() => {});
+        }
+
         // Automated countdown redirect
         const countdownEl = document.querySelector('[data-countdown-redirect]');
         if (countdownEl) {

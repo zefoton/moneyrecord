@@ -12,17 +12,15 @@
 @endphp
 
 {{-- Mobile launcher --}}
-@if ($aiEnabled)
-    <button type="button" class="ai-fab" id="ai-fab"
-            aria-label="Buka asisten AI" aria-expanded="false" aria-controls="ai-panel">
-        <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
-    </button>
-@endif
+<button type="button" class="ai-fab" id="ai-fab"
+        aria-label="Buka asisten AI" aria-expanded="false" aria-controls="ai-panel">
+    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+</button>
 
 <aside class="ai-panel" id="ai-panel" aria-label="Asisten AI Money Record" aria-hidden="true" data-width="380">
     <div class="ai-resizer" id="ai-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah ukuran panel" title="Tarik untuk mengubah ukuran"></div>
     <div class="ai-head">
-        <span class="ai-head-icon"><i class="fa-solid fa-sparkles" aria-hidden="true"></i></span>
+        <span class="ai-head-icon"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span>
         <div class="ai-head-text">
             <p class="ai-head-title">Asisten AI</p>
             <p class="ai-head-sub" id="ai-model-label">{{ $ai['model_label'] ?? 'Belum diatur' }}</p>

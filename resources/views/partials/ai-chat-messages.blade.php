@@ -5,7 +5,7 @@
 @forelse ($messages as $message)
     <div class="ai-msg is-{{ $message->role }}">
         <span class="ai-msg-avatar" aria-hidden="true">
-            <i class="{{ $message->role === 'user' ? 'fa-solid fa-user' : 'fa-solid fa-sparkles' }}"></i>
+            <i class="{{ $message->role === 'user' ? 'fa-solid fa-user' : 'fa-solid fa-wand-magic-sparkles' }}"></i>
         </span>
         <div class="ai-msg-bubble">
             @if ($message->role === 'assistant')
@@ -20,7 +20,7 @@
     </div>
 @empty
     <div class="ai-msg is-assistant">
-        <span class="ai-msg-avatar" aria-hidden="true"><i class="fa-solid fa-sparkles"></i></span>
+        <span class="ai-msg-avatar" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
         <div class="ai-msg-bubble">
             <p><strong>Halo! Saya asisten keuangan Money Record.</strong></p>
             <p>Saya bisa bantu kamu:</p>

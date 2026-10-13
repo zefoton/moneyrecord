@@ -108,7 +108,7 @@
                      'Catat uang yang dipinjam dan yang dipinjamkan, lengkap dengan cicilan, jatuh tempo, dan pengingat.'],
                     ['fa-solid fa-chart-pie', 'Analisis Mendalam',
                      'Lihat ke mana uang paling banyak keluar, bandingan bulan ke bulan, dan skor kesehatan keuangan.'],
-                    ['fa-solid fa-sparkles', 'Asisten AI',
+                    ['fa-solid fa-wand-magic-sparkles', 'Asisten AI',
                      'Tanya apa saja tentang keuanganmu. Pakai API key milikmu sendiri — OpenAI, Claude, Gemini, Ollama, dan lainnya.'],
                     ['fa-solid fa-camera', 'Pindai Struk',
                      'Foto struk atau screenshot rekening, AI membacanya lalu kamu pilih mana yang mau disimpan.'],
