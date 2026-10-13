@@ -20,42 +20,16 @@ class DummyDataSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Ensure test users exist
-        $admin = User::firstOrCreate(
-            ['username' => 'admin'],
-            [
-                'id' => (string) Str::uuid(),
-                'nama_lengkap' => 'Administrator',
-                'email' => 'admin@example.com',
-                'password' => Hash::make('admin12345'),
-                'role' => 'superadmin',
-                'email_verified_at' => now(),
-                'onboarding_completed_at' => now(),
-            ]
-        );
+        // 1. Reference nafiurohman as superadmin
+        $admin = User::where('username', 'nafiurohman')
+            ->orWhere('email', 'coder.amatir@gmail.com')
+            ->first();
 
-        $user = User::firstOrCreate(
-            ['username' => 'testuser'],
-            [
-                'id' => (string) Str::uuid(),
-                'nama_lengkap' => 'Nafiurrohman',
-                'email' => 'test@example.com',
-                'password' => Hash::make('password'),
-                'role' => 'user',
-                'email_verified_at' => now(),
-                'onboarding_completed_at' => now(),
-            ]
-        );
-
-        // Seed for both users (or primarily $user and $admin)
-        foreach ([$user, $admin] as $u) {
-            $this->seedUserData($u);
+        if (! $admin) {
+            return;
         }
 
-        // Seed shared book between admin and testuser
-        $this->seedSharedBookData($admin, $user);
-
-        // Seed platform dummy data for Admin panel (articles, visits)
+        // Seed platform data for Admin panel (articles, visits)
         $this->seedAdminData($admin);
     }
 
