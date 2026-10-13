@@ -590,9 +590,86 @@ class BackupService
     }
 
     /**
-     * Restore PostgreSQL database by streaming and executing SQL statements.
+     * Restore PostgreSQL database.
+     *
+     * Prefers the `psql` client, which understands every pg_dump construct
+     * (COPY blocks, `\restrict` meta-commands, …) and is what `restore.sh`
+     * uses. When psql is unavailable the dump is replayed through PDO, which
+     * handles both `--inserts` dumps and plain COPY-formatted dumps.
      */
     protected function restorePgsql(string $path): void
+    {
+        if ($this->restorePgsqlViaClient($path)) {
+            return;
+        }
+
+        $this->restorePgsqlViaPdo($path);
+    }
+
+    /**
+     * Pipe the (possibly gzipped) dump through psql.
+     *
+     * @return bool True when psql handled the dump, false when it is unavailable.
+     */
+    protected function restorePgsqlViaClient(string $path): bool
+    {
+        if (! function_exists('proc_open')) {
+            return false;
+        }
+
+        $binary = (new \Symfony\Component\Process\ExecutableFinder())->find('psql');
+
+        if ($binary === null) {
+            return false;
+        }
+
+        $config = config('database.connections.pgsql');
+
+        $stream = gzopen($path, 'rb');
+        if ($stream === false) {
+            throw new RuntimeException("Tidak bisa membuka file backup: {$path}");
+        }
+
+        // gzread transparently returns the raw bytes of an uncompressed .sql too.
+        $sql = '';
+        while (! gzeof($stream)) {
+            $chunk = gzread($stream, 1048576);
+            if ($chunk === false) {
+                break;
+            }
+            $sql .= $chunk;
+        }
+        gzclose($stream);
+
+        $process = new \Symfony\Component\Process\Process([
+            $binary,
+            '-h', (string) ($config['host'] ?? '127.0.0.1'),
+            '-p', (string) ($config['port'] ?? 5432),
+            '-U', (string) ($config['username'] ?? 'postgres'),
+            '-d', (string) ($config['database'] ?? 'moneyrecord'),
+            '-v', 'ON_ERROR_STOP=1',
+            '-q',
+            '-f', '-',
+        ], null, [
+            'PGPASSWORD' => (string) ($config['password'] ?? ''),
+        ]);
+        $process->setTimeout(600);
+        $process->setInput($sql);
+        $process->run();
+
+        if (! $process->isSuccessful()) {
+            throw new RuntimeException('Restore database gagal: '.trim($process->getErrorOutput() ?: $process->getOutput()));
+        }
+
+        return true;
+    }
+
+    /**
+     * Pure-PDO restore fallback: streams statements and executes them. COPY
+     * data blocks are loaded through pdo_pgsql's COPY API so pg_dump's default
+     * COPY format restores as faithfully as an `--inserts` dump would.
+     */
+    protected function restorePgsqlViaPdo(string $path): void
     {
         $config = config('database.connections.pgsql');
         $dsn = sprintf(
@@ -609,47 +686,100 @@ class BackupService
             throw new RuntimeException("Tidak bisa membuka file backup: {$path}");
         }
 
+        $copy = null;
+
         try {
             $pdo->exec("SET session_replication_role = 'replica';");
 
             $batch = '';
+
             while (! gzeof($gz)) {
                 $line = gzgets($gz);
                 if ($line === false) {
                     break;
                 }
+
+                // Inside a COPY ... FROM stdin block: capture rows verbatim
+                // until the terminating backslash-dot line.
+                if ($copy !== null) {
+                    if (rtrim($line, "\r\n") === '\\.') {
+                        fflush($copy['handle']);
+                        fclose($copy['handle']);
+                        $pdo->pgsqlCopyFromFile($copy['table'], $copy['path'], "\t", "\\\\N", $copy['fields']);
+                        @unlink($copy['path']);
+                        $copy = null;
+                        continue;
+                    }
+
+                    fwrite($copy['handle'], $line);
+                    continue;
+                }
+
                 $trimmed = trim($line);
-                // Skip comments and psql specific meta-commands
+
+                // Skip comments and psql specific meta-commands.
                 if ($trimmed === '' || str_starts_with($trimmed, '--') || str_starts_with($trimmed, '\\')) {
                     continue;
                 }
+
                 $batch .= $line;
-                if (str_ends_with($trimmed, ';')) {
-                    try {
-                        $pdo->exec($batch);
-                    } catch (\Throwable $e) {
-                        if (! str_contains($e->getMessage(), 'does not exist')) {
-                            throw new RuntimeException("Gagal mengeksekusi restore: ".$e->getMessage());
-                        }
-                    }
-                    $batch = '';
+
+                if (! str_ends_with($trimmed, ';')) {
+                    continue;
                 }
+
+                $statement = trim($batch);
+                $batch = '';
+
+                if (preg_match('/^COPY\s+(.*?)\s+FROM\s+stdin;/is', $statement, $matches)) {
+                    $target = trim($matches[1]);
+                    $table = $target;
+                    $fields = null;
+
+                    if (preg_match('/^(.+?)\s*\((.*)\)$/s', $target, $parts)) {
+                        $table = trim($parts[1]);
+                        $fields = trim($parts[2]);
+                    }
+
+                    $tmp = tempnam(sys_get_temp_dir(), 'mr_copy_');
+                    $copy = [
+                        'table'  => $table,
+                        'fields' => $fields,
+                        'path'   => $tmp,
+                        'handle' => fopen($tmp, 'wb'),
+                    ];
+                    continue;
+                }
+
+                $this->execPgsqlStatement($pdo, $statement);
             }
 
             if (trim($batch) !== '') {
-                try {
-                    $pdo->exec($batch);
-                } catch (\Throwable $e) {
-                    if (! str_contains($e->getMessage(), 'does not exist')) {
-                        throw new RuntimeException("Gagal mengeksekusi restore: ".$e->getMessage());
-                    }
-                }
+                $this->execPgsqlStatement($pdo, trim($batch));
             }
 
             $pdo->exec("SET session_replication_role = 'origin';");
             $pdo->exec("SET search_path = public;");
         } finally {
+            if ($copy !== null) {
+                if (is_resource($copy['handle'])) {
+                    fclose($copy['handle']);
+                }
+                @unlink($copy['path']);
+            }
             gzclose($gz);
+        }
+    }
+
+    /** Execute one restored statement, tolerating `DROP ... IF EXISTS` misses. */
+    protected function execPgsqlStatement(\PDO $pdo, string $statement): void
+    {
+        try {
+            $pdo->exec($statement);
+        } catch (\Throwable $e) {
+            if (! str_contains($e->getMessage(), 'does not exist')) {
+                throw new RuntimeException('Gagal mengeksekusi restore: '.$e->getMessage());
+            }
         }
     }
 
