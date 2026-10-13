@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\AiProvider;
 use App\Models\AiSetting;
 use App\Models\BudgetSetting;
+use App\Models\Setting;
 use App\Models\TelegramSetting;
 use App\Services\AiClient;
 use App\Services\BaseUrlGuard;
 use App\Services\TelegramClient;
 use App\Support\AiStatus;
+use App\Support\CurrencyCatalog;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,10 +26,33 @@ class SettingsController extends Controller
         $user = $request->user();
 
         return view('pages.settings.index', [
-            'budget'    => $user->budgetSetting,
-            'aiState'   => AiStatus::evaluate($user->aiSetting),
-            'telegram'  => $user->telegramSetting,
+            'budget'     => $user->budgetSetting,
+            'aiState'    => AiStatus::evaluate($user->aiSetting),
+            'telegram'   => $user->telegramSetting,
+            'currencies' => CurrencyCatalog::all(),
+            'currency'   => CurrencyCatalog::active(),
         ]);
+    }
+
+    // ------------------------------------------------------------ currency
+
+    public function saveCurrency(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'currency_code' => ['required', Rule::in(CurrencyCatalog::codes())],
+            'symbol_before' => ['nullable', 'boolean'],
+        ], [], [
+            'currency_code' => 'mata uang',
+        ]);
+
+        Setting::set('currency.code', $data['currency_code'], 'currency');
+
+        // Unticked (absent checkbox) means "use this currency's usual layout",
+        // never "force the symbol behind everything".
+        $defaultBefore = CurrencyCatalog::find($data['currency_code'])['before'] ?? true;
+        Setting::set('currency.symbol_before', $request->boolean('symbol_before', $defaultBefore), 'currency');
+
+        return back()->with('success', 'Mata uang disimpan.');
     }
 
     // -------------------------------------------------------------- budget

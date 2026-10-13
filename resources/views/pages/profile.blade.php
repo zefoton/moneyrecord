@@ -11,7 +11,7 @@
                 <span class="header-avatar avatar-56">
                     {{ \Illuminate\Support\Str::of($user->nama_lengkap)->substr(0, 1)->upper() }}
                 </span>
-                <d class="min-0"iv>
+                <div class="min-0">
                     <p class="font-semibold truncate">{{ $user->nama_lengkap }}</p>
                     <p class="text-sm text-muted truncate">@{{ $user->username }}</p>
                 </div>
@@ -77,7 +77,7 @@
     <div class="card">
         <div class="card-head"><h2 class="font-semibold">Data Akun</h2></div>
         <div class="card-body">
-            <f class="max-560"orm method="POST" action="{{ route('profile.update') }}">
+            <form class="max-560" method="POST" action="{{ route('profile.update') }}">
                 @csrf
                 @method('PUT')
 

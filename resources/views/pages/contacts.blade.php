@@ -155,7 +155,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', function (e) {
         const btn = e.target.closest('[data-edit-contact]');

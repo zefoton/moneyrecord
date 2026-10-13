@@ -5,8 +5,31 @@
 @section('page-subtitle', 'Pahami pola keuanganmu dari {{ \App\Support\Tanggal::pendek($from) }} sampai {{ \App\Support\Tanggal::pendek($to) }}')
 
 @section('content')
+    @php
+        $activeFilter = (($filter['periode'] ?? 'monthly') !== 'monthly')
+            || ($filter['asset_id'] ?? '') !== ''
+            || ($filter['kategori'] ?? '') !== ''
+            || ($filter['from'] ?? '') !== ''
+            || ($filter['to'] ?? '') !== '';
+    @endphp
+
+    {{-- ---------- filter toggle ---------- --}}
+    <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <button type="button" class="btn {{ $activeFilter ? 'btn-primary' : 'btn-secondary' }}"
+                data-filter-target="#analisis-filters"
+                aria-expanded="{{ $activeFilter ? 'true' : 'false' }}"
+                aria-controls="analisis-filters">
+            <i class="fa-solid fa-filter" aria-hidden="true"></i>
+            Filter Analisis
+            @if ($activeFilter)
+                <span class="badge badge-neutral">1</span>
+            @endif
+        </button>
+    </div>
+
     {{-- ---------- period + filters ---------- --}}
-    <form method="GET" action="{{ route('analisis') }}" class="card card-pad mb-4">
+    <form method="GET" action="{{ route('analisis') }}" class="card card-pad mb-4"
+          id="analisis-filters" @if(! $activeFilter) hidden @endif>
         <div class="flex gap-2 mb-4 flex-wrap" role="group" aria-label="Periode analisis">
             @foreach (['monthly' => 'Bulanan', 'weekly' => 'Mingguan', 'custom' => 'Kustom'] as $val => $label)
                 <button type="submit" name="periode" value="{{ $val }}"
@@ -72,14 +95,14 @@
                 <div>
                     <p class="section-title">Skor Kesehatan Keuangan</p>
                     <p class="amount amount-hero {{ $skor >= 70 ? 'text-income' : ($skor >= 40 ? 'text-warning' : 'text-expense') }}">
-                        {{ $skor }}<s class="fs-100-400"pan>/100</span>
+                        {{ $skor }}<span class="fs-100-400">/100</span>
                     </p>
                 </div>
                 <div class="flex-1 min-220">
                     <div class="progress" role="progressbar" aria-valuenow="{{ $skor }}" aria-valuemin="0" aria-valuemax="100"
                          aria-label="Skor kesehatan keuangan">
                         <div class="progress-bar {{ $skor >= 70 ? 'safe' : ($skor >= 40 ? 'warning' : 'danger') }}"
-                             data-width="{{ max(3, $skor) }}"></div>
+                             data-width="{{ (int) round(max(3, $skor)) }}"></div>
                     </div>
                     <p class="text-sm text-muted mt-2">
                         @if ($skor >= 70)

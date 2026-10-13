@@ -2,8 +2,16 @@
 
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AssetController;
+use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
 use App\Http\Controllers\Admin\ArticleController as AdminArticleController;
+use App\Http\Controllers\Admin\DonationController as AdminDonationController;
+use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
+use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
+use App\Http\Controllers\Admin\MailController as AdminMailController;
+use App\Http\Controllers\Admin\SeoController as AdminSeoController;
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\SystemController as AdminSystemController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CategoryController;
@@ -13,10 +21,12 @@ use App\Http\Controllers\DebtController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\ManageController;
+use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\AnalisisController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +36,14 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 Route::get('/', LandingController::class)->name('landing');
+
+// Uptime/probe endpoint. Replaces Laravel's built-in health page, which ships
+// a Tailwind-CDN template (fonts.bunny + @tailwindcss/browser + inline style)
+// that our nonce-only CSP blocks. This one is a branded, CSP-safe view.
+Route::get('/up', fn () => response()->view('up', [], 200))->name('up');
+
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots.text');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap.xml');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -62,12 +80,44 @@ Route::get('/sw.js', [LandingController::class, 'serviceWorker'])->name('sw');
 
 /*
 |--------------------------------------------------------------------------
+| Setup wizard for a brand-new account
+|--------------------------------------------------------------------------
+|
+| RequiresOnboarding redirects an incomplete regular account here. Admins and
+| the superadmin owner never reach these routes. Every screen is reachable
+| directly — each one checks its own prerequisites and bounces backwards — so
+| the wizard survives a refresh or a hand-typed URL.
+|
+*/
+Route::middleware('auth')->prefix('setup')->group(function () {
+    Route::get('/', [OnboardingController::class, 'index'])->name('setup.index');
+
+    Route::get('/aset', [OnboardingController::class, 'asset'])->name('setup.asset');
+    Route::post('/aset', [OnboardingController::class, 'storeAsset'])->name('setup.asset.store');
+
+    Route::get('/kategori', [OnboardingController::class, 'categories'])->name('setup.categories');
+    Route::post('/kategori', [OnboardingController::class, 'storeCategories'])->name('setup.categories.store');
+
+    Route::get('/transaksi', [OnboardingController::class, 'transaction'])->name('setup.transaction');
+    Route::post('/transaksi', [OnboardingController::class, 'storeTransaction'])->name('setup.transaction.store');
+    Route::post('/transaksi/skip', [OnboardingController::class, 'skipTransaction'])->name('setup.transaction.skip');
+
+    Route::get('/selesai', [OnboardingController::class, 'done'])->name('setup.done');
+    Route::post('/selesai', [OnboardingController::class, 'finish'])->name('setup.finish');
+});
+
+/*
+|--------------------------------------------------------------------------
 | Authenticated app
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth')->group(function () {
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // ---- Feedback (Modul 4) ----
+    Route::get('/masukan', [FeedbackController::class, 'create'])->name('feedback.create');
+    Route::post('/masukan', [FeedbackController::class, 'store'])->name('feedback.store')->middleware('throttle:6,1');
 
     // ---- Transactions ----
     Route::get('/transaksi', [TransactionController::class, 'index'])->name('transactions.index');
@@ -126,6 +176,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/pengaturan', [SettingsController::class, 'index'])->name('settings.index');
     Route::put('/pengaturan/anggaran', [SettingsController::class, 'updateBudget'])->name('settings.budget');
+    Route::put('/pengaturan/mata-uang', [SettingsController::class, 'saveCurrency'])->name('settings.currency');
 
     Route::get('/pengaturan/ai', [SettingsController::class, 'ai'])->name('settings.ai');
     Route::put('/pengaturan/ai', [SettingsController::class, 'saveAi'])->name('settings.ai.save');
@@ -143,17 +194,124 @@ Route::middleware('auth')->group(function () {
 
         Route::get('artikel', [AdminArticleController::class, 'index'])->name('articles.index');
         Route::get('artikel/tambah', [AdminArticleController::class, 'create'])->name('articles.create');
-        Route::post('artikel', [AdminArticleController::class, 'store'])->name('articles.store');
+        Route::post('artikel', [AdminArticleController::class, 'store'])->name('articles.store')->middleware('throttle:20,1');
         Route::get('artikel/{article}/edit', [AdminArticleController::class, 'edit'])->name('articles.edit');
-        Route::put('artikel/{article}', [AdminArticleController::class, 'update'])->name('articles.update');
-        Route::delete('artikel/{article}', [AdminArticleController::class, 'destroy'])->name('articles.destroy');
+        Route::put('artikel/{article}', [AdminArticleController::class, 'update'])->name('articles.update')->middleware('throttle:20,1');
+        Route::delete('artikel/{article}', [AdminArticleController::class, 'destroy'])->name('articles.destroy')->middleware('throttle:20,1');
+
+        Route::get('donasi', [AdminDonationController::class, 'index'])->name('donasi.index');
+        Route::put('donasi', [AdminDonationController::class, 'store'])->name('donasi.store')->middleware('throttle:20,1');
+
+        Route::get('pengumuman', [AdminAnnouncementController::class, 'index'])->name('announcements.index');
+        Route::get('pengumuman/tambah', [AdminAnnouncementController::class, 'create'])->name('announcements.create');
+        Route::post('pengumuman', [AdminAnnouncementController::class, 'store'])->name('announcements.store')->middleware('throttle:20,1');
+        Route::get('pengumuman/{announcement}/edit', [AdminAnnouncementController::class, 'edit'])->name('announcements.edit');
+        Route::put('pengumuman/{announcement}', [AdminAnnouncementController::class, 'update'])->name('announcements.update')->middleware('throttle:20,1');
+        Route::delete('pengumuman/{announcement}', [AdminAnnouncementController::class, 'destroy'])->name('announcements.destroy')->middleware('throttle:20,1');
+
+        Route::get('masukan', [AdminFeedbackController::class, 'index'])->name('feedback.index');
+        Route::get('masukan/{feedback}', [AdminFeedbackController::class, 'show'])->name('feedback.show');
+        Route::put('masukan/{feedback}/selesai', [AdminFeedbackController::class, 'markDone'])->name('feedback.done')->middleware('throttle:10,1');
+        Route::put('masukan/{feedback}/buka', [AdminFeedbackController::class, 'reopen'])->name('feedback.reopen')->middleware('throttle:10,1');
+        Route::put('masukan/{feedback}/balas', [AdminFeedbackController::class, 'reply'])->name('feedback.reply')->middleware('throttle:10,1');
+        Route::get('masukan/{feedback}/gambar', [AdminFeedbackController::class, 'screenshot'])->name('feedback.screenshot');;
 
         Route::get('pengguna', [AdminUserController::class, 'index'])->name('users.index');
         Route::post('pengguna', [AdminUserController::class, 'store'])->name('users.store');
+        Route::put('pengguna/{user}', [AdminUserController::class, 'update'])->name('users.update');
         Route::put('pengguna/{user}/peran', [AdminUserController::class, 'updateRole'])->name('users.role');
-        Route::post('pengguna/{user}/status', [AdminUserController::class, 'toggleSuspension'])->name('users.suspend');
-        Route::delete('pengguna/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+        Route::post('pengguna/{user}/suspen', [AdminUserController::class, 'suspend'])
+            ->name('users.suspend')->middleware('throttle:10,1');
+        Route::post('pengguna/{user}/batalkan-suspen', [AdminUserController::class, 'unsuspend'])
+            ->name('users.unsuspend');
+        Route::post('pengguna/{user}/ban', [AdminUserController::class, 'ban'])
+            ->name('users.ban')->middleware('throttle:10,1');
+        Route::post('pengguna/{user}/batalkan-ban', [AdminUserController::class, 'unban'])
+            ->name('users.unban');
+        Route::post('pengguna/{user}/logout', [AdminUserController::class, 'forceLogout'])
+            ->name('users.logout')->middleware('throttle:20,1');
+        Route::post('pengguna/{user}/reset-password', [AdminUserController::class, 'resetPassword'])
+            ->name('users.reset-password')->middleware('throttle:10,1');
+        Route::post('pengguna/{user}/impersonate', [AdminUserController::class, 'impersonate'])
+            ->name('users.impersonate')->middleware('throttle:10,1');
+        Route::delete('pengguna/{user}', [AdminUserController::class, 'destroy'])
+            ->name('users.destroy')->middleware('throttle:10,1');
+
+        // ---- Modul 7 (Bagian 3): Email & Campaign ----
+        Route::prefix('email')->name('email.')->group(function () {
+            Route::get('/', [AdminMailController::class, 'index'])->name('index');
+            Route::put('config', [AdminMailController::class, 'config'])
+                ->name('config')->middleware('throttle:20,1');
+            Route::post('test', [AdminMailController::class, 'testSend'])
+                ->name('test')->middleware('throttle:5,1');
+
+            Route::get('campaigns', [AdminMailController::class, 'indexCampaigns'])->name('campaigns');
+            Route::get('campaigns/tambah', [AdminMailController::class, 'createCampaign'])->name('campaigns.create');
+            Route::post('campaigns', [AdminMailController::class, 'storeCampaign'])
+                ->name('campaigns.store')->middleware('throttle:20,1');
+            Route::get('campaigns/{campaign}', [AdminMailController::class, 'showCampaign'])->name('campaigns.show');
+            Route::post('campaigns/{campaign}/kirim', [AdminMailController::class, 'dispatchCampaign'])
+                ->name('campaigns.dispatch')->middleware('throttle:10,1');
+            Route::post('campaigns/{campaign}/batal', [AdminMailController::class, 'cancelCampaign'])
+                ->name('campaigns.cancel')->middleware('throttle:20,1');
+        });
+
+        // ---- Modul 7 (Bagian 4): SEO & Meta ----
+        Route::get('seo', [AdminSeoController::class, 'index'])->name('seo.index');
+        Route::put('seo', [AdminSeoController::class, 'store'])
+            ->name('seo.store')->middleware('throttle:20,1');
+
+        // ---- BAGIAN 5 + Modul 5 (FASE 8/9): Analitik pengunjung & statistik ----
+        // Aggregates over visits/attributions — readable by any admin. The
+        // tracking toggle below is the master kill-switch (1.10.9).
+        Route::prefix('analitik')->name('analitik.')->group(function () {
+            Route::get('/', [AdminAnalyticsController::class, 'index'])->name('index');
+            Route::put('pengaturan', [AdminAnalyticsController::class, 'updateSettings'])
+                ->name('settings')->middleware('throttle:20,1');
+        });
+
+        // ---- Modul 6: System & Developer Tools (superadmin-only) ----
+        // Log files and queue payloads contain sensitive context, so the whole
+        // Modul sits behind role:superadmin — a staff admin sees the metrics on
+        // the panel dashboard but never the raw internals.
+        Route::prefix('sistem')->name('sistem.')->middleware('role:superadmin')->group(function () {
+            Route::get('/', [AdminSystemController::class, 'index'])->name('index');
+
+            Route::get('log', [AdminSystemController::class, 'log'])->name('logs');
+            Route::get('log/{file}', [AdminSystemController::class, 'logView'])->name('logs.view');
+            Route::delete('log/{file}', [AdminSystemController::class, 'logDelete'])
+                ->name('logs.destroy')->middleware('throttle:10,1');
+
+            Route::get('antrean', [AdminSystemController::class, 'queue'])->name('queue');
+            Route::post('antrean/gagal/coba', [AdminSystemController::class, 'queueRetryAll'])
+                ->name('queue.retry')->middleware('throttle:10,1');
+            Route::post('antrean/gagal/{id}/coba', [AdminSystemController::class, 'queueRetry'])
+                ->name('queue.retry-one')->middleware('throttle:10,1');
+            Route::delete('antrean/gagal/{id}', [AdminSystemController::class, 'queueForget'])
+                ->name('queue.forget')->middleware('throttle:10,1');
+            Route::delete('antrean/gagal', [AdminSystemController::class, 'queuePurge'])
+                ->name('queue.purge')->middleware('throttle:10,1');
+
+            Route::post('backup', [AdminSystemController::class, 'backupNow'])
+                ->name('backup.run')->middleware('throttle:3,1');
+            Route::delete('backup/{file}', [AdminSystemController::class, 'backupDelete'])
+                ->name('backup.destroy')->middleware('throttle:10,1');
+            Route::put('backup/config', [AdminSystemController::class, 'backupConfig'])
+                ->name('backup.config')->middleware('throttle:20,1');
+
+            Route::post('cache', [AdminSystemController::class, 'clearCache'])
+                ->name('cache.clear')->middleware('throttle:10,1');
+            Route::post('pemeliharaan', [AdminSystemController::class, 'maintenance'])
+                ->name('maintenance')->middleware('throttle:10,1');
+        });
     });
+
+    // ---- Impersonation exit (Modul 2) ----
+    // Deliberately outside the role:admin prefix: while impersonating, the
+    // active role is the target user's, so that gate would answer 404 and the
+    // superadmin could never get back to the panel.
+    Route::post('/impersonate/stop', [AdminUserController::class, 'stopImpersonation'])
+        ->name('impersonate.stop');
 
     // ---- AI assistant (JSON) ----
     Route::post('/api/ai/chat', [AiController::class, 'chat'])->name('api.ai.chat');

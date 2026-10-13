@@ -67,7 +67,7 @@
             </div>
         </div>
         <div class="header-right">
-            <d class="code-chip"iv>Money Record</div>
+            <div class="code-chip">Money Record</div>
             <div class="muted">Dicetak {{ now()->translatedFormat('d M Y H:i') }}</div>
         </div>
     </div>
@@ -97,12 +97,12 @@
     <table>
         <thead>
             <tr>
-                <t class="w-11"h>Tanggal</th>
-                <t class="w-11"h>Jenis</th>
-                <t class="w-22"h>Kategori</th>
-                <t class="w-20"h>Aset</th>
-                <t class="w-26"h>Keterangan</th>
-                <t class="w-10-end"h>Nominal</th>
+                <th class="w-11">Tanggal</th>
+                <th class="w-11">Jenis</th>
+                <th class="w-22">Kategori</th>
+                <th class="w-20">Aset</th>
+                <th class="w-26">Keterangan</th>
+                <th class="w-10-end">Nominal</th>
             </tr>
         </thead>
         <tbody>

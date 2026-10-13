@@ -1,20 +1,25 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title', 'Money Record')</title>
-    <meta name="description" content="Money Record — aplikasi pencatat keuangan pribadi gratis.">
-    <meta name="theme-color" content="#2563eb">
+
+    @include('partials.theme-head')
+    @include('partials.seo-head')
+
+    <meta name="theme-color" content="#000000">
+    <meta name="color-scheme" content="dark">
 
     <link rel="manifest" href="{{ route('manifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('logo/logo-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/guest.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/guest.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -51,7 +56,7 @@
         </main>
     </div>
 
-    <script src="{{ asset('js/app.js') }}" defer></script>
+    <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
     @stack('scripts')
 </body>
 </html>

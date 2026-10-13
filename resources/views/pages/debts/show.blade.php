@@ -45,7 +45,7 @@
                         </div>
                         <div class="progress" role="progressbar" aria-valuenow="{{ $debt->progressPercent() }}"
                              aria-valuemin="0" aria-valuemax="100" aria-label="Progres pembayaran">
-                            <div class="progress-bar safe" data-width="{{ $debt->progressPercent() }}"></div>
+                            <div class="progress-bar safe" data-width="{{ (int) round($debt->progressPercent()) }}"></div>
                         </div>
                     </div>
                 @endif

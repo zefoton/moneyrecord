@@ -35,12 +35,13 @@ class SecurityHeaders
         $csp = implode('; ', [
             "default-src 'self'",
             // Turnstile injects its own script, so its origin must be allowed.
-            "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://challenges.cloudflare.com",
+            "script-src 'self' 'nonce-{$nonce}' https://challenges.cloudflare.com",
             // No 'unsafe-inline': per CSP3 a nonce makes browsers ignore it
             // entirely, so listing it is misleading — it looks like inline CSS
             // is allowed when in fact every style="" attribute is blocked.
-            // Everything dynamic is a class or a CSSOM write instead.
-            "style-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+            // Everything dynamic is a class or a server-rendered attribute
+            // selector (see app.css [data-width]) instead.
+            "style-src 'self' 'nonce-{$nonce}' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
             "img-src 'self' data: blob: https:",
             "connect-src ".implode(' ', $connect),
@@ -56,7 +57,12 @@ class SecurityHeaders
 
         $response = $next($request);
 
-        $response->headers->set('Content-Security-Policy', $csp);
+        // The sitemap is machine-read XML, not a page: a CSP on it only makes
+        // Chrome's XML viewer log spurious "Applying inline style" violations.
+        // Every other response keeps the policy.
+        if ($request->path() !== 'sitemap.xml') {
+            $response->headers->set('Content-Security-Policy', $csp);
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');

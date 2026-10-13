@@ -208,4 +208,39 @@ class TransactionBalanceTest extends TestCase
                 'asset_id' => $this->assets['cash']->id],
         ]);
     }
+
+    /** @test */
+    public function batch_post_rows_only_is_accepted_without_top_level_fields(): void
+    {
+        $response = $this->actingAs($this->user)->post('/transaksi', [
+            'rows' => [
+                ['type' => 'expense', 'date' => now()->toDateString(), 'amount' => 100000,
+                    'asset_id' => $this->assets['cash']->id],
+                ['type' => 'income', 'date' => now()->toDateString(), 'amount' => 250000,
+                    'asset_id' => $this->assets['cash']->id],
+            ],
+        ]);
+
+        $response->assertRedirect(route('transactions.index'));
+        $response->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $this->user->transactions()->count());
+        // Cash: 1,000,000 - 100,000 + 250,000
+        $this->assertSame('1150000.00', $this->assets['cash']->fresh()->balance);
+    }
+
+    /** @test */
+    public function batch_post_still_rejects_a_bad_row(): void
+    {
+        $response = $this->actingAs($this->user)->post('/transaksi', [
+            'rows' => [
+                ['type' => 'expense', 'date' => now()->toDateString(), 'amount' => 0,
+                    'asset_id' => $this->assets['cash']->id],
+            ],
+        ]);
+
+        $response->assertSessionHasErrors('rows.0.amount');
+        $this->assertSame(0, $this->user->transactions()->count());
+        $this->assertSame('1000000.00', $this->assets['cash']->fresh()->balance);
+    }
 }

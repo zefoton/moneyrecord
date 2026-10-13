@@ -10,7 +10,7 @@
         <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Semua artikel
     </a>
 
-    <f class="max-860"orm method="POST"
+    <form class="max-860" method="POST"
           action="{{ $editing ? route('admin.articles.update', $article) : route('admin.articles.store') }}">
         @csrf
         @if ($editing) @method('PUT') @endif
@@ -134,7 +134,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', function () {
     const host = document.getElementById('sections');
     if (!host) return;
@@ -152,9 +152,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.getElementById('add-section')?.addEventListener('click', function () {
         const block = document.createElement('div');
-        block.className = 'card card-pad mb-3';
-        block.style.boxShadow = 'none';
-        block.style.background = 'var(--bg)';
+        block.className = 'card card-pad section-block mb-3';
         block.setAttribute('data-section', '');
         block.innerHTML =
             '<div class="flex items-center justify-between gap-2 mb-3">' +

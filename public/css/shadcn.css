@@ -1,0 +1,582 @@
+/* ==========================================================================
+ * Money Record — shadcn dark design tokens
+ *
+ * Source of truth for the dark theme chosen in the design brief:
+ *   surface #000000 · elevated #3B3B3B · accent #F97316 · text #FFFFFF
+ *   muted #9CA3AF · border #2A2A2A · radius 8px everywhere · flat
+ *
+ * Two rules govern this file:
+ *
+ *  1. Everything is scoped to [data-theme="dark"]. The user-facing app does
+ *     not opt in yet, so a mistake here can only affect the admin panel, and
+ *     flipping the rest of the app later is a one-attribute change rather
+ *     than a rewrite.
+ *
+ *  2. A token remap alone is NOT enough. Several load-bearing components in
+ *     app.css hardcode light values instead of reading tokens — .card and
+ *     .stat are `rgba(255,255,255,.72)`, table row hover is
+ *     `rgba(245,245,245,.7)`, button hover is `#000`. Those would leave
+ *     white glass panels floating on a black page while every token looked
+ *     correct. Part B corrects them, and only them — app.css itself is left
+ *     alone so the light theme cannot drift.
+ *
+ * Loaded after app.css. The token block outranks :root on specificity
+ * (:root[data-theme] beats :root), so load order is belt-and-braces only.
+ * ========================================================================== */
+
+/* ---------------------------------------------------------------- Part A */
+:root[data-theme="dark"] {
+    /* --- surfaces ------------------------------------------------------- */
+    --bg:          #000000;   /* page canvas                        */
+    --surface:     #3B3B3B;   /* cards, panels, inputs-on-black     */
+    --wash:        #3B3B3B;   /* accent wash, now an elevated fill   */
+
+    --border:       #2A2A2A;
+    /* A #2A2A2A border disappears against #3B3B3B, so anything that has to
+       read as an edge (secondary button, focused field) uses the muted grey
+       from the brief instead of inventing a new grey. */
+    --border-strong: #9CA3AF;
+
+    --text:         #FFFFFF;
+    --text-muted:   #9CA3AF;
+    --text-subtle:  #9CA3AF;
+
+    /* --- achromatic ramp ------------------------------------------------ */
+    /* Inverted: in the light theme graphite is the darkest ink and fog the
+       lightest fill; here the ink is white and the fills are the elevated
+       grey. Every consumer below (badges, table headers, ghost buttons,
+       disabled fields) keeps its meaning without being rewritten. */
+    --graphite: #FFFFFF;   /* primary ink — also read by --text */
+    --steel:    #9CA3AF;   /* ink on a light fill -> muted ink on a dark fill */
+    --slate:    #9CA3AF;
+    --mist:     #2A2A2A;   /* dividers and hairlines      */
+    --fog:      #3B3B3B;   /* neutral fill                */
+    --ash:      #3B3B3B;   /* hover fill                  */
+
+    /* --- brand: blue -> the brief's orange ------------------------------ */
+    /* Standard orange ramp around #F97316, so a hover or a disabled tint is
+       still a real step rather than an arbitrary hex. */
+    --brand-50:  #fff7ed;
+    --brand-100: #ffedd5;
+    --brand-200: #fed7aa;
+    --brand-300: #fdba74;
+    --brand-400: #fb923c;
+    --brand-500: #f97316;
+    --brand-600: #ea580c;
+    --brand-700: #c2410c;
+    --brand-800: #9a3412;
+    --brand-900: #7c2d12;
+    --brand:     #f97316;
+    --info:      #fb923c;
+
+    /* --- semantic money colours ---------------------------------------- */
+    /* Light tints (#ecfdf5 and friends) would read as white blocks on black,
+       so the background darkens to its 950 step while the foreground lifts to
+       its 400 step: same hue, contrast that survives the inversion. */
+    --income:      #34d399;
+    --income-bg:   #052e16;
+    --expense:     #f87171;
+    --expense-bg:  #450a0a;
+    --warning:     #fbbf24;
+    --warning-bg:  #451a03;
+
+    /* --- shape: the brief drops the pill entirely ----------------------- */
+    /* "3.35544e+07px" was explicitly overridden in favour of .5rem, so
+       buttons, inputs, cards, badges and nav items all converge on 8px. */
+    --radius-sm: 8px;
+    --radius:    8px;
+    --radius-lg: 8px;
+    --radius-xl: 8px;
+    /* Owner decision 07-10-2026: ONLY buttons become fully rounded. --radius-pill
+       returns to its true value so nav pills, avatars, switches and icon chips
+       are pills/circles again; --radius/--radius-sm keep everything else at 8px. */
+    --radius-pill: 999px;
+
+    /* --- depth: flat, orange only for what actually lifts -------------- */
+    --shadow-xs: none;
+    --shadow-sm: none;
+    --shadow:    none;
+    --shadow-lg: none;
+    --shadow-brand: none;
+    --shadow-orange: 0 12px 32px rgba(249, 115, 22, .18);
+
+    /* --- motion --------------------------------------------------------- */
+    --ease: cubic-bezier(.4, 0, .2, 1);
+    --motion: .15s var(--ease);
+
+    /* --- accent helpers -------------------------------------------------- */
+    --focus-ring: 0 0 0 3px rgba(249, 115, 22, .22);
+    --row-hover:  rgba(255, 255, 255, .05);
+    --lift-hover: rgba(255, 255, 255, .06);
+}
+
+/* ---------------------------------------------------------------- Part B */
+/* Component corrections. Keep the selectors at least as specific as the
+   originals in app.css — they are written as `.card`, not `.card > *`, so
+   anything looser here would lose. */
+
+[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+
+/* --- cards & stat tiles: hardcoded white glass in app.css --------------- */
+[data-theme="dark"] .card,
+[data-theme="dark"] .stat {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: none;
+}
+[data-theme="dark"] .card-hover:hover,
+[data-theme="dark"] .stat:hover { background: var(--surface); filter: brightness(1.12); }
+[data-theme="dark"] .card-foot { background: rgba(0, 0, 0, .28); }
+
+/* --- tables ------------------------------------------------------------- */
+[data-theme="dark"] .table tbody tr:hover { background: var(--row-hover); }
+[data-theme="dark"] .table thead th { background: rgba(0, 0, 0, .28); }
+
+/* --- buttons: 8px, and hover colours that were literal black ------------ */
+/* app.css hardcodes `.btn:hover { background: #000 }`, which is invisible on a
+   black page and unreadable on a grey card, and it sets --btn-bg only for the
+   resting state. So each variant gets both its own --btn-bg-hover and an
+   explicit hover rule here: attribute + class + pseudo (0,3,0) outranks
+   app.css's class + pseudo (0,2,0), so the override holds without editing
+   app.css at all. */
+[data-theme="dark"] .btn {
+    --btn-bg: #FFFFFF;
+    --btn-fg: #000000;
+    --btn-bg-hover: var(--brand-500);
+    border-radius: var(--radius-pill);
+}
+/* Hovering the white primary reveals the accent: brief colours only, black
+   text stays legible at 8.9:1, and it can never fall back to #000-on-black. */
+[data-theme="dark"] .btn:hover { background: var(--btn-bg-hover); color: var(--btn-fg); }
+[data-theme="dark"] .btn-primary:hover { background: var(--btn-bg-hover); }
+
+/* Declared after the generic hover above: same specificity, so source order
+   is what decides, and danger/success/accent keep their own hue. */
+[data-theme="dark"] .btn-secondary {
+    --btn-bg: transparent;
+    --btn-fg: var(--text);
+    --btn-bg-hover: rgba(255, 255, 255, .08);
+    border-color: var(--border-strong);
+}
+[data-theme="dark"] .btn-ghost {
+    --btn-bg: transparent;
+    --btn-fg: var(--text-muted);
+    --btn-bg-hover: rgba(255, 255, 255, .08);
+}
+[data-theme="dark"] .btn-accent { --btn-bg: var(--brand-600); --btn-fg: #000000; --btn-bg-hover: var(--brand-700); }
+[data-theme="dark"] .btn-danger  { --btn-bg: #b91c1c; --btn-fg: #FFFFFF; --btn-bg-hover: #991b1b; }
+[data-theme="dark"] .btn-success { --btn-bg: #047857; --btn-fg: #FFFFFF; --btn-bg-hover: #065f46; }
+[data-theme="dark"] .btn-danger:hover,
+[data-theme="dark"] .btn-success:hover,
+[data-theme="dark"] .btn-accent:hover { background: var(--btn-bg-hover); color: var(--btn-fg); }
+
+/* --- forms: fields sit on a card of the same colour, so they go to black
+       to stay distinguishable, and the focus ring turns orange ------------ */
+[data-theme="dark"] .input,
+[data-theme="dark"] .select,
+[data-theme="dark"] .textarea {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--text);
+}
+[data-theme="dark"] .input::placeholder,
+[data-theme="dark"] .textarea::placeholder { color: var(--text-subtle); }
+[data-theme="dark"] .input:focus,
+[data-theme="dark"] .select:focus,
+[data-theme="dark"] .textarea:focus {
+    border-color: var(--brand-500);
+    box-shadow: var(--focus-ring);
+}
+[data-theme="dark"] .input:disabled,
+[data-theme="dark"] .select:disabled,
+[data-theme="dark"] .textarea:disabled {
+    background: var(--bg);
+    opacity: .55;
+}
+
+/* --- modal & menu: the only elements allowed to lift -------------------- */
+[data-theme="dark"] .modal-backdrop { background: rgba(0, 0, 0, .72); }
+[data-theme="dark"] .modal {
+    background: var(--surface);
+    border-color: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-orange);
+}
+
+/* --- liquid glass: hardcoded white translucency ------------------------- */
+/* Used by the user app's header/sidebar; the admin shell does not lean on it,
+   but a page that mixes in a partial would otherwise paint a white slab. */
+[data-theme="dark"] .liquid-glass,
+[data-theme="dark"] .liquid-glass-strong,
+[data-theme="dark"] .liquid-glass-subtle {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid var(--border);
+}
+
+/* --- alerts: app.css hardcodes light borders and dark text, so a success
+       notice became dark-green-on-dark. Both ends move to the token pair -- */
+[data-theme="dark"] .alert-success { border-color: rgba(52, 211, 153, .35); color: var(--income); }
+[data-theme="dark"] .alert-error   { border-color: rgba(248, 113, 113, .35); color: var(--expense); }
+[data-theme="dark"] .alert-warning { border-color: rgba(251, 191, 36, .35);  color: var(--warning); }
+[data-theme="dark"] .alert-info {
+    background: rgba(249, 115, 22, .12);
+    border-color: rgba(249, 115, 22, .35);
+    color: var(--brand-400);
+}
+
+/* --- badges: brand/info sat on --brand-50, which is near-white in the dark
+       ramp, and danger was a literal light pink --------------------------- */
+[data-theme="dark"] .badge-brand,
+[data-theme="dark"] .badge-info {
+    background: rgba(249, 115, 22, .15);
+    color: var(--brand-400);
+}
+[data-theme="dark"] .badge-danger {
+    background: rgba(248, 113, 113, .15);
+    color: var(--expense);
+}
+
+/* ==========================================================================
+ * Part C — the rest of the app. Every page now opts into the dark theme
+ * (layouts/app, guest, setup, admin and every standalone landing/help/legal
+ * view set data-theme="dark"), so this layer covers the user-facing shell,
+ * auth screens, setup wizard, landing, help and the AI drawer — everything
+ * that still hardcodes a light value or inverts a token.
+ *
+ * Rule 1 still applies: keep selectors >= the originals in the base sheets.
+ * ========================================================================== */
+
+/* --- app shell: sidebar & topbar ---------------------------------------- */
+[data-theme="dark"] .app-sidebar {
+    background: rgba(12, 12, 12, .92);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border-inline-end: 1px solid var(--border);
+}
+/* Active nav becomes the accent-filled pill the brief reserves for heroes. */
+[data-theme="dark"] .sidebar-link.is-active {
+    background: var(--brand-500);
+    color: #000;
+}
+[data-theme="dark"] .sidebar-link.is-active i { color: #000; }
+[data-theme="dark"] .sidebar-logout { color: var(--expense); }
+
+[data-theme="dark"] .sidebar-help {
+    background: rgba(249, 115, 22, .10);
+    border-color: rgba(249, 115, 22, .30);
+    color: var(--brand-400);
+}
+[data-theme="dark"] .sidebar-help:hover { background: rgba(249, 115, 22, .16); color: var(--brand-300); }
+[data-theme="dark"] .sidebar-help > i:first-child { color: var(--brand-500); }
+
+[data-theme="dark"] .app-header {
+    background: rgba(10, 10, 10, .78);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    border-bottom: 1px solid var(--border);
+}
+[data-theme="dark"] .header-search-input {
+    background: var(--surface);
+    color: var(--text);
+}
+[data-theme="dark"] .header-search-input:focus {
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--brand-500);
+}
+[data-theme="dark"] .header-avatar {
+    background: var(--brand-500);
+    color: #000;
+}
+[data-theme="dark"] .header-avatar:hover { background: var(--brand-600); color: #000; }
+
+/* --- app.css leftovers --------------------------------------------------- */
+[data-theme="dark"] .modal-foot,
+[data-theme="dark"] .card-foot { background: rgba(0, 0, 0, .28); }
+
+[data-theme="dark"] .toast,
+[data-theme="dark"] .install-bar {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: var(--shadow-lg);
+}
+
+[data-theme="dark"] .empty-icon {
+    background: rgba(249, 115, 22, .12);
+    color: var(--brand-400);
+}
+[data-theme="dark"] .brand-tinted {
+    background: rgba(249, 115, 22, .10);
+    border-color: rgba(249, 115, 22, .30);
+}
+[data-theme="dark"] .stat-violet {
+    --stat-accent: #a78bfa;
+    --stat-icon-bg: rgba(139, 92, 246, .18);
+}
+[data-theme="dark"] .bg-white-brand {
+    background: rgba(249, 115, 22, .14);
+    color: var(--brand-300);
+}
+[data-theme="dark"] .switch input:focus-visible + .switch-track { box-shadow: var(--focus-ring); }
+
+/* --- guest / auth -------------------------------------------------------- */
+/* --graphite inverts to #FFFFFF, which would paint the brand panel white. */
+[data-theme="dark"] .guest-brand {
+    background: #0b0b0b;
+    border-inline-end: 1px solid var(--border);
+    color: #fff;
+}
+[data-theme="dark"] .guest-brand-text  { color: rgba(255, 255, 255, .62); }
+[data-theme="dark"] .guest-features li { color: rgba(255, 255, 255, .78); }
+
+/* --- setup wizard -------------------------------------------------------- */
+[data-theme="dark"] .setup-body {
+    background: var(--bg);
+    color: var(--text);
+}
+[data-theme="dark"] .setup-card,
+[data-theme="dark"] .setup-toggle-item,
+[data-theme="dark"] .setup-summary li {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: none;
+}
+[data-theme="dark"] .setup-card { border-radius: var(--radius); }
+[data-theme="dark"] .setup-step.is-current { color: var(--brand-400); }
+[data-theme="dark"] .setup-step.is-current .setup-step-dot { background: var(--brand-500); border-color: var(--brand-500); color: #000; }
+[data-theme="dark"] .setup-toggle-item:has(input:checked) {
+    border-color: var(--brand-500);
+    background: rgba(249, 115, 22, .14);
+    color: var(--brand-400);
+}
+
+/* --- landing ------------------------------------------------------------- */
+[data-theme="dark"] .landing-body { background: var(--bg); }
+[data-theme="dark"] .lp-nav {
+    background: rgba(10, 10, 10, .72);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border-bottom: 1px solid var(--border);
+}
+[data-theme="dark"] .lp-hero {
+    background:
+        radial-gradient(72% 52% at 50% 0%, rgba(249, 115, 22, .12), transparent 72%),
+        var(--bg);
+}
+[data-theme="dark"] .lp-badge {
+    background: rgba(249, 115, 22, .14);
+    border-color: rgba(249, 115, 22, .40);
+    color: var(--brand-400);
+}
+[data-theme="dark"] .lp-h1 span,
+[data-theme="dark"] .lp-eyebrow { color: var(--brand-500); }
+
+[data-theme="dark"] .lp-feature,
+[data-theme="dark"] .lp-faq-item,
+[data-theme="dark"] .lp-shot {
+    background: var(--surface);
+    border-color: var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+[data-theme="dark"] .lp-feature:hover,
+[data-theme="dark"] .lp-faq-item:hover { background: var(--surface); filter: brightness(1.12); }
+[data-theme="dark"] .lp-feature-icon,
+[data-theme="dark"] .help-card-icon,
+[data-theme="dark"] .help-article-icon {
+    background: rgba(249, 115, 22, .14);
+    color: var(--brand-400);
+}
+[data-theme="dark"] .lp-step::before {
+    background: var(--surface);
+    color: var(--brand-400);
+}
+[data-theme="dark"] .lp-cta-panel {
+    background: var(--brand-500);
+    color: #000;
+}
+[data-theme="dark"] .lp-cta-panel h2 { color: #000; }
+[data-theme="dark"] .lp-cta-panel p { color: rgba(0, 0, 0, .72); }
+[data-theme="dark"] .lp-cta-panel .btn { background: #000; color: #fff; }
+[data-theme="dark"] .lp-cta-panel .btn:hover { background: #1c1917; }
+
+/* --- help ---------------------------------------------------------------- */
+[data-theme="dark"] .help-topbar {
+    background: rgba(10, 10, 10, .72);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border-bottom: 1px solid var(--border);
+}
+[data-theme="dark"] .help-brand:hover { color: var(--brand-400); }
+[data-theme="dark"] .help-search input {
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--border);
+}
+[data-theme="dark"] .help-card,
+[data-theme="dark"] .help-section {
+    background: var(--surface);
+    border-color: var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+[data-theme="dark"] .help-card:hover { color: inherit; background: var(--surface); filter: brightness(1.12); }
+[data-theme="dark"] .help-section li::marker { color: var(--brand-500); }
+
+/* --- AI drawer ----------------------------------------------------------- */
+[data-theme="dark"] .ai-panel {
+    background: rgba(12, 12, 12, .94);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border-inline-end: 1px solid var(--border);
+}
+[data-theme="dark"] .ai-fab {
+    background: var(--surface);
+    color: #fff;
+}
+[data-theme="dark"] .ai-fab:hover { background: var(--brand-500); color: #000; }
+[data-theme="dark"] .ai-head-icon {
+    background: var(--brand-500);
+    color: #000;
+}
+[data-theme="dark"] .ai-msg.is-user .ai-msg-avatar {
+    background: var(--brand-500);
+    color: #000;
+}
+[data-theme="dark"] .ai-msg.is-user .ai-msg-bubble {
+    background: var(--brand-500);
+    color: #000;
+}
+[data-theme="dark"] .ai-status.is-ok    { color: var(--income); }
+[data-theme="dark"] .ai-status.is-warn  { color: var(--warning); }
+[data-theme="dark"] .ai-status.is-error { color: var(--expense); }
+[data-theme="dark"] .ai-send:hover:not(:disabled) { background: var(--brand-600); }
+[data-theme="dark"] .ai-chips { background: var(--surface); border-color: var(--border); }
+
+/* --- print: the PDF export must stay light regardless --------------------- */
+@media print {
+    [data-theme="dark"] {
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --border: #e5e7eb;
+        --border-strong: #d1d5db;
+        --text: #111827;
+        --text-muted: #4b5563;
+        --text-subtle: #6b7280;
+        --graphite: #111827;
+        --steel: #4b5563;
+        --slate: #6b7280;
+        --mist: #e5e7eb;
+        --fog: #f3f4f6;
+        --ash: #f3f4f6;
+    }
+    [data-theme="dark"] body { background: #ffffff !important; }
+    [data-theme="dark"] .card,
+    [data-theme="dark"] .stat,
+    [data-theme="dark"] .modal,
+    [data-theme="dark"] .ai-panel,
+    [data-theme="dark"] .app-sidebar,
+    [data-theme="dark"] .app-header {
+        background: #ffffff !important;
+        border-color: #e5e7eb !important;
+    }
+}
+
+/* --- legibility: links & accent text ------------------------------------- */
+/* app.css links use --brand-600 (blue-600). After the remap that is #ea580c,
+   which on an elevated #3B3B3B card reads 3.15:1. The brief's accent is
+   #f97316 (--brand-500), so links lift one step and pass easier. */
+[data-theme="dark"] a:not(.btn) { color: var(--brand-500); }
+[data-theme="dark"] a:not(.btn):hover { color: var(--brand-400); }
+[data-theme="dark"] .skip-link { background: var(--brand-500); color: #000; }
+[data-theme="dark"] .skip-link:focus { color: #000; }
+[data-theme="dark"] .text-brand,
+[data-theme="dark"] .fs-brand,
+[data-theme="dark"] .code-chip,
+[data-theme="dark"] .error-code { color: var(--brand-500); }
+
+/* a:not(.btn) outranks a bare .skip-link (0,2,1 > 0,2,0), so the skip link
+   needs the element too or its orange-on-orange colour would win. */
+[data-theme="dark"] a.skip-link { color: #000; }
+[data-theme="dark"] a.skip-link:focus { color: #000; }
+
+/* --- tiny icon chips that still leaned on orange-50 ----------------------- */
+[data-theme="dark"] .stat-brand,
+[data-theme="dark"] .stat-brand-soft,
+[data-theme="dark"] .stat-info {
+    --stat-icon-bg: rgba(249, 115, 22, .16);
+    --stat-accent: var(--brand-500);
+}
+[data-theme="dark"] .ai-msg-avatar {
+    background: rgba(249, 115, 22, .16);
+    color: var(--brand-400);
+}
+
+/* --- all buttons are now fully rounded (owner 07-10-2026) ----------------- */
+/* .btn already inherits --radius-pill. Icon-only buttons that were left at
+   --radius-sm are pills too, so 32px icon buttons read as clean circles. */
+[data-theme="dark"] .ai-icon-btn,
+[data-theme="dark"] .sidebar-close,
+[data-theme="dark"] .header-search-input { border-radius: var(--radius-pill); }
+
+/* --- Modul 2: impersonation notice + user id copy (admin) ---------------- */
+[data-theme="dark"] .impersonate-bar {
+    position: sticky;
+    top: 0;
+    z-index: 61;
+    background: var(--brand-500);
+    color: #000;
+    box-shadow: var(--shadow-md);
+}
+[data-theme="dark"] .impersonate-bar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+[data-theme="dark"] .impersonate-bar-text {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.35;
+}
+[data-theme="dark"] .impersonate-bar-btn {
+    background: #000;
+    border-color: #000;
+    color: #fff;
+    white-space: nowrap;
+}
+[data-theme="dark"] .impersonate-bar-btn:hover {
+    background: #1a1a1a;
+    color: #fff;
+}
+[data-theme="dark"] .user-id-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+[data-theme="dark"] .user-id-copy:hover {
+    color: var(--brand-500);
+    border-color: var(--brand-500);
+}
+[data-theme="dark"] .user-id-copy code {
+    font-family: inherit;
+    color: inherit;
+}

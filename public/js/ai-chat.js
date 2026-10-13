@@ -109,7 +109,7 @@
 
         busy = true;
         if (sendBtn) sendBtn.disabled = true;
-        if (input) { input.value = ''; input.style.height = 'auto'; }
+        if (input) input.value = '';
 
         addMessage('user', message);
         const typing = showTyping();
@@ -134,9 +134,7 @@
                 const link = document.createElement('a');
                 link.href = '/settings/ai';
                 link.textContent = 'Open AI Settings →';
-                link.style.display = 'block';
-                link.style.marginTop = '8px';
-                link.style.fontWeight = '600';
+                link.className = 'ai-settings-link';
                 wrap?.querySelector('.ai-msg-bubble')?.append(link);
             }
             App.toast(data.message || 'There was a problem with the AI.', 'error');
@@ -186,8 +184,8 @@
         });
 
         input?.addEventListener('input', () => {
-            input.style.height = 'auto';
-            input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+            // Auto-grow is handled in CSS (field-sizing: content) — writing
+            // el.style.height here is blocked by the nonce-only style-src.
         });
 
         chips?.addEventListener('click', (e) => {

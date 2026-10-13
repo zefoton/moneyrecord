@@ -37,7 +37,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
     // Preserving the intended destination makes "retry" feel seamless.
     document.getElementById('mr-retry')?.addEventListener('click', function (e) {
         e.preventDefault();

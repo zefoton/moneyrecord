@@ -5,8 +5,28 @@
 @section('page-subtitle', 'Semua catatan pemasukan, pengeluaran, dan transfer')
 
 @section('content')
+    {{-- ---------- filter toggle ---------- --}}
+    @php $activeFilterCount = count(array_filter($filter)); @endphp
+    <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <button type="button" class="btn {{ $activeFilterCount ? 'btn-primary' : 'btn-secondary' }}"
+                data-filter-target="#transactions-filters"
+                aria-expanded="{{ $activeFilterCount ? 'true' : 'false' }}"
+                aria-controls="transactions-filters">
+            <i class="fa-solid fa-filter" aria-hidden="true"></i>
+            Filter
+            @if ($activeFilterCount)
+                <span class="badge badge-neutral">{{ $activeFilterCount }}</span>
+            @endif
+        </button>
+
+        <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-cta">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Transaksi
+        </a>
+    </div>
+
     {{-- ---------- filters ---------- --}}
-    <form method="GET" action="{{ route('transactions.index') }}" class="card card-pad mb-4">
+    <form method="GET" action="{{ route('transactions.index') }}" class="card card-pad mb-4"
+          id="transactions-filters" @if(! $activeFilterCount) hidden @endif>
         <div class="grid-2">
             <div class="field m-0">
                 <label class="label" for="q">Cari</label>
@@ -37,17 +57,11 @@
 
         <div class="flex gap-2 mt-4 flex-wrap">
             <button type="submit" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-filter" aria-hidden="true"></i> Terapkan
+                <i class="fa-solid fa-check" aria-hidden="true"></i> Terapkan
             </button>
-            @if (array_filter($filter))
+            @if ($activeFilterCount)
                 <a href="{{ route('transactions.index') }}" class="btn btn-ghost btn-sm">Reset filter</a>
             @endif
-
-            <span class="flex-1"></span>
-
-            <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah
-            </a>
         </div>
     </form>
 
@@ -55,7 +69,11 @@
     <div class="card">
         <div class="card-head">
             <h2 class="font-semibold">
-                {{ $rows->total() }} transaksi
+                @if ($limited)
+                    {{ $rows->count() }} transaksi terakhir
+                @else
+                    {{ $rows->total() }} transaksi
+                @endif
             </h2>
         </div>
 
@@ -130,7 +148,7 @@
                                        class="btn btn-ghost btn-icon btn-sm" aria-label="Edit transaksi">
                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                     </a>
-                                    <f class="inline"orm method="POST" action="{{ route('transactions.destroy', $trx) }}"
+                                    <form class="inline" method="POST" action="{{ route('transactions.destroy', $trx) }}"
                                           data-confirm="Hapus transaksi ini? Saldo aset akan dikembalikan seperti semula."
                                           data-confirm-title="Hapus transaksi"
                                           data-confirm-text="Ya, hapus"
@@ -149,7 +167,14 @@
                 </table>
             </div>
 
-            @if ($rows->hasPages())
+            @if ($limited)
+                <div class="card-foot flex items-center justify-between gap-3 flex-wrap">
+                    <p class="text-muted text-sm">Menampilkan 10 transaksi terakhir.</p>
+                    <a href="{{ route('history.index') }}" class="btn btn-primary">
+                        Lihat semua transaksi <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+            @elseif ($rows->hasPages())
                 <div class="card-foot">
                     {{ $rows->links() }}
                 </div>

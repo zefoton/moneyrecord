@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrackVisits;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\RevokeStaleSessions;
 use App\Http\Middleware\ThrottleAuth;
@@ -14,7 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
-        health: '/up',
+        // No built-in /up health page (it ships a Tailwind-CDN template that our
+        // nonce-only CSP blocks). /up is defined as a plain route in
+        // routes/web.php serving our own CSP-safe status view instead.
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Every response gets a strict CSP plus hardening headers.
@@ -51,6 +54,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \Illuminate\Session\Middleware\AuthenticateSession::class,
             RevokeStaleSessions::class,
+            // Runs after auth, so an incomplete account is bounced into the
+            // wizard before it reaches a screen that assumes an asset exists.
+            \App\Http\Middleware\RequireOnboarding::class,
+            // Page-view analytics (FASE 8): last in the group so the visitor
+            // session, auth state and response are all final before we count.
+            TrackVisits::class,
         ]);
 
         $middleware->alias([

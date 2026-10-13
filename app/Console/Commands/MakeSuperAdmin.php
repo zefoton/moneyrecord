@@ -56,6 +56,10 @@ class MakeSuperAdmin extends Command
 
         $user->role = UserRole::SuperAdmin;
         $user->is_suspended = false;
+        $user->suspension_reason = null;
+        $user->suspended_until = null;
+        $user->banned_at = null;
+        $user->banned_reason = null;
         $user->save();
 
         $this->components->info('Super admin siap:');

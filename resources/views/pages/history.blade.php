@@ -5,8 +5,42 @@
 @section('page-subtitle', 'Saring dan ekspor transaksi kamu')
 
 @section('content')
+    @php
+        $activeFilter = (($filter['periode'] ?? 'month') !== 'month')
+            || ($filter['asset_id'] ?? '') !== ''
+            || ($filter['kategori'] ?? '') !== ''
+            || ($filter['from'] ?? '') !== ''
+            || ($filter['to'] ?? '') !== '';
+    @endphp
+
+    {{-- ---------- filter toggle ---------- --}}
+    <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <button type="button" class="btn {{ $activeFilter ? 'btn-primary' : 'btn-secondary' }}"
+                data-filter-target="#history-filters"
+                aria-expanded="{{ $activeFilter ? 'true' : 'false' }}"
+                aria-controls="history-filters">
+            <i class="fa-solid fa-filter" aria-hidden="true"></i>
+            Filter
+            @if ($activeFilter)
+                <span class="badge badge-neutral">1</span>
+            @endif
+        </button>
+
+        <div class="flex gap-2 flex-wrap">
+            <a class="btn btn-secondary btn-sm"
+               href="{{ route('history.export.csv', array_merge($filter, ['periode' => $filter['periode'] ?? 'month'])) }}">
+                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> CSV
+            </a>
+            <a class="btn btn-secondary btn-sm"
+               href="{{ route('history.export.pdf', array_merge($filter, ['periode' => $filter['periode'] ?? 'month'])) }}">
+                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF
+            </a>
+        </div>
+    </div>
+
     {{-- ---------- filters ---------- --}}
-    <form method="GET" action="{{ route('history.index') }}" class="card card-pad mb-4">
+    <form method="GET" action="{{ route('history.index') }}" class="card card-pad mb-4"
+          id="history-filters" @if(! $activeFilter) hidden @endif>
         <div class="flex gap-2 mb-4 flex-wrap" role="group" aria-label="Periode">
             @foreach (['week' => '7 Hari', 'month' => 'Bulan Ini', 'custom' => 'Kustom'] as $val => $label)
                 <button type="submit" name="periode" value="{{ $val }}"
@@ -53,19 +87,11 @@
 
         <div class="flex gap-2 mt-4 flex-wrap">
             <button type="submit" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-filter" aria-hidden="true"></i> Terapkan
+                <i class="fa-solid fa-check" aria-hidden="true"></i> Terapkan
             </button>
-
-            <span class="flex-1"></span>
-
-            <a class="btn btn-secondary btn-sm"
-               href="{{ route('history.export.csv', array_merge($filter, ['periode' => $filter['periode'] ?? 'month'])) }}">
-                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> CSV
-            </a>
-            <a class="btn btn-secondary btn-sm"
-               href="{{ route('history.export.pdf', array_merge($filter, ['periode' => $filter['periode'] ?? 'month'])) }}">
-                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF
-            </a>
+            @if ($activeFilter)
+                <a href="{{ route('history.index', ['periode' => 'month']) }}" class="btn btn-ghost btn-sm">Reset filter</a>
+            @endif
         </div>
     </form>
 

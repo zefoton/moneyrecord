@@ -25,10 +25,18 @@ class RevokeStaleSessions
         $user = Auth::user();
 
         if ($user !== null) {
-            // A suspended account loses access immediately. The owner account
-            // is exempt so the panel can never be locked out.
-            if ($user->is_suspended && ! $user->isOwner()) {
-                return $this->endSession($request, 'Akun kamu sedang dinonaktifkan. Silakan hubungi admin.');
+            // A suspension whose until-date has run out clears itself here, so
+            // an ongoing session is only locked out for its actual duration.
+            if ($user->releaseExpiredSuspension()) {
+                $user->refresh();
+            }
+
+            // A blocked account loses access immediately. The owner account is
+            // exempt so the panel can never be locked out. The message shows
+            // the stored reason — the person in front of this session is the
+            // account's own user, so nothing sensitive leaks.
+            if ($user->isBlocked() && ! $user->isOwner()) {
+                return $this->endSession($request, $user->blockMessage());
             }
 
             return $next($request);

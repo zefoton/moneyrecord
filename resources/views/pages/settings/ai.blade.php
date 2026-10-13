@@ -34,7 +34,7 @@
             <h2 class="font-semibold">Konfigurasi</h2>
         </div>
         <div class="card-body">
-            <f class="max-640"orm method="POST" action="{{ route('settings.ai.save') }}" id="ai-form">
+            <form class="max-640" method="POST" action="{{ route('settings.ai.save') }}" id="ai-settings-form">
                 @csrf
                 @method('PUT')
 
@@ -239,15 +239,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const hint = document.getElementById('model-hint');
 
+        // Inline color writes are blocked by the nonce-only style-src; levels
+        // are expressed with the text-* utility classes instead.
+        const paintHint = function (level) {
+            hint.classList.remove('text-income', 'text-warning', 'text-expense');
+            hint.classList.add('text-' + level);
+        };
+
         if (!ok || !data) {
             hint.textContent = 'Gagal menghubungi server. Cek internet kamu.';
-            hint.style.color = 'var(--expense)';
+            paintHint('expense');
             return;
         }
 
         if (!data.ok) {
             hint.textContent = data.message;
-            hint.style.color = 'var(--expense)';
+            paintHint('expense');
             App.toast(data.message, 'error');
             return;
         }
@@ -255,7 +262,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const models = data.models || [];
         if (!models.length) {
             hint.textContent = 'Provider tidak mengembalikan model apa pun untuk key ini.';
-            hint.style.color = 'var(--warning)';
+            paintHint('warning');
             return;
         }
 
@@ -266,7 +273,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
         syncModel();
 
-        hint.style.color = 'var(--income)';
+        paintHint('income');
         hint.textContent = models.length + ' model tersedia. Pilih salah satu lalu simpan.';
         App.toast(data.message, 'success');
     });

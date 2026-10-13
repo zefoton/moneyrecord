@@ -23,6 +23,10 @@ class UserFactory extends Factory
             'no_tlpn' => fake()->numerify('08##########'),
             'password' => static::$password ??= bcrypt('password'),
             'remember_token' => Str::random(10),
+            // A factory user is an established account: it has already been
+            // through the setup wizard. Tests that care about a brand-new
+            // account override this with null — see OnboardingTest.
+            'onboarding_completed_at' => now(),
         ];
     }
 }

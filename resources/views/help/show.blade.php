@@ -1,13 +1,17 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $article['title'] }} · Bantuan Money Record</title>
     <meta name="description" content="{{ $article['summary'] }}">
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/help.css') }}">
+    @include('partials.theme-head')
+
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
+    
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/help.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="help-body">
@@ -76,7 +80,7 @@
     </div>
 </main>
 
-<script src="{{ asset('js/app.js') }}" defer></script>
+<script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
 @include('partials.pwa')
 </body>
 </html>

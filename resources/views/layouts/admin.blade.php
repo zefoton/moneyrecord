@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,13 +7,19 @@
     <meta name="robots" content="noindex, nofollow">
 
     <title>@yield('title', 'Admin') · {{ config('app.name', 'Money Record') }}</title>
-    <meta name="theme-color" content="#2563eb">
+    @include('partials.theme-head')
+    <meta name="theme-color" content="#000000">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
     <link rel="manifest" href="{{ route('manifest') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
+    {{-- Loaded right after app.css: every layout opts into the dark theme by
+         setting data-theme="dark" on <html>, and this file remaps the tokens
+         plus corrects the few components app.css hardcodes. Never "fix" a dark
+         bug in app.css — add an override here instead. --}}
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/layout.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/admin.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,6 +37,10 @@
             </div>
         </a>
 
+        {{-- The nav is grouped by the seven admin modules from the brief. A
+             module's links only appear once its routes exist, so the panel
+             never shows a menu item that 404s; each later phase drops its
+             links into the group that is already here. --}}
         <nav class="admin-nav">
             <p class="admin-nav-title">Platform</p>
             <a href="{{ route('admin.dashboard') }}"
@@ -38,17 +48,67 @@
                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ringkasan
             </a>
 
-            <p class="admin-nav-title">Konten</p>
-            <a href="{{ route('admin.articles.index') }}"
-               class="admin-link {{ request()->routeIs('admin.articles.*') ? 'is-active' : '' }}">
-                <i class="fa-solid fa-book" aria-hidden="true"></i> Artikel Bantuan
-            </a>
-
             <p class="admin-nav-title">Pengguna</p>
             <a href="{{ route('admin.users.index') }}"
                class="admin-link {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
                 <i class="fa-solid fa-users" aria-hidden="true"></i> Kelola Akun
             </a>
+
+            <p class="admin-nav-title">Konten</p>
+            <a href="{{ route('admin.articles.index') }}"
+               class="admin-link {{ request()->routeIs('admin.articles.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-book" aria-hidden="true"></i> Artikel Bantuan
+            </a>
+<a href="{{ route('admin.donasi.index') }}"
+                class="admin-link {{ request()->routeIs('admin.donasi.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i> Donasi & Dukungan
+            </a>
+<a href="{{ route('admin.seo.index') }}"
+                class="admin-link {{ request()->routeIs('admin.seo.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> SEO & Meta
+            </a>
+            <a href="{{ route('admin.analitik.index') }}"
+                class="admin-link {{ request()->routeIs('admin.analitik.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Analitik & Statistik
+            </a>
+
+            <p class="admin-nav-title">Komunikasi</p>
+            <a href="{{ route('admin.announcements.index') }}"
+               class="admin-link {{ request()->routeIs('admin.announcements.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Pengumuman
+            </a>
+            <a href="{{ route('admin.email.index') }}"
+               class="admin-link {{ request()->routeIs('admin.email.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-envelope" aria-hidden="true"></i> Email & Campaign
+            </a>
+            <a href="{{ route('admin.feedback.index') }}"
+               class="admin-link {{ request()->routeIs('admin.feedback.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-inbox" aria-hidden="true"></i> Kotak Masukan
+                @if (\App\Models\FeedbackReport::query()->where('status', 'new')->exists())
+                    <span class="admin-nav-dot" title="Ada masukan baru" aria-label="Ada masukan baru"></span>
+                @endif
+            </a>
+
+            <p class="admin-nav-title">Sistem</p>
+            @auth
+                @if (auth()->user()->hasRole(\App\Models\UserRole::SuperAdmin))
+                <a href="{{ route('admin.sistem.index') }}"
+                   class="admin-link {{ request()->routeIs('admin.sistem.index') || request()->routeIs('admin.sistem.queue') ? 'is-active' : '' }}">
+                    <i class="fa-solid fa-sliders" aria-hidden="true"></i> Perkakas Sistem
+                </a>
+                <a href="{{ route('admin.sistem.logs') }}"
+                   class="admin-link {{ request()->routeIs('admin.sistem.logs*') ? 'is-active' : '' }}">
+                    <i class="fa-solid fa-file-lines" aria-hidden="true"></i> Log Aplikasi
+                </a>
+                <a href="{{ route('admin.sistem.queue') }}"
+                   class="admin-link {{ request()->routeIs('admin.sistem.queue') ? 'is-active' : '' }}">
+                    <i class="fa-solid fa-list-check" aria-hidden="true"></i> Antrean Pekerjaan
+                </a>
+                @endif
+            @endauth
+
+            {{-- Donasi, Master Data, Broadcast, Sistem: links land here as each
+                 module's phase ships. --}}
         </nav>
 
         <div class="admin-side-foot">
@@ -62,6 +122,10 @@
         <header class="admin-topbar">
             <h1 class="admin-title">@yield('page-title', 'Ringkasan')</h1>
             <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-ghost btn-icon theme-toggle-btn" data-theme-toggle
+                        aria-label="Ganti tema terang/gelap" title="Ganti tema terang/gelap">
+                    <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
+                </button>
                 <span class="badge {{ auth()->user()->roleEnum()->badgeClass() }}">
                     <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
                     {{ auth()->user()->roleEnum()->label() }}
@@ -81,7 +145,7 @@
 <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 <div id="modal-host"></div>
 
-<script src="{{ asset('js/app.js') }}" defer></script>
+<script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
 @stack('scripts')
 </body>
 </html>

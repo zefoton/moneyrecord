@@ -72,7 +72,7 @@ class AiSetting extends Model
     {
         return Attribute::make(
             get: fn (?string $value) => $this->decryptOrNull($value),
-            set: fn (?string $value) => [$this->encryptOrNull($value)],
+            set: fn (?string $value) => $this->encryptOrNull($value),
         );
     }
 
@@ -80,7 +80,7 @@ class AiSetting extends Model
     {
         return Attribute::make(
             get: fn (?string $value) => $this->decryptOrNull($value),
-            set: fn (?string $value) => [$this->encryptOrNull($value)],
+            set: fn (?string $value) => $this->encryptOrNull($value),
         );
     }
 

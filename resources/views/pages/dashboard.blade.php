@@ -6,6 +6,8 @@
 
 @section('content')
 
+@include('partials.announcement-banner')
+
 {{-- ---------- Month switcher ---------- --}}
 <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
     <div class="flex items-center gap-2">
@@ -18,7 +20,8 @@
 
         <label class="sr-only" for="bulan-filter">Pilih bulan</label>
         <select id="bulan-filter" class="select input-auto-sm"
-                onchange="window.location.href='{{ route('dashboard') }}?bulan='+this.value">
+                data-on-change="navigate"
+                data-navigate-url="{{ route('dashboard') }}?bulan=">
             @foreach ($pilihanBulan as $opsi)
                 <option value="{{ $opsi['value'] }}" @selected($opsi['value'] === $bulan->format('Y-m'))>
                     {{ $opsi['label'] }}
@@ -33,7 +36,9 @@
         @endif
     </div>
 
-    <button type="button" class="btn btn-secondary btn-sm" id="open-asset-picker">
+    <button type="button" class="btn btn-secondary btn-sm"
+            data-open-modal="asset-picker"
+            aria-haspopup="dialog">
         <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
         Pilih Aset ({{ $aset->count() }})
     </button>
@@ -138,7 +143,7 @@
                      aria-valuemin="0" aria-valuemax="100"
                      aria-label="{{ $bar['title'] }}">
                     <div class="progress-bar {{ $bar['data']['level'] }}"
-                         data-width="{{ min(100, $bar['data']['percent']) }}"></div>
+                         data-width="{{ (int) round(min(100, $bar['data']['percent'])) }}"></div>
                 </div>
 
                 <p class="text-sm mt-2 {{ $bar['data']['level'] === 'danger' ? 'amount-expense' : 'text-muted' }}">
@@ -162,25 +167,36 @@
 </div>
 
 {{-- ---------- Charts ---------- --}}
+@php $chartType = request('chart', 'bar'); @endphp
 <div class="grid-2 mb-4">
     <div class="card">
         <div class="card-head">
-            <h2 class="font-semibold">Pemasukan vs Pengeluaran</h2>
-            <span class="text-xs text-subtle">{{ \App\Support\Tanggal::bulan($bulan) }}</span>
+            <div>
+                <h2 class="font-semibold">Pemasukan vs Pengeluaran</h2>
+                <span class="text-xs text-subtle">{{ \App\Support\Tanggal::bulan($bulan) }}</span>
+            </div>
+            @include('partials.chart-type-switch', ['chart' => $chartType])
         </div>
         <div class="card-body">
-            <d class="chart-canvas"iv>
-                <canvas id="chart-comparison"
-                        data-income="{{ $ringkasan['income'] }}"
-                        data-expense="{{ $ringkasan['expense'] }}"></canvas>
+            <div class="chart-canvas">
+                @include('partials.chart', [
+                    'rows' => [
+                        ['label' => 'Pemasukan', 'value' => (int) $ringkasan['income']],
+                        ['label' => 'Pengeluaran', 'value' => (int) $ringkasan['expense']],
+                    ],
+                    'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                ])
             </div>
         </div>
     </div>
 
     <div class="card">
         <div class="card-head">
-            <h2 class="font-semibold">Kategori Pengeluaran</h2>
-            <span class="text-xs text-subtle">{{ $jumlahKategori }} kategori</span>
+            <div>
+                <h2 class="font-semibold">Kategori Pengeluaran</h2>
+                <span class="text-xs text-subtle">{{ $jumlahKategori }} kategori</span>
+            </div>
+            @include('partials.chart-type-switch', ['chart' => $chartType])
         </div>
         <div class="card-body">
             @if ($perKategori->isEmpty())
@@ -191,9 +207,13 @@
                     <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-sm">Tambah Transaksi</a>
                 </div>
             @else
-                <d class="chart-canvas"iv>
-                    <canvas id="chart-categories"
-                            data-items="{{ $perKategori->map(fn ($k) => ['name' => $k->name, 'total' => (float) $k->total])->toJson() }}"></canvas>
+                <div class="chart-canvas">
+                    @include('partials.chart', [
+                        'rows' => $perKategori->map(fn ($k) => ['label' => $k->name, 'value' => (int) $k->total])->all(),
+                        'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                        'horizontal' => true,
+                        'max' => 7,
+                    ])
                 </div>
             @endif
         </div>

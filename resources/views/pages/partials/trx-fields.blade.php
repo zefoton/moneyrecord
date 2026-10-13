@@ -78,17 +78,19 @@ $field = static function (string $key) use ($name): string {
         <p class="field-hint">Transfer memindahkan uang dari aset asal ke aset tujuan.</p>
     </div>
 
-    {{-- category: everything except transfers --}}
+    {{-- category: everything except transfers. The optgroups are tagged so
+         app.js (initCategoryByType) shows only the group matching the chosen
+         type — expense only lists expense categories, income only income. --}}
     <div class="field m-0" data-when-not-transfer>
         <label class="label" for="category-{{ $index }}">Kategori</label>
         <select id="category-{{ $index }}" name="{{ $field('category_id') }}" class="select">
             <option value="">— Tanpa kategori —</option>
-            <optgroup label="Pemasukan">
+            <optgroup label="Pemasukan" data-kat-group="income">
                 @foreach ($kategori->where('type', 'income') as $k)
                     <option value="{{ $k->id }}" @selected($value('category_id') === $k->id)>{{ $k->name }}</option>
                 @endforeach
             </optgroup>
-            <optgroup label="Pengeluaran">
+            <optgroup label="Pengeluaran" data-kat-group="expense">
                 @foreach ($kategori->where('type', 'expense') as $k)
                     <option value="{{ $k->id }}" @selected($value('category_id') === $k->id)>{{ $k->name }}</option>
                 @endforeach

@@ -1,25 +1,23 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>Money Record — Catat Keuangan Pribadi dengan Mudah &amp; Cerdas</title>
-    <meta name="description" content="Money Record adalah aplikasi pencatat keuangan pribadi gratis. Kelola pemasukan, pengeluaran, aset, dan hutang piutang — plus asisten AI yang memakai API key kamu sendiri.">
-    <meta name="theme-color" content="#2563eb">
-
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Money Record — Catat Keuangan Pribadi dengan Mudah">
-    <meta property="og:description" content="Gratis, mudah, dan bisa dipasang di HP seperti aplikasi biasa.">
-    <meta name="twitter:card" content="summary_large_image">
+    @include('partials.theme-head')
+    @include('partials.seo-head')
+    <meta name="theme-color" content="#000000">
 
     <link rel="manifest" href="{{ route('manifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('logo/logo-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
+    
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/landing.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="landing-body">
@@ -229,7 +227,7 @@
     <p>&copy; {{ now()->year }} Money Record — Aplikasi pencatat keuangan pribadi.</p>
 </footer>
 
-<script src="{{ asset('js/app.js') }}" defer></script>
+<script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
 @include('partials.pwa')
 </body>
 </html>

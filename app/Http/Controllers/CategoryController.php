@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Support\CategoryTemplates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,10 +28,14 @@ class CategoryController extends Controller
             ]);
         }
 
+        $palette = CategoryTemplates::paletteAt($data['type'], (new Category)->nextDisplayOrder($user->id, $data['type']));
+
         Category::create([
             'user_id'       => $user->id,
             'name'          => $data['name'],
             'type'          => $data['type'],
+            'icon'          => $data['icon'] ?? $palette['icon'],
+            'color'         => $data['color'] ?? $palette['color'],
             'display_order' => (new Category)->nextDisplayOrder($user->id, $data['type']),
         ]);
 
@@ -59,18 +64,22 @@ class CategoryController extends Controller
     }
 
     /**
-     * @return array{name: string, type: string}
+     * @return array{name: string, type: string, icon: ?string, color: ?string}
      */
     private function validatePayload(Request $request, ?Category $existing = null): array
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'type' => ['required', Rule::in(['income', 'expense'])],
+            'icon' => ['nullable', 'string', 'max:40'],
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
 
         return [
             'name' => $validated['name'],
             'type' => $validated['type'],
+            'icon' => $validated['icon'] ?? null,
+            'color' => $validated['color'] ?? null,
         ];
     }
 }

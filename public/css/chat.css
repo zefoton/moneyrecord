@@ -171,9 +171,14 @@
     background: var(--ash);
     font: inherit; font-size: .875rem; color: var(--text);
     resize: none;
+    /* Grow with content using CSS only — JS el.style.height writes are
+       blocked by the nonce-only style-src. */
+    field-sizing: content;
+    overflow-y: auto;
     transition: background-color .16s var(--ease), box-shadow .16s var(--ease);
     -webkit-appearance: none; appearance: none;
 }
+.ai-settings-link { display: block; margin-top: 8px; font-weight: 600; color: var(--brand-400, var(--brand-500)); }
 .ai-compose-input:focus {
     outline: none; background: var(--surface);
     box-shadow: 0 0 0 1px var(--brand-500);

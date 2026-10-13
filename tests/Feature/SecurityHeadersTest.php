@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -129,6 +130,109 @@ class SecurityHeadersTest extends TestCase
         );
     }
 
+    /**
+     * Every admin page an admin can reach — rendered as a staff admin so the
+     * style/script scan covers the newer admin-only views (email/campaign/SEO)
+     * as well as the older panel screens.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function adminPageProvider(): array
+    {
+        return [
+            'admin email' => ['/admin/email'],
+            'admin campaigns' => ['/admin/email/campaigns'],
+            'admin campaign create' => ['/admin/email/campaigns/tambah'],
+            'admin seo' => ['/admin/seo'],
+            'admin analytics' => ['/admin/analitik'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('adminPageProvider')]
+    public function test_no_admin_page_ships_an_inline_style_attribute(string $page): void
+    {
+        // Same rationale as the user-page variant below: style-src has no
+        // unsafe-inline, so a rendered style attribute silently kills the
+        // element it styles. The older panel views were never covered by
+        // pageProvider; the email/seo module (Modul 7) added these routes.
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $response = $this->get($page);
+
+        $this->assertSame(200, $response->status(), "{$page} must render.");
+
+        $html = (string) $response->getContent();
+
+        preg_match_all('/\sstyle=("|\')(?:(?!\1).)*\1/', $html, $matches);
+
+        $this->assertSame(
+            [],
+            $matches[0],
+            "{$page} renders inline style attributes, which the CSP blocks: "
+                . implode(' | ', array_slice($matches[0], 0, 5))
+        );
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/<style\b/i',
+            $html,
+            "{$page} renders a <style> block, which the CSP blocks."
+        );
+    }
+
+    #[Test]
+    public function no_view_ships_an_inline_script_or_handler_the_csp_would_block(): void
+    {
+        // Scanned from source rather than from rendered pages, because
+        // pageProvider() only covers the routes it knows about — and the two
+        // most damaging offenders were not on it. The admin role dropdown and
+        // the dashboard month filter both relied on `onchange=`; the CSP
+        // blocked the handler, the browser logged a console error, and the
+        // server kept returning a healthy 200, so the controls silently did
+        // nothing.
+        //
+        // A nonce only whitelists <script> elements. It can never re-enable an
+        // on* attribute, so those have to be replaced with a data-* hook wired
+        // up by a nonce'd script (see initOnChange in public/js/app.js).
+        $offenders = [];
+
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            if (! str_ends_with($file->getFilename(), '.blade.php')) {
+                continue;
+            }
+
+            $contents = file_get_contents($file->getPathname());
+            $relative = str_replace(resource_path('views').DIRECTORY_SEPARATOR, '', $file->getPathname());
+
+            // Inline <script> elements need the per-request nonce. External
+            // src= scripts are covered by script-src 'self' and the SRI test.
+            if (preg_match_all('/<script\b([^>]*)>/i', $contents, $tags, PREG_SET_ORDER)) {
+                foreach ($tags as $tag) {
+                    if (preg_match('/\bsrc\s*=/i', $tag[1])) {
+                        continue;
+                    }
+
+                    if (! str_contains($tag[1], 'nonce=')) {
+                        $offenders[] = $relative.': inline <script> without a nonce';
+                    }
+                }
+            }
+
+            if (preg_match_all('/\son[a-z]+\s*=/i', $contents, $handlers)) {
+                foreach (array_unique($handlers[0]) as $handler) {
+                    $offenders[] = $relative.': inline handler "'.trim($handler).'"';
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            array_values(array_unique($offenders)),
+            "These are blocked by the nonce-based CSP, silently breaking the page:\n"
+                .implode("\n", array_values(array_unique($offenders)))
+        );
+    }
+
     #[Test]
     #[DataProvider('pageProvider')]
     public function test_rendering_a_page_does_not_leak_an_output_buffer(string $page, bool $signedIn): void
@@ -165,44 +269,31 @@ class SecurityHeadersTest extends TestCase
         // fails the suite instead of silently deleting every chart.
         $sources = [
             base_path('public/js/app.js'),
-            base_path('resources/views/admin/dashboard.blade.php'),
+            base_path('public/js/ai-chat.js'),
             base_path('resources/views/pages/dashboard.blade.php'),
+            base_path('resources/views/admin/dashboard.blade.php'),
         ];
 
+        // Chart.js is gone entirely. Its responsive resize wrote canvas.style.*,
+        // which the nonce-only style-src blocks, so every chart logged a CSP
+        // violation and the CDN/SRI hash was a recurring maintenance hazard.
+        // Charts are server-rendered SVG (App\Support\SvgChart) instead, so any
+        // reference reappearing here is a regression to re-block.
         $cdnUrl = 'chart.umd.min.js';
-        $expected = 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4';
 
         $found = [];
 
         foreach ($sources as $file) {
-            $contents = (string) file_get_contents($file);
-
-            if (! str_contains($contents, $cdnUrl)) {
-                continue;
+            if (str_contains((string) file_get_contents($file), $cdnUrl)) {
+                $found[] = basename($file);
             }
-
-            $found[] = basename($file);
-
-            $this->assertStringContainsString(
-                'integrity',
-                $contents,
-                basename($file) . ' loads Chart.js directly without SRI. It must reuse '
-                .'App.loadChartJs() from app.js instead, so there is exactly one URL '
-                .'and one verified hash to maintain.'
-            );
         }
 
-        $this->assertCount(
-            1,
+        $this->assertSame(
+            [],
             $found,
-            'Chart.js must be loaded from exactly one place. Found in: ' . implode(', ', $found)
-        );
-
-        $this->assertStringContainsString(
-            $expected,
-            (string) file_get_contents(base_path('public/js/app.js')),
-            'The Chart.js SRI hash changed. Recompute it against the file the CDN '
-            .'actually serves: curl the URL, then openssl dgst -sha384 -binary <file> | openssl base64 -A'
+            'Chart.js references reappeared in: ' . implode(', ', $found)
+            .' — charts are server-rendered SVG now, never a canvas loaded from a CDN.'
         );
     }
 

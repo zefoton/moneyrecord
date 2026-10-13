@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Contact;
+use App\Support\CategoryTemplates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,10 +30,7 @@ class ManageController extends Controller
     {
         $user = $request->user();
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'type' => ['required', 'in:income,expense'],
-        ], [], ['name' => 'nama kategori']);
+        $data = $this->validateCategory($request);
 
         $exists = Category::query()
             ->where('user_id', $user->id)
@@ -44,11 +42,16 @@ class ManageController extends Controller
             return back()->with('error', 'Kategori "'.$data['name'].'" sudah ada untuk jenis tersebut.');
         }
 
+        $order = (new Category)->nextDisplayOrder($user->id, $data['type']);
+        $palette = CategoryTemplates::paletteAt($data['type'], $order);
+
         Category::create([
             'user_id'       => $user->id,
             'name'          => $data['name'],
             'type'          => $data['type'],
-            'display_order' => (new Category)->nextDisplayOrder($user->id, $data['type']),
+            'icon'          => $data['icon'] ?? $palette['icon'],
+            'color'         => $data['color'] ?? $palette['color'],
+            'display_order' => $order,
         ]);
 
         return back()->with('success', 'Kategori "'.$data['name'].'" ditambahkan.');
@@ -58,10 +61,7 @@ class ManageController extends Controller
     {
         abort_unless($category->user_id === $request->user()->id, 404);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'type' => ['required', 'in:income,expense'],
-        ], [], ['name' => 'nama kategori']);
+        $data = $this->validateCategory($request);
 
         $dupe = Category::query()
             ->where('user_id', $request->user()->id)
@@ -74,9 +74,34 @@ class ManageController extends Controller
             return back()->with('error', 'Sudah ada kategori lain dengan nama itu.');
         }
 
-        $category->update($data);
+        $category->update([
+            'name'  => $data['name'],
+            'type'  => $data['type'],
+            'icon'  => $data['icon'] ?? $category->icon,
+            'color' => $data['color'] ?? $category->color,
+        ]);
 
         return back()->with('success', 'Kategori diperbarui.');
+    }
+
+    /**
+     * @return array{name: string, type: string, icon: ?string, color: ?string}
+     */
+    private function validateCategory(Request $request): array
+    {
+        $validated = $request->validate([
+            'name'  => ['required', 'string', 'max:100'],
+            'type'  => ['required', 'in:income,expense'],
+            'icon'  => ['nullable', 'string', 'max:40'],
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ], [], ['name' => 'nama kategori']);
+
+        return [
+            'name'  => $validated['name'],
+            'type'  => $validated['type'],
+            'icon'  => $validated['icon'] ?? null,
+            'color' => $validated['color'] ?? null,
+        ];
     }
 
     /**

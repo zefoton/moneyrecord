@@ -31,13 +31,48 @@
             </button>
         @endif
 
-        <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-sm">
+        <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-cta">
             <i class="fa-solid fa-plus" aria-hidden="true"></i>
-            <span class="hide-sm">Transaksi</span>
+            <span>Tambah Transaksi</span>
         </a>
 
-        <a href="{{ route('profile') }}" class="header-avatar" aria-label="Profil saya">
-            <span>{{ \Illuminate\Support\Str::of(auth()->user()->nama_lengkap)->substr(0, 1)->upper() }}</span>
-        </a>
+        {{-- User menu: theme (terang/gelap) + logout, asks from the owner's
+             feedback. Opened/closed by initUserMenu in app.js (no inline
+             handlers — CSP). --}}
+        <div class="user-menu" id="user-menu">
+            <button type="button" class="header-avatar" data-user-menu-toggle
+                    aria-haspopup="true" aria-expanded="false" aria-controls="user-menu-panel"
+                    aria-label="Menu akun">
+                <span>{{ \Illuminate\Support\Str::of(auth()->user()->nama_lengkap)->substr(0, 1)->upper() }}</span>
+                <i class="fa-solid fa-chevron-down header-avatar-caret" aria-hidden="true"></i>
+            </button>
+
+            <div class="user-menu-panel" id="user-menu-panel" role="menu" hidden>
+                <p class="user-menu-head">
+                    <strong class="truncate">{{ auth()->user()->nama_lengkap }}</strong>
+                    <span class="text-xs text-muted truncate">{{ auth()->user()->email }}</span>
+                </p>
+                <a role="menuitem" class="user-menu-item" href="{{ route('profile') }}">
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                    Profil
+                </a>
+                <div class="user-menu-item" role="menuitem">
+                    <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                    <span>Tema</span>
+                    <button type="button" class="btn btn-secondary btn-sm user-menu-theme-btn" data-theme-toggle
+                            aria-label="Ganti tema terang/gelap">
+                        <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
+                        <span data-theme-label>Terang</span>
+                    </button>
+                </div>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" role="menuitem" class="user-menu-item user-menu-logout">
+                        <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                        Keluar
+                    </button>
+                </form>
+            </div>
+        </div>
     </div>
 </header>

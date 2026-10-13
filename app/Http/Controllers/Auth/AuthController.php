@@ -7,8 +7,13 @@ use App\Http\Middleware\ThrottleAuth;
 use App\Models\Asset;
 use App\Models\AssetType;
 use App\Models\Category;
+use App\Models\SecurityLog;
 use App\Models\User;
+use App\Services\AttributionService;
+use App\Services\SecurityLogger;
 use App\Services\TurnstileService;
+use App\Support\CategoryTemplates;
+use App\Support\Utm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,16 +32,6 @@ use Illuminate\View\View;
  */
 class AuthController extends Controller
 {
-    /** Categories seeded for every new account (legacy behaviour, kept). */
-    private const DEFAULT_CATEGORIES = [
-        ['Gaji', 'income'],
-        ['Bonus', 'income'],
-        ['Usaha', 'income'],
-        ['Makan & Minum', 'expense'],
-        ['Transportasi', 'expense'],
-        ['Belanja', 'expense'],
-    ];
-
     public function showLogin(): View|RedirectResponse
     {
         return Auth::check()
@@ -44,7 +39,7 @@ class AuthController extends Controller
             : view('auth.login');
     }
 
-    public function login(Request $request, TurnstileService $turnstile): RedirectResponse
+    public function login(Request $request, TurnstileService $turnstile, SecurityLogger $security, AttributionService $attribution): RedirectResponse
     {
         $credentials = $request->validate([
             'username' => ['required', 'string', 'max:191'],
@@ -69,6 +64,31 @@ class AuthController extends Controller
             ->orWhere('email', mb_strtolower($identity))
             ->first();
 
+        // A temporary suspension that has run out unblocks itself here, so the
+        // account can log in again without waiting for a scheduled job.
+        if ($user instanceof User) {
+            $user->releaseExpiredSuspension();
+        }
+
+        // A suspended or banned account never authenticates. The message stays
+        // identical to the unknown-account one below so neither branch leaks
+        // whether the account exists; the security log records the true cause.
+        if ($user instanceof User && $user->isBlocked()) {
+            $request->attributes->set(ThrottleAuth::FAILED_FLAG, true);
+
+            $security->record(
+                SecurityLog::LOGIN_FAILED,
+                $user,
+                'failed',
+                $request->route()?->getName(),
+                ['blocked' => true]
+            );
+
+            throw ValidationException::withMessages([
+                'username' => 'Username/email atau password salah.',
+            ]);
+        }
+
         // Always run the password hash comparison, even for unknown accounts,
         // so response timing does not leak whether the account exists.
         if (! $user || ! Auth::attempt([
@@ -77,6 +97,19 @@ class AuthController extends Controller
         ], $request->boolean('remember'))) {
             $request->attributes->set(ThrottleAuth::FAILED_FLAG, true);
 
+            // Recorded on purpose: repeated failures against one username are
+            // the earliest signal of a brute-force attempt, and the audit
+            // table is useless if only successes are written. For an unknown
+            // account the attempted identity still has to show up, otherwise
+            // the row would be blank — so it falls through to $identity.
+            $security->record(
+                SecurityLog::LOGIN_FAILED,
+                $user ?? $identity,
+                'failed',
+                $request->route()?->getName(),
+                ['attempted' => $identity]
+            );
+
             throw ValidationException::withMessages([
                 'username' => 'Username/email atau password salah.',
             ]);
@@ -84,6 +117,17 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
         $request->session()->put('selected_assets', []);
+
+        // "Terakhir Login" on the admin user directory (Modul 2) reads this.
+        // Stale only: the display uses it verbatim, an impersonated session
+        // must not overwrite it with the admin's login.
+        $user->forceFill(['last_login_at' => now()])->save();
+
+        $security->record(SecurityLog::LOGIN_SUCCEEDED, $user);
+
+        // UTM attribution (FASE 8): a login that carries utm_* parameters
+        // updates only the account's last_touch. First touch survives forever.
+        $attribution->touch($user, Utm::fromRequest($request));
 
         return redirect()->intended(route('dashboard'));
     }
@@ -94,7 +138,7 @@ class AuthController extends Controller
             : view('auth.register');
     }
 
-    public function register(Request $request, TurnstileService $turnstile): RedirectResponse
+    public function register(Request $request, TurnstileService $turnstile, SecurityLogger $security, AttributionService $attribution): RedirectResponse
     {
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'min:3', 'max:50'],
@@ -141,16 +185,32 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        // Registration is the start of the account's security history; without
+        // it the first row for a user is their first login, and a stolen or
+        // bot-created account leaves no earlier trail.
+        $security->record(SecurityLog::LOGIN_SUCCEEDED, $user, 'success', 'register');
+
+        // First-touch attribution is captured at registration.
+        $attribution->touch($user, Utm::fromRequest($request));
+
         return redirect()->route('dashboard')
             ->with('success', 'Selamat datang di Money Record, '.$user->nama_lengkap.'!');
     }
 
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request, SecurityLogger $security): RedirectResponse
     {
+        // Read the user before logging out — after Auth::logout() there is no
+        // one left to attribute the row to.
+        $user = $request->user();
+
         Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if ($user instanceof User) {
+            $security->record(SecurityLog::LOGOUT, $user);
+        }
 
         return redirect()->route('landing');
     }
@@ -169,13 +229,6 @@ class AuthController extends Controller
             'display_order' => 1,
         ]);
 
-        foreach (self::DEFAULT_CATEGORIES as $index => [$name, $type]) {
-            Category::create([
-                'user_id' => $user->id,
-                'name' => $name,
-                'type' => $type,
-                'display_order' => $index + 1,
-            ]);
-        }
+        CategoryTemplates::seedFor($user);
     }
 }

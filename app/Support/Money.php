@@ -16,7 +16,18 @@ final class Money
         $formatted = number_format(abs($value), 0, ',', '.');
         $sign = $value < 0 ? '-' : '';
 
-        return $withPrefix ? "{$sign}Rp {$formatted}" : "{$sign}{$formatted}";
+        if (! $withPrefix) {
+            return "{$sign}{$formatted}";
+        }
+
+        // Modul 3 (1.3.4): the symbol and its position follow the active
+        // currency master setting; default remains "Rp 1.234.567".
+        $currency = CurrencyCatalog::active();
+        $symbol = $currency['symbol'];
+
+        return CurrencyCatalog::symbolBefore()
+            ? "{$sign}{$symbol} {$formatted}"
+            : "{$sign}{$formatted} {$symbol}";
     }
 
     /** Compact form for chart axes: 1_500_000 -> "1,5 jt". */
@@ -62,5 +73,19 @@ final class Money
         }
 
         return max(0.0, min(100.0, round(($value / $total) * 100, 2)));
+    }
+
+    /** Human file size ("1,2 MB") for log and backup listings. */
+    public static function bytes(int|float|null $bytes): string
+    {
+        $value = (float) ($bytes ?? 0);
+
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $i = (int) floor(log(max($value, 1), 1024));
+
+        return match (true) {
+            $i >= 0 && $i < count($units) => round($value / (1024 ** $i), 1).' '.$units[$i],
+            default => number_format($value).' B',
+        };
     }
 }

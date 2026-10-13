@@ -12,6 +12,7 @@
     $utility = [
         ['route' => 'profile',   'label' => 'Profil',        'icon' => 'fa-solid fa-user'],
         ['route' => 'settings.index', 'label' => 'Pengaturan',    'icon' => 'fa-solid fa-gear'],
+        ['route' => 'feedback.create', 'label' => 'Kirim Masukan', 'icon' => 'fa-solid fa-envelope'],
         ['route' => 'help.index', 'label' => 'Bantuan',       'icon' => 'fa-solid fa-circle-question'],
     ];
 @endphp
@@ -70,7 +71,30 @@
         </ul>
     </nav>
 
+    @php
+        $donationWidget = app(\App\Services\DonationService::class)->widget();
+    @endphp
+
     <div class="sidebar-foot">
+        @if ($donationWidget)
+            <div class="donation-widget">
+                <i class="{{ $donationWidget['icon'] }} donation-widget-icon" aria-hidden="true"></i>
+                <strong>{{ $donationWidget['title'] }}</strong>
+                @if ($donationWidget['description'])
+                    <p>{{ $donationWidget['description'] }}</p>
+                @endif
+                <div class="donation-widget-links">
+                    @foreach ($donationWidget['platforms'] as $link)
+                        <a href="{{ $link['url'] }}" target="_blank" rel="noopener"
+                           class="donation-widget-link">
+                            <i class="{{ $link['icon'] }}" aria-hidden="true"></i>
+                            <span>{{ $link['label'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         <a href="{{ route('help.index') }}" class="sidebar-help">
             <i class="fa-solid fa-book" aria-hidden="true"></i>
             <div>

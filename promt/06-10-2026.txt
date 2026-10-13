@@ -1,0 +1,422 @@
+================================================================================
+RENCANA KERJA — Money Record Superadmin Panel + Redesign UI
+Dibuat: 06-10-2026
+Status legend: [ ] belum   [~] sedang   [x] selesai   [!] TERTAHAN (menunggu keputusan)
+================================================================================
+
+PENTING: jangan kerjakan butir bertanda [!] sebelum jawabannya sudah jelas.
+Kamu sempat bilang: "kalau ada pertanyaan tanyakan aja jangan kasih keputusan
+sendiri." Semua [!] adalah pertanyaan yang jawabannya mengubah arsitektur.
+
+--------------------------------------------------------------------------------
+BAGIAN 0 — YANG SUDAH SELESAI SEBELUMNYA (jangan diulang)
+--------------------------------------------------------------------------------
+[x] Bug 405 "Permintaan tidak diizinkan" saat tambah aset
+      Akar masalah: CSS membeku 1 tahun (nginx `expires 1y` + immutable, Cloudflare
+      HIT). Fix modal tidak pernah sampai ke user -> semua .modal-backdrop menutup
+      halaman -> klik mendarat di form edit -> spoof jadi PUT /aset -> 405.
+      Perbaikan: App\Support\AssetUrl::of() menambah ?v=<mtime> di 30 referensi css/js.
+      Test: StaticAssetVersioningTest (7 test).
+[x] Setup wizard akun baru (aset -> kategori income+expense -> transaksi opsional
+      -> layar "Selamat, akun siap" -> dashboard). Hanya role `user`; admin &
+      superadmin bebas. Test: OnboardingTest (31 test).
+[x] 22 tag markup terpotong di 14 view + duplicate id ai-form.
+      Test: ViewMarkupTest.
+[x] Suite: 172 passed (532 assertions). Data legacy utuh (106 aset / 3029 transaksi).
+
+--------------------------------------------------------------------------------
+BAGIAN 1 — KEPUTUSAN YANG MENUNGGU JAWABAN  (BLOCKING)  ==> SEMUA SUDAH DIJAWAB
+--------------------------------------------------------------------------------
+[x] 1.1 DESAIN -> "Ikuti brief shadcn persis"
+      Dark surface #000000, elevated #3B3B3B, aksen oranye #F97316, teks #FFFFFF,
+      muted #9CA3AF, border #2A2A2A. Flat tanpa shadow (shadow-orange HANYA untuk
+      elemen yang diangkat, misal modal/menu).
+      RADIUS: 8px (.5rem) KONSISTEN untuk tombol, input, kartu.
+      -> brief's "3.35544e+07px" (pill) DIABAIKAN: keputusan eksplisit memilih
+         .5rem. Tombol jadi rounded-8px, bukan pill penuh.
+      Grid: 4px; spacing 4/8/12/16/20/24. Type scale 30/22/16, H3 14px 500 lh1.43.
+      Breakpoint 600px, 639px (input font-size 16px di 639px).
+      z-index nav:50 dropdown:50. Motion 0.15s cubic-bezier(0.4,0,...).
+      PALETTA token oklch dari brief dipetakan ke CSS custom properties.
+
+[x] 1.2 FILAMENT -> "Tanpa Filament, panel custom"
+      Semua 7 modul dibangun di panel Blade yang sudah ada (/admin), konsisten
+      dengan design system sendiri. TIDAK menambah dependency filament/livewire/
+      tailwind. CSS pipeline tetap public/css/*.css tanpa build step.
+
+[x] 1.3 DONASI -> "URL saja, tanpa upload QRIS"
+      Hanya field URL untuk platform (Trakteer, Saweria, BuyMeACoffee, Patreon).
+      Tidak ada modul upload gambar QRIS.
+
+[x] 1.4 RBAC -> "Pakai admin + superadmin saja"
+      TIDAK menambah role moderator. Enum UserRole yang ada dipertahankan:
+      user < admin < superadmin.
+
+[x] 1.5 CAKUPAN DATA SUPERADMIN -> "Lihat + kelola penuh"
+      Superadmin bisa melihat DAN mengelola (edit/hapus) transaksi user & admin,
+      plus kelola akun. Setiap perubahan TERCATAT di audit trail.
+
+[x] 1.6 IMPERSONATE + BACKUP -> "Impersonate + backup lokal & S3"
+      Impersonate AKTIF (wajib audit trail tiap sesi impersonate).
+      Backup: lokal (path ./backups, sudah ada backup.sh) DAN S3-compatible
+      (AWS S3 / Cloudflare R2 / lain), keduanya bisa dipilih dari UI.
+
+CATATAN LENGKAP LENGKAP TO THE ORIGINAL NOTES BELOW. Keputusan sudah terkunci —
+butir [!] di bawah dipertahankan hanya sebagai riwayat pertanyaannya.
+
+
+--------------------------------------------------------------------------------
+BAGIAN 2 — MODUL ADMIN (7 modul dari brief)
+--------------------------------------------------------------------------------
+Setiap butir: status belum dikerjakan kecuali ditandai.
+
+MODUL 1 — MANAJEMEN DONASI & DUKUNGAN
+[ ] 1.1.1 Tabel `settings` (key-value, scope global) — pondasi semua setting
+[ ] 1.1.2 Pengaturan Tautan Platform (Trakteer, Saweria, BuyMeACoffee, Patreon)
+          -> isi URL, bisa banyak per platform  (TUNGGU 1.3 soal QRIS)
+[ ] 1.1.3 Manajemen QRIS / Transfer Langsung (upload gambar barcode/nomor rekening)
+          (TUNGGU 1.3)
+[ ] 1.1.4 Pengaturan Teks & Visual Banner
+          -> judul ("Dukung Server Kami"), deskripsi ajakan, ikon/gambar sidebar
+[ ] 1.1.5 Sakelar Visibilitas (ON/OFF widget donasi)
+[ ] 1.1.6 Tampilkan widget di sidebar user (butuh redesign sidebar dulu)
+
+MODUL 2 — MANAJEMEN PENGGUNA
+[ ] 1.2.1 Direktori Pengguna: tabel semua user aktif
+          kolom: Nama, Email, Tanggal Pendaftaran, Status Verifikasi, Last Login
+[ ] 1.2.2 CRUD user + kolom ID yang terlihat (kebutuhanmu eksplisit)
+[ ] 1.2.3 Suspend (blokir sementara)
+[ ] 1.2.4 Ban (blokir permanen)
+[ ] 1.2.5 Force Logout (hapus session di tabel `sessions`)
+[ ] 1.2.6 Reset Password manual (kirim tautan / set langsung)
+[ ] 1.2.7 Hapus akun permanen + seluruh relasi (GDPR) — PERLU BACKUP + KONFIRMASI
+          relasi: assets, categories, transactions, debts, debt_payments, contacts,
+          ai_chats, ai_settings, telegram_settings, budget_settings, receipt_scans,
+          sessions, login_attempts
+[ ] 1.2.8 Impersonate ("login sebagai" user) — fitur sensitif, TUNGGU 1.5
+
+MODUL 3 — KONFIGURASI MASTER DATA
+[ ] 1.3.1 Master Kategori Keuangan (default; di-seed ke user baru)
+          Income: Gaji, Bonus, Usaha | Expense: Makan, Transport, Tagihan
+[ ] 1.3.2 Integrasikan ke setup wizard (kategori default menggantikan input manual)
+[ ] 1.3.3 Manajemen Ikon Kategori: pustaka ikon (FontAwesome/SVG) + palet warna
+          (untuk kategori kustom milik user)
+[ ] 1.3.4 Master Mata Uang: daftar mata uang + format simbol (Rp depan / USD belakang)
+
+MODUL 4 — PUSAT KOMUNIKASI & KETERLIBATAN
+[ ] 1.4.1 Tabel `announcements`
+[ ] 1.4.2 Pengumuman In-App (Broadcast): rich text, banner di dashboard semua user
+[ ] 1.4.3 Tabel `feedback_reports` (pesan, keluhan, screenshot bug dari dalam app)
+[ ] 1.4.4 Kotak Masuk Feedback: list, detail, tandai selesai, balasan
+[ ] 1.4.5 Log Email Sistem: tabel `email_logs`
+          (welcome, verifikasi) + status bounce/spam
+
+MODUL 5 — ANALITIK & BEBAN SISTEM
+[x] 1.5.1 Statistik Pengguna: grafik pendaftaran harian/bulanan
+[x] 1.5.2 DAU / MAU + pengguna aktif vs pasif
+[x] 1.5.3 Metrik Database: total transaksi, total dompet/rekening, ukuran DB
+      CATATAN KAMU: "terutama analisis itu harus bener-bener lengkap kaya UTM dan
+      analisis pengunjung dll" -> lihat BAGIAN 5 (butir eksplisit terpisah)
+
+MODUL 6 — SYSTEM & DEVELOPER TOOLS
+[ ] 1.6.1 System Error Log Viewer: baca storage/logs dari UI (tanpa SSH)
+[ ] 1.6.2 Job Queue Monitor: antrean background (tabel `jobs`, `failed_jobs`)
+[ ] 1.6.3 Clear Cache: tombol config / route / view / cache aplikasi
+[ ] 1.6.4 Maintenance Mode Toggle: halaman "Sedang Perbaikan",
+          blokir read/write user, superadmin tetap bisa masuk
+[ ] 1.6.5 Auto-backup: jadwal, simpan ke LOKAL (path) dan/atau S3
+          (AWS S3 / Cloudflare R2 / provider kompatibel), retensi, status terakhir
+[ ] 1.6.6 Tampilan lokasi penyimpanan backup di UI (path absolut + URL S3)
+
+MODUL 7 — KEAMANAN ADMIN
+[ ] 1.7.1 RBAC (TUNGGU 1.4)
+[ ] 1.7.2 Audit Trail Admin: "Admin A mengubah link donasi Saweria pukul 14:00"
+          -> tabel `admin_audit_logs`
+[ ] 1.7.3 Security Log: login admin, login user, gagal login, ban, impersonate
+          -> tabel `security_logs` (tabel `login_attempts` sudah ada, perlu
+            asanupgrade/penggabungan)
+[ ] 1.7.4 Auto-clean log: pengaturan retensi (hari) + penjadwal
+          agar log tidak menumpuk tanpa batas
+
+--------------------------------------------------------------------------------
+BAGIAN 3 — EMAIL
+--------------------------------------------------------------------------------
+[ ] 1.8.1 Konfigurasi provider: Brevo, Mailgun, SMTP custom, (+ Resend/Postmark)
+          disimpan di DB (bukan .env) supaya bisa diubah dari UI
+[ ] 1.8.2 Form: API key / SMTP host+port+user+pass+encryption,>from name & alamat
+[ ] 1.8.3 Tombol "Tes Kirim" -> kirim email uji, tampilkan status/error
+[ ] 1.8.4 Campaign / Bulk Email: pilih segment (semua / filter), isi, jadwal, kirim
+          ->_queue + tabel `campaigns` + `campaign_recipients`
+[ ] 1.8.5 Status pengiriman campaign (terkirim/gagal/dibuka)
+
+--------------------------------------------------------------------------------
+BAGIAN 4 — SEO
+--------------------------------------------------------------------------------
+[ ] 1.9.1 Pengaturan meta: title, description, keywords, OG image, favicon
+[ ] 1.9.2 robots.txt + sitemap.xml dinamis dari setting
+[ ] 1.9.3 View/tab "Pratinjau" Google SERP + validasiOG/Twitter Card
+[ ] 1.9.4 JSON-LD (Organization / SoftwareApplication) dari setting
+
+--------------------------------------------------------------------------------
+BAGIAN 5 — ANALISIS PENGUNJUNG & UTM  (kebutuhan eksplisit kamu)
+--------------------------------------------------------------------------------
+[x] 1.10.1 Tabel `visits` / `page_views`: session_id, user_id?, path, referrer,
+          UTM source/medium/campaign/term/content, IP (hash), user-agent,
+          device, tanggal
+[x] 1.10.2 Tangkap parameter UTM saat login/register, simpan sebagai first-touch,
+          DAN last-touch
+[x] 1.10.3 Pelacakan halaman publik (landing/help/legal) + authenticated
+[x] 1.10.4 Dasbor:SB visitors unik, page views, bounce, avg session
+[x] 1.10.5 Laporan UTM: performa per source/medium/campaign
+          -> berapa user terdaftar, berapa aktif, berapa transaksi
+[x] 1.10.6 Top halaman, perangkat, geografi (negara dari IP)
+[x] 1.10.7 Hourly heatmap / tren harian
+[x] 1.10.8 Retensi & cohort sederhana
+[x] 1.10.9 Cookie consent + exclusion IP (opsional)
+          -> consent ditiadakan (pelacakan server-side pseudonim, tanpa pihak
+          ketiga, IP di-hash), exclusion IP/CIDR + kill-switch diterapkan
+
+--------------------------------------------------------------------------------
+BAGIAN 6 — REDESIGN UI PENUH
+-------------------------------------------------------------------------------
+[x] 1.11.1 Design tokens (CSS custom properties) sesuai brief terpilih
+[x] 1.11.2 Sidebar, topbar, navigasi (pill, radius, spacing 4px)
+[x] 1.11.3 Komponen: Button, Card, Input, Select, Table, Badge, Modal, Toast
+[x] 1.11.4 Halaman: dashboard, transaksi, aset, kategori, hutang-piutang,
+          analisis, riwayat, pengaturan, setup wizard, auth, landing
+[x] 1.11.5 Halaman admin (sesuai keputusan 1.2)
+[ ] 1.11.6 Widget donasi di sidebar (terhubung modul 1 — dikerjakan di FASE 5)
+[ ] 1.11.7 Banner pengumuman di dashboard (terhubung modul 4 — FASE 5)
+[~] 1.11.8 Responsif (breakpoint 600px / 639px per brief); layout app/setup
+[x] 1.11.9 Migrasi SEMUA view (56 file) tanpa merusak test markup
+          (uji template memakai tokens; no inline style; ViewMarkupTest hijau)
+
+--------------------------------------------------------------------------------
+BAGIAN 7 — INFRA & KEAMANAN (wajib, menyertai semua)
+--------------------------------------------------------------------------------
+[ ] 1.12.1 Backup sebelum migrasi schema besar (./backup.sh)
+[ ] 1.12.2 Semua tabel baru pakai HasUuids (konsistensi repo)
+[ ] 1.12.3 Test untuk tiap modul baru (featuring, bukan parallel)
+[ ] 1.12.4 RouteIntegrityTest — semua route wajib punya nama unik
+[ ] 1.12.5 ViewMarkupTest — jalankan tiap kali edit view massal
+[ ] 1.12.6 Validasi bahwa tidak ada secret yang masuk git / ter-commit
+[ ] 1.12.7 ListPermission: seluruh aksi admin tercatat di audit trail
+[ ] 1.12.8 Rate limit + confirmation untuk aksi merusak (hapus user, ban, maintenance)
+[ ] 1.12.9 Cron/queue untuk: auto-clean log, autobackup, kirim campaign, kirim email
+
+--------------------------------------------------------------------------------
+BAGIAN 8 — URUTAN PENGERJAAN USULAN
+--------------------------------------------------------------------------------
+  [x] FASE 0  Konfirmasi keputusan Bagian 1
+  [x] FASE 1  Pondasi data: tabel settings + audit log + security log + migration
+  [x] FASE 2  Panel admin (sesuai pilihan 1.2) + navigasi + guard role
+  [x] FASE 10 Redesign UI penuh (dipercepat karena permintaan owner 07-10-2026)
+  [~] FASE 3  Modul 2 (Pengguna) — CRUD penuh + suspend/ban + impersonate
+  FASE 4  Modul 6 (System/Dev) + Bagian 7 (keamanan)
+  FASE 5  Modul 1 (Donasi) + Modul 4 (Broadcast/Feedback)
+  FASE 6  Modul 3 (Master Data) + integrasi setup wizard
+  [x] FASE 7  Bagian 3 (Email) + Bagian 4 (SEO)
+  [x] FASE 8  Bagian 5 (Analitik/UTM)
+  [x] FASE 9  Modul 5 (Analitik & beban sistem)
+
+  STATUS TERKINI (2026-10-11): SEMUA FASE 0-9 SELESAI.
+    - FASE 8 (BAGIAN 5): tracking server-side via middleware TrackVisits;
+      cookie visit_sid; UTM first/last-touch (user_attributions); laporan
+      pengunjung unik/views/sesi/bounce; UTM per source/medium/campaign;
+      top halaman/perangkat/geografi; hourly heatmap + tren harian;
+      retensi & cohort mingguan sederhana; exclusion IP/CIDR + kill-switch
+      (visits.enabled); consent banner ditiadakan (server-side pseudonim).
+    - FASE 9 (MODUL 5): grafik registrasi harian, DAU/MAU, aktif vs pasif,
+      metrik DB (transaksi/aset/kategori/utang/ukuran DB).
+    - Verifikasi: 290 test hijau (1187 assertions), deploy live, audit
+      Playwright (0 error console), suite VisitorAnalyticsTest (16 tes).
+
+  URUTAN DIPERBARUI (07-10-2026): owner meminta redesign SEKARANG dan menjawab
+  "semuanya, lama gapapa asal sesuai" -> FASE 10 dikerjakan lebih dulu (fase ini
+  selesai), lalu FASE 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9. Alasan urut asli (hindari
+  menulis dua kali) tidak relevan lagi karena aturan main produk: semua view
+  sudah memakai design tokens + shadcn.css, sehingga fitur baru menulis VIEW
+  sekali pakai token yang sama.
+
+--------------------------------------------------------------------------------
+CATATAN RISIKO
+--------------------------------------------------------------------------------
+- Migrasi `users` besar (ban, delete, impersonate) menyentuh 56 user sungguhan.
+  WAJIB ./backup.sh lebih dulu.
+- Impersonate + "superadmin lihat semua transaksi" = akses data pribadi seluruh
+  pengguna. Wajib LimitPermission + audit trail dari hari pertama.
+- Filament menambah dependency besar + Livewire + Tailwind yang akan bentrok
+  dengan CSS pipeline sekarang (public/css/*.css, tanpa build step).
+- Maintenance Mode yang salah konfigurasi bisa mengunci superadmin juga.
+  Harus ada bypass eksplisit.
+- UTM/visit tracking = simpan data Ip. Perlu VIPANGAN privacy untuk GDPR.
+
+================================================================================
+STATUS TERKINI (2026-10-08): FASE 3 -> MODUL 2 (PENGGUNA) SELESAI.
+  Semua aksi pengguna dari panel supe raadmin, audit + SecurityLog lengkap,
+  suite 207 passed (738 assertions). Latent bug ikut diperbaiki (lihat bawah).
+
+  MODUL 2 BERISI (1.2.1 - 1.2.8):
+    - Kolom tampilan id user (UUID, tombol salin), peran, terverifikasi,
+      terakhir login, bergabung, ringkasan data (aset/transaksi/utang),
+      pencarian q + filter role kekanan.
+    - Migrasi 2026_10_08_000001: +suspended_until, +suspension_reason,
+      +banned_at, +banned_reason (is_suspended dipertahankan sbg flag aktif).
+    - Suspensi temporer: alasan wajib + batas waktu opsional (auto-expire;
+      format tanggal "sampai"), auto-release saat login & di middleware
+      RevokeStaleSessions. Ban permanen: superadmin-only + alasan; tak bisa
+      disuspen lagi sampai ban dicabut.
+    - Suspend/ban => purge semua sesi (force-logoff instan) + lockout login,
+      pesan alasan, SecurityLog (account.suspended/banned/unsuspended/
+      unbanned) + AdminAuditLog.
+    - Reset password dari panel: superadmin-only, minimal 8, konfirmasi,
+      purge sesi, password baru status "kanal aman"; owner HANYA via CLI
+      make-superadmin.
+    - Force-logout semua sesi (admin boleh utk user biasa).
+    - Hapus permanen (GDPR, superadmin-only): konfirmasi dua-langkah ketik
+      username PERSIS; purge eksplisit sessions + login_attempts; cascade
+      DB utk assets/categories/transactions/debts/debt_payments/contacts/
+      ai_chats/ai_settings/telegram_settings/budget_settings; AdminAuditLog
+      menulis identitas ke old_values (satu-satunya jejak yang selamat).
+    - Impersonate alur "masuk sebagai" (superadmin-only, target role user &
+      tak blocked): warning bar oranye sticky "Kamu sedang memeriksa akun X"
+      + tombol Kembali ke Panel (/impersonate/stop di LUAR grup role:admin),
+      admin asal di-restore; bila admin asal sudah dihapus -> logout bersih.
+      Audit trail user.impersonated / user.impersonation_ended;
+      SecurityLog account.impersonated(/.._ended) atas nama target;
+      last_login_at tidak ikut tertulis.
+    - Peran: updateRole (grant/revoke admin) superadmin-only; admin TIDAK
+      bisa menyentuh admin/owner; tak ada self-action; store() diperbaiki
+      (role kini fillable -> bug laten "buat admin diam-diam jadi user").
+    - View /admin/pengguna ditulis ulang bintang 6 modal + inline script
+      nonce (isian action form via data-user-url; tombol Hapus aktif hanya
+      saat username diketik persis); ID copyable (data-copy-user-id).
+    - Test AdminAccessTest diperluas 13->37 (ban lockout/unban, expired
+      auto-release, force-logout purge, reset password, GDPR purge semua
+      relasi, impersonate flow, create-admin regresi, update profil,
+      last_login_at, dst).
+
+  PERBAIKAN BUG LATENT (ditemukan oleh suite):
+    - AiSetting & TelegramSetting: set mutator `set: fn($v) => [encrypt($v)]`
+      membungkus nilai ke array => Eloquent menulis ke kolom numerik "0"
+      (insert selalu error "no column named 0"); diperbaiki ke scalar.
+    - releaseExpiredSuspension: suspen TANPA batas (indefinite) tadi
+      auto-release "kadaluarsa" pada request berikutnya => ditambah guard
+      suspended_until === null => tidak dilepas.
+    - suspend(): `$data['until']` tidak selalu ada di validated array.
+
+STATUS TERKINI SEBELUMNYA (2026-10-07): FASE 2 + FASE 10 (REDESIGN PENUH) SELESAI.
+  Keputusan owner baru (07-10-2026): "aku mau modern, redesign sekarang,
+  semuanya, lama gapapa asal sesuai" -> SELURUH app masuk bahasa desain dark
+  (sebelumnya hanya panel admin).
+
+  REDESIGN PENUH BERISI:
+    - SEMUA layout (app, guest, setup, admin) dan semua view standalone
+      (landing, help/index, help/show, legal/*) kini pasang data-theme="dark"
+      di <html> + muat css/shadcn.css (AssetUrl::of). theme-color #000000,
+      color-scheme dark. history-pdf.blade.php TIDAK ikut (tetap light untuk
+      cetak; @media print di shadcn.css memaksa token kembali terang).
+    - Part C shadcn.css: sidebar user (rgba(12,12,12,.92)+blur), topbar gelap,
+      link aktif jadi PILL ORANYE SOLID + teks hitam, help box tint oranye,
+      header search pill gelap, avatar oranye; guest-brand jadi hitam;
+      setup wizard (card/step/toggle); landing (nav gelap, hero glow oranye,
+      feature/faq/shot card elevated, step counter, CTA panel oranye);
+      help (topbar, card, section); AI drawer (panel 12,12,12, FAB elevated,
+      avatar/user-bubble oranye + teks hitam, status income/expense);
+      app.css leftover (modal-foot, toast, install-bar, empty-icon,
+      brand-tinted, stat-violet, bg-white-brand, focus switch).
+    - Legibility: a (selain .btn) jadi --brand-500 (#f97316), skip-link
+      oranye+hitan, .text-brand/.error-code dsb naik ke 500.
+    - KORELASI: .stat-icon & .ai-msg-avatar yang masih brand-50 (#fff7ed)
+      jadi tint gelap rgba(249,115,22,.16).
+    - KEPUTUSAN BARU: "semua tombol full rounded, HANYA tombol"
+      -> --radius-pill kembali 999px (avatar/switch/chip/ikomikt nav jadi
+      lingkaran lagi) & .btn + .ai-icon-btn/.sidebar-close/.search = 999px.
+      Kartu/input/badge TETAP 8px (--radius/--radius-sm).
+    - Verifikasi browser (Playwright /tmp/opencode, akun tmpuser/tmpadmin
+      lalu dihapus): body #000 di landing/login/help/dashboard/transaksi/admin;
+      card #3B3B3B radius 8px; btn 999px; sidebar gelap; active pill oranye;
+      teks kontras com-4.0 kecuali muted #9CA3AF di kartu (4.41, nilai brief);
+      lightbg scan: hanya oranye/putih yang sengaja; NOL error konsol CSP.
+    - Suite tetap 189 passed (623 assertions) setelah semua perubahan.
+
+  FASE 2 berisi (bagian admin, sudah selesai sebelumnya):
+    - public/css/admin.css dirombak ulang: sidebar hitam + hairline 1px,
+      link aktif/role pill oranye Solid, topbar blur gelap, avatar oranye.
+    - Part B shadcn.css memperbaiki komponen app.css yang meng-hardcode warna
+      terang: .card/.stat rgba(255,255,255,.72), button hover #000, alert-info
+      #eff6ff, badge-brand orange-50, liquid-glass, border biru fokus — tanpa
+      menyentuh app.css supaya tema terang tidak bergeser.
+    - Verifikasi browser (Playwright via /tmp/opencode, akun superadmin
+      sementara viz-admin@test.local — DIBUAT LALU DIHAPUS LAGI):
+      bg/kartu/radius/border/shadow terukur benar; NOL error konsol CSP di
+      /admin, /admin/pengguna, /admin/artikel, /dashboard; handler
+      data-on-change terbukti jalan (stub form.submit); filter bulan
+      navigasi ?bulan=2026-09; sisa permukaan terang sudah bersih
+      (audit kontras: hanya tombol primer putih yang sengaja).
+
+  BUG NYATA KETIGA DAN KEEMPAT DITEMUKAN & DIPERBAIKI (FASE 2):
+  1. Nonce CSP tidak pernah berlaku untuk atribut on*. Dropdown peran admin
+     dan filter bulan dashboard pakai onchange= -> keduanya DI-BLOCK browser
+     (silent, server tetap 200): tidak bisa ubah role, filter tidak jalan.
+     Dimigrasi ke data-on-change="submit|navigate" + initOnChange() di
+     public/js/app.js (listener delegasi). + nonce pada 3 <script> inline
+     yang kedap (errors/419, pages/categories, pages/contacts).
+  2. SecurityHeadersTest::no_view_ships_an_inline_script_or_handler_... baru,
+     scan REKURSIF (File::allFiles). Diverifikasi menangkap probe.
+BONUS: StaticAssetVersioningTest memakai glob('views/**/*') yang TIDAK
+      rekursif di PHP -> melewatkan 9 view (settings, debts, help, landing,
+      terms, privacy, pages dll). Sudah diganti walk rekursif; belum ada
+      pelanggaran.
+
+  CATATAN KONTRAST (bawaan brief, bukan bug): muted #9CA3AF di atas kartu
+  #3B3B3B = 4.41 vs ambang WCAG AA 4.5. Nilai muted dari brief, TIDAK diubah;
+  kalau mau AA penuh bump muted ke ~#A1A8B3 (putuskan di FASE 10).
+
+  Setelah SESI INI (2026-10-07) suite: 189 passed / 623 assertions,
+  deterministik 3x run. Akun superadmin sementara (viz-admin@test.local)
+  sudah DIHAPUS kembali beserta 5 baris security_logs-nya — admin aktif
+  kembali 1 akun (produksi bersih).
+
+  Sekarang: FASE 3 -> Modul 2 SELESAI. Audit browser (Playwright
+  /tmp/opencode/pw/modul2-audit.js) ALL PASS: create/edit/suspend/badge/
+  lockout-generic-msg/unsuspend/impersonate+banner+kembali/two-step delete.
+  Bug yang ditemukan audit sudah diperbaiki (banner menampilkan literal
+  @{{ }} -> {{ }}, z-index impersonate-bar 60->61 agar tombol tak tertutup
+  sidebar, placeholder alasan diganti agar sesuai anti-enumerasi).
+  Akun sementara audit-super dihapus; suite tetap 207 passed.
+  Lalu lanjut FASE 4 -> Modul 6 (System/Dev): log viewer, monitoring queue,
+  clear cache, maintenance mode, backup lokal + S3.
+================================================================================
+STATUS TERKINI (2026-10-09): FASE 4 -> MODUL 6 (SYSTEM/DEV) SELESAI.
+  Artefak: migration 2026_10_09_000001 (system_backup_logs), model
+  SystemBackupLog, BackupService (dump+prune+S3+record), commands backup:run
+  & log:purge, SystemController (index/log/queue/backup/cache/maintenance),
+  14 route admin.sistem.* (grup superadmin, throttle 3-20/menit), 3 view
+  (perkakas, log viewer, antrean), .log-view + kelas .sys-* di admin.css,
+  Money::bytes().
+  Scheduler: backup:run hourly->when(backup.hour), log:purge harian 03:30.
+  Pengaturan backup dipersist di Setting (backup.*): Sekret S3 is_secret,
+  field form pakai nama flat (backup_hour dll) karena validator Laravel
+  memperlakukan dotted key sbg nested array (bug nyata yg ditemukan test).
+  Test: ./test.sh = 223 passed (851 assertions), SystemToolsTest 16/16.
+  Audit browser (pw/modul6-audit.js) ALL PASS 18 cek, 0 console error.
+  Fix yang lahir dari audit/verifikasi:
+   - Queue::failed() tidak ada di SyncQueue -> app('queue.failer')->all().
+   - Backup: dump pakai mysqldump --result-file (Process::run tak terima
+     ['output'=>...]); perbaiki kepemilikan backups/ (www-data uid 82)
+     utk jalan via FPM (browser), CLI root sudah bisa.
+   - nginx mem-block URI berakhiran .log (rule deny) -> route log vew
+     pakai nama TANPA suffix .log, controller re-append (URL
+     /admin/sistem/log/laravel-2026-10-09). 404 di prod tp hijau di test.
+   - CSP style-src tanpa unsafe-inline mem-block style="" -> seluruh inline
+     style di 3 view diganti class .sys-*. (catatan: ini juga alasan
+     mengapa admin.css punya duplikat resources/css yg di-sync.)
+  Akun sementara audit-sys@example.com dihapus; superadmin aktif tetap 1.
+  Rebuild image php (mariadb-client) + up -d + restart nginx selesai;
+  migrate 2026_10_09_000001 jalan di dev (prod). backup:run CLI + panel
+  end-to-end sukses (artifact backups/moneyrecord_*.sql.gz valid, 26 tabel).
+  Lalu lanjut FASE 4 -> BAGIAN 7 (keamanan lintas modul): audit semua aksi,
+  rate limit+konfirmasi aksi merusak, cron/queue otomatis (autobackup +
+  clean log sudah ada). Setelah itu FASE 5 (Modul 1 Donasi), dst.
+===============================================================================

@@ -35,6 +35,14 @@ class User extends Authenticatable
         'email',
         'no_tlpn',
         'password',
+        'role',
+        // Blocking state (Modul 2). is_suspended is the persisted "blocked now"
+        // flag; the reason/until columns explain the block.
+        'is_suspended',
+        'suspension_reason',
+        'suspended_until',
+        'banned_at',
+        'banned_reason',
     ];
 
     /**
@@ -56,6 +64,9 @@ class User extends Authenticatable
             'role' => UserRole::class,
             'is_suspended' => 'boolean',
             'last_login_at' => 'datetime',
+            'suspended_until' => 'datetime',
+            'banned_at' => 'datetime',
+            'onboarding_completed_at' => 'datetime',
         ];
     }
 
@@ -88,6 +99,86 @@ class User extends Authenticatable
     public function isOwner(): bool
     {
         return $this->isSuperAdmin();
+    }
+
+    // --------------------------------------------------------------- blocking
+
+    /**
+     * Temporary block: an admin set is_suspended with a reason, and either no
+     * expiry (indefinite) or an expiry still in the future. A suspension whose
+     * until-date has passed is no longer a suspension.
+     */
+    public function isSuspended(): bool
+    {
+        if ($this->banned_at !== null) {
+            return false;
+        }
+
+        if (! $this->is_suspended) {
+            return false;
+        }
+
+        return $this->suspended_until === null || $this->suspended_until->isFuture();
+    }
+
+    /** Permanent block. Only a superadmin can lift it. */
+    public function isBanned(): bool
+    {
+        return $this->banned_at !== null;
+    }
+
+    /** Suspended or banned — the superset any guard must check. */
+    public function isBlocked(): bool
+    {
+        return $this->isBanned() || $this->isSuspended();
+    }
+
+    /**
+     * Text shown to the account on a blocked login attempt. Defaults to a
+     * plain "disabled" so an old row with only is_suspended set still reads
+     * sensibly.
+     */
+    public function blockMessage(): string
+    {
+        if ($this->isBanned() || $this->banned_reason) {
+            return (string) ($this->banned_reason ?: 'Akun kamu diblokir secara permanen.');
+        }
+
+        if ($this->suspension_reason) {
+            return (string) $this->suspension_reason;
+        }
+
+        return 'Akun kamu sedang dinonaktifkan.';
+    }
+
+    /**
+     * Clear a suspension that has already run out. Returns true when a block
+     * was actually lifted, so callers can log the release once rather than on
+     * every request.
+     */
+    public function releaseExpiredSuspension(): bool
+    {
+        if ($this->banned_at !== null || ! $this->is_suspended) {
+            return false;
+        }
+
+        // No expiry at all — the suspension is indefinite and stays until an
+        // admin lifts it.
+        if ($this->suspended_until === null) {
+            return false;
+        }
+
+        if ($this->suspended_until->isFuture()) {
+            return false;
+        }
+
+        $this->forceFill([
+            'is_suspended' => false,
+            'suspension_reason' => null,
+            'suspended_until' => null,
+        ])->save();
+
+        return true;
     }
 
     public function articles()
@@ -164,5 +255,25 @@ class User extends Authenticatable
         $selected = session('selected_assets', []);
 
         return is_array($selected) && $selected !== [];
+    }
+
+    // ------------------------------------------------------------- onboarding
+
+    /**
+     * Whether this account still owes the setup wizard.
+     *
+     * Only regular users go through it. Admins land on their panel and the
+     * superadmin owner account is purely administrative, so forcing either of
+     * them to create an asset would be wrong.
+     */
+    public function needsOnboarding(): bool
+    {
+        return $this->roleEnum() === UserRole::User
+            && $this->onboarding_completed_at === null;
+    }
+
+    public function markOnboardingComplete(): void
+    {
+        $this->forceFill(['onboarding_completed_at' => now()])->save();
     }
 }

@@ -1,59 +1,73 @@
-/* Admin panel — deliberately visually distinct from the user-facing app. */
+/* Admin panel — the first surface to adopt the dark shadcn brief.
+ *
+ * Colours come from tokens only: nothing here hardcodes a hex except the
+ * accent-on-black text colour, which is always #000. The dark values are
+ * supplied by shadcn.css under [data-theme="dark"], so this file would also
+ * render sensibly if the theme were removed.
+ *
+ * Shape follows the brief's explicit override of the pill radius: navigation,
+ * buttons, inputs and cards all converge on --radius (8px).
+ */
 
-.admin-shell { display: flex; min-height: 100vh; background: var(--bg); }
+.admin-shell { display: flex; min-height: 100vh; background: var(--bg); color: var(--text); }
 
 /* --- sidebar --- */
-/* Graphite, matching the auth brand panel: the admin area stays visually
-   distinct from the light glass user app without shouting in brand colour. */
+/* Sits on the canvas rather than on an elevated fill, separated by a hairline:
+   on a black page a grey rail competes with the content cards, and the brief
+   keeps elevation reserved for things that actually lift. */
 .admin-side {
     position: fixed; inset-block: 0; inset-inline-start: 0;
-    width: 250px; z-index: 60;
+    width: 250px; z-index: 50;
     display: flex; flex-direction: column;
-    background: var(--graphite);
-    color: #fff;
+    background: var(--bg);
+    border-inline-end: 1px solid var(--border);
+    color: var(--text);
     overflow-y: auto;
 }
 
 .admin-brand {
-    display: flex; align-items: center; gap: 10px;
-    padding: 18px 20px;
-    color: #fff;
+    display: flex; align-items: center; gap: 12px;
+    padding: 20px;
+    color: var(--text);
 }
-.admin-brand:hover { color: #fff; opacity: .9; }
-.admin-brand img { object-fit: contain; }
+.admin-brand:hover { color: var(--text); }
+.admin-brand img { object-fit: contain; border-radius: var(--radius); }
 .admin-brand strong {
-    display: block; font-size: .95rem; font-weight: 500;
+    display: block; font-size: 15px; font-weight: 500;
     font-family: 'Inter Tight', 'Space Grotesk', 'Inter', sans-serif;
 }
-.admin-brand span { font-size: .72rem; color: rgba(255,255,255,.5); }
+.admin-brand span { font-size: 12px; color: var(--text-muted); }
 
-.admin-nav { flex: 1 1 auto; padding: 10px 14px 16px; }
+.admin-nav { flex: 1 1 auto; padding: 8px 12px 16px; }
 .admin-nav-title {
-    padding: 18px 12px 8px;
-    font-size: .68rem; font-weight: 500; text-transform: uppercase;
-    letter-spacing: .12em; color: rgba(255,255,255,.38);
+    padding: 20px 12px 8px;
+    font-size: 11px; font-weight: 500; text-transform: uppercase;
+    letter-spacing: .12em; color: var(--text-subtle);
 }
 
-/* Same pill shape as the user app's navigation, on the dark rail. */
 .admin-link {
-    display: flex; align-items: center; gap: 11px;
-    padding: 10px 16px; margin-bottom: 2px;
-    border-radius: var(--radius-pill);
-    color: rgba(255,255,255,.7);
-    font-size: .89rem; font-weight: 500;
-    transition: background-color .16s var(--ease), color .16s var(--ease);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; margin-bottom: 4px;
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 14px; font-weight: 500;
+    transition: background-color var(--motion, .15s var(--ease)),
+                color var(--motion, .15s var(--ease));
 }
-.admin-link i { width: 18px; text-align: center; font-size: .9rem; }
-.admin-link:hover { background: rgba(255,255,255,.1); color: #fff; }
-.admin-link.is-active { background: #fff; color: var(--graphite); font-weight: 500; }
+.admin-link i { width: 18px; text-align: center; font-size: 14px; }
+.admin-link:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
+/* The active row is the one place the accent is allowed to fill: it is the
+   panel's "you are here", and a single orange marker reads instantly. */
+.admin-link.is-active { background: var(--brand-500); color: #000000; font-weight: 500; }
 
-.admin-side-foot { padding: 12px 14px 16px; }
+.admin-side-foot { padding: 12px; border-top: 1px solid var(--border); }
 .admin-back {
-    display: flex; align-items: center; gap: 10px;
-    padding: 10px 16px; border-radius: var(--radius-pill);
-    color: rgba(255,255,255,.7); font-size: .87rem; font-weight: 500;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: var(--radius);
+    color: var(--text-muted); font-size: 14px; font-weight: 500;
+    transition: background-color var(--motion, .15s var(--ease));
 }
-.admin-back:hover { background: rgba(255,255,255,.1); color: #fff; }
+.admin-back:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
 
 /* --- main --- */
 .admin-main {
@@ -65,57 +79,229 @@
 .admin-topbar {
     position: sticky; top: 0; z-index: 40;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    height: 60px; padding: 0 22px;
-    background: rgba(255,255,255,.72);
-    -webkit-backdrop-filter: blur(14px) saturate(170%);
-    backdrop-filter: blur(14px) saturate(170%);
-    border-bottom: 1px solid var(--mist);
+    min-height: 60px; padding: 0 24px;
+    background: rgba(0, 0, 0, .72);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    border-bottom: 1px solid var(--border);
 }
 .admin-title {
     font-family: 'Inter Tight', 'Space Grotesk', 'Inter', sans-serif;
-    font-size: 1.15rem; font-weight: 400; letter-spacing: -.02em;
+    font-size: 22px; font-weight: 500; letter-spacing: -.02em;
 }
 
 .admin-avatar {
     width: 36px; height: 36px;
     display: grid; place-items: center;
-    border-radius: var(--radius-pill);
-    background: var(--graphite);
-    color: #fff; font-weight: 500;
+    border-radius: var(--radius);
+    background: var(--brand-500);
+    color: #000000; font-weight: 500;
 }
 
-.admin-body { flex: 1 1 auto; padding: 24px; max-width: 1400px; }
+.admin-body { flex: 1 1 auto; padding: 24px; width: 100%; max-width: 1400px; }
 
 /* --- small helpers --- */
 .admin-kpi { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 
 .admin-chart { position: relative; height: 240px; }
 
-.admin-table-user {
-    display: flex; align-items: center; gap: 10px;
-}
-.admin-table-user .admin-avatar { width: 32px; height: 32px; font-size: .82rem; }
+.admin-table-user { display: flex; align-items: center; gap: 12px; }
+.admin-table-user .admin-avatar { width: 32px; height: 32px; font-size: 13px; }
 
+/* Role pills stay inside the brief's palette: a neutral fill for the least
+   privileged role, an accent wash for admin, and a solid accent for the owner
+   so the one irreversible account is unmistakable. */
 .role-pill {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 3px 10px; border-radius: var(--radius-sm);
-    font-size: .73rem; font-weight: 500;
+    padding: 3px 10px; border-radius: var(--radius);
+    font-size: 12px; font-weight: 500;
 }
-.role-user       { background: var(--fog); color: var(--steel); }
-.role-admin      { background: var(--brand-50); color: var(--brand-700); }
-.role-superadmin { background: var(--brand-100); color: var(--brand-800); }
+.role-user       { background: rgba(255, 255, 255, .08); color: var(--text-muted); }
+.role-admin      { background: rgba(249, 115, 22, .15); color: var(--brand-400); }
+.role-superadmin { background: var(--brand-500); color: #000000; }
 
 .owner-lock {
     display: inline-flex; align-items: center; gap: 4px;
-    font-size: .7rem; color: var(--text-subtle);
+    font-size: 12px; color: var(--text-subtle);
 }
 
+/* Modul 6 — monospace log viewer */
+.log-view {
+    margin: 0;
+    padding: 14px;
+    background: var(--bg, #000);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, .5rem);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: .78rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 68vh;
+    overflow: auto;
+}
+
+/* ---------- Modul 6 scoped utilities (CSP forbids inline style=) ---------- */
+.sys-schedule-grid { display: grid; grid-template-columns: minmax(0, 140px) 1fr; gap: 10px; }
+.sys-log-layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: start; }
+.sys-log-filelist { max-height: 520px; overflow: auto; }
+.sys-log-selected { border-inline-start: 3px solid var(--brand-500); }
+.sys-log-meta { font-size: .78rem; }
+.sys-tight { gap: 8px; align-items: center; }
+.sys-label-inline { margin: 0; }
+.sys-auto-width { width: auto; }
+.sys-nowrap-cell { white-space: nowrap; }
+.sys-break-cell { max-width: 320px; word-break: break-all; }
+.sys-break-cell-narrow { max-width: 260px; word-break: break-all; }
+.sys-pad-inline-0 { padding-inline: 0; }
+.sys-stack { flex-direction: column; gap: 16px; min-width: 0; }
+.sys-right { text-align: right; }
+.sys-ms-auto { margin-inline-start: auto; }
+.sys-hr-dim { border-color: var(--border); opacity: .6; }
+.sys-subhead { font-size: .85rem; }
+
 @media (max-width: 900px) {
-    .admin-side { position: static; width: 100%; flex-direction: row; flex-wrap: wrap; }
-    .admin-side { position: sticky; top: 0; }
-    .admin-nav { display: flex; gap: 6px; padding: 10px; overflow-x: auto; }
+    .admin-side { position: sticky; top: 0; inset-inline-end: 0; width: 100%; flex-direction: row; flex-wrap: wrap; border-inline-end: none; border-bottom: 1px solid var(--border); }
+    .admin-brand { padding: 14px 16px; }
+    .admin-nav { display: flex; gap: 6px; padding: 8px; overflow-x: auto; }
     .admin-nav-title { display: none; }
     .admin-link { white-space: nowrap; margin: 0; }
+    .admin-side-foot { display: none; }
     .admin-main { margin-inline-start: 0; }
     .admin-body { padding: 16px; }
+}
+
+/* Modul 1 — donation platform rows (admin) */
+.platform-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 180px) 1fr 180px auto;
+    gap: 10px;
+    margin-block-end: 10px;
+    align-items: center;
+}
+.donation-widget.demo {
+    max-width: 320px;
+    margin-block-end: 0;
+}
+@media (max-width: 900px) {
+    .platform-row { grid-template-columns: 1fr; }
+}
+
+/* Modul 4 — shared admin tweaks */
+.sys-justify-end { justify-content: flex-end; }
+.py-4 { padding-block: 16px; }
+
+/* Modul 4 — announcements + feedback inbox */
+.sys-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: .75rem; color: var(--text-muted);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.sys-message-clip { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sys-body-text { white-space: pre-wrap; line-height: 1.65; }
+.sys-reply-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand-500);
+  padding: 12px 14px; border-radius: 8px;
+  white-space: pre-wrap; line-height: 1.6;
+  margin-bottom: 10px;
+}
+.sys-shot { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+.sys-feedback-grid { align-items: start; }
+.sys-feedback-filter-body { padding: 14px 20px; }
+.sys-filter-row { gap: 12px; align-items: end; flex-wrap: wrap; }
+.sys-filter-grow { flex: 1 1 240px; }
+.sys-filter-stat { flex: 0 0 180px; }
+.sys-filter-btn { margin-bottom: 1px; }
+.text-danger { color: var(--expense); }
+.items-start { align-items: flex-start; }
+.sys-nowrap-cell { white-space: nowrap; }
+.admin-nav-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--brand-500); flex: 0 0 auto;
+}
+.sys-dl { display: grid; gap: 10px; margin: 0; }
+.sys-dl-row { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.sys-dl-row dt { font-size: .78rem; color: var(--text-muted); }
+.sys-dl-row dd { margin: 0; font-weight: 500; word-break: break-word; }
+.serp-preview { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; }
+.serp-url { color: #0B57D0; font-size: .8rem; order: 1; }
+.serp-title { color: #1558B0; font-size: 1.1rem; font-weight: 600; order: 2; }
+.serp-desc { color: #4D5156; font-size: .85rem; line-height: 1.5; order: 3; margin: 0; }
+.serp-social { margin-top: 16px; }
+.serp-social-card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; max-width: 420px; }
+.serp-social-body { padding: 10px 12px; display: grid; gap: 4px; background: var(--surface); }
+.serp-social-site { color: var(--text-muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; }
+.serp-social-title { color: #1558B0; font-size: .95rem; font-weight: 600; }
+.serp-social-desc { color: #4D5156; font-size: .8rem; line-height: 1.45; margin: 0; }
+.sys-ms-auto { margin-inline-start: auto; }
+
+/* --- analytics (BAGIAN 5 + Modul 5) server-rendered SVG lists/charts --- */
+.vis-heat {
+  display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px;
+  margin-bottom: 10px;
+}
+.vis-heat-cell { aspect-ratio: 1; border-radius: 3px; background: var(--border); }
+.vis-heat-1 { background: #7C2D12; }
+.vis-heat-2 { background: #C2410C; }
+.vis-heat-3 { background: #F97316; }
+.vis-heat-4 { background: #FDBA74; }
+
+/* --- logical log viewer (2026-10-11): parsed entries, not a raw wall ------ */
+.sys-log-filters { padding-block: 0; }
+.sys-log-levels { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.sys-log-level {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--text-muted);
+    font-size: .76rem; text-decoration: none;
+}
+.sys-log-level:hover { color: var(--text); border-color: var(--border-strong); }
+.sys-log-level.is-active { background: var(--graphite); color: var(--bg); border-color: var(--graphite); font-weight: 600; }
+.sys-log-count { font-weight: 600; opacity: .85; }
+.sys-log-level-warning.is-active { background: var(--warning); color: #000; border-color: var(--warning); }
+.sys-log-level-error.is-active, .sys-log-level-critical.is-active, .sys-log-level-alert.is-active { background: var(--expense); color: #000; border-color: var(--expense); }
+
+.sys-log-search { position: relative; margin-bottom: 14px; }
+.sys-log-search .input { width: 100%; padding-inline-start: 36px; }
+.sys-log-search .header-search-icon { inset-inline-start: 12px; top: 50%; transform: translateY(-50%); position: absolute; color: var(--text-subtle); font-size: .8rem; pointer-events: none; }
+
+.sys-log-entries { display: grid; gap: 8px; }
+.sys-log-entry {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); overflow: hidden;
+}
+.sys-log-entry.sys-log-alert, .sys-log-entry.sys-log-critical, .sys-log-entry.sys-log-error { border-inline-start: 4px solid var(--expense); }
+.sys-log-entry.sys-log-warning { border-inline-start: 4px solid var(--warning); }
+.sys-log-entry.sys-log-notice, .sys-log-entry.sys-log-info { border-inline-start: 4px solid var(--brand-500); }
+.sys-log-entry.sys-log-debug { border-inline-start: 4px solid var(--border-strong); }
+
+.sys-log-entry summary {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; cursor: pointer; list-style: none;
+}
+.sys-log-entry summary::-webkit-details-marker { display: none; }
+.sys-log-entry summary::before {
+    content: '\f054'; font-family: 'Font Awesome 6 Free'; font-weight: 900;
+    font-size: .62rem; color: var(--text-subtle);
+    transition: transform .15s var(--ease);
+}
+.sys-log-entry[open] summary::before { transform: rotate(90deg); }
+.sys-log-badge { flex: 0 0 auto; min-width: 74px; text-align: center; }
+.sys-log-ts { color: var(--text-subtle); font-variant-numeric: tabular-nums; font-size: .78rem; white-space: nowrap; }
+.system-env-badge { flex: 0 0 auto; }
+.sys-log-msg {
+    color: var(--text); font-size: .84rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.sys-log-raw {
+    margin: 0; padding: 12px 14px; border-top: 1px solid var(--border);
+    background: var(--bg); color: var(--text-muted);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: .75rem; line-height: 1.55;
+    white-space: pre-wrap; word-break: break-all;
+    max-height: 46vh; overflow: auto;
 }

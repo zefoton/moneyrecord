@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Article;
+use App\Services\AdminAudit;
+use App\Services\SecurityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,6 +22,11 @@ use Illuminate\View\View;
  */
 class ArticleController extends Controller
 {
+    public function __construct(
+        private readonly AdminAudit $audit,
+        private readonly SecurityLogger $security,
+    ) {}
+
     public function index(Request $request): View
     {
         $filter = $request->validate([
@@ -61,10 +68,13 @@ class ArticleController extends Controller
     {
         $data = $this->validatePayload($request);
 
-        Article::create($data + [
+        $article = Article::create($data + [
             'author_id' => $request->user()->id,
             'display_order' => (int) (Article::max('display_order') ?? 0) + 1,
         ]);
+
+        $this->audit->record($request->user(), 'content.article_created', $article, [], $data, 'Artikel "'.$data['title'].'" dibuat.');
+        $this->security->fromRequest('content.article_created', 'success', ['title' => $data['title']]);
 
         return redirect()->route('admin.articles.index')
             ->with('success', 'Artikel "'.$data['title'].'" dibuat.');
@@ -80,16 +90,27 @@ class ArticleController extends Controller
 
     public function update(Request $request, Article $article): RedirectResponse
     {
-        $article->update($this->validatePayload($request, $article));
+        $data = $this->validatePayload($request, $article);
+        [$old, $new] = AdminAudit::diff(
+            array_intersect_key($article->only(['title', 'slug', 'group', 'summary', 'is_published', 'display_order']), $data),
+            $data,
+        );
+        $article->update($data);
+
+        $this->audit->record($request->user(), 'content.article_updated', $article, $old, $new, 'Artikel "'.$data['title'].'" diperbarui.');
+        $this->security->fromRequest('content.article_updated', 'success', ['title' => $data['title']]);
 
         return redirect()->route('admin.articles.index')
             ->with('success', 'Artikel diperbarui.');
     }
 
-    public function destroy(Article $article): RedirectResponse
+    public function destroy(Request $request, Article $article): RedirectResponse
     {
         $title = $article->title;
         $article->delete();
+
+        $this->audit->record($request->user(), 'content.article_deleted', $article, [], ['title' => $title], 'Hapus artikel "'.$title.'".');
+        $this->security->fromRequest('content.article_deleted', 'success', ['title' => $title]);
 
         return back()->with('success', 'Artikel "'.$title.'" dihapus.');
     }

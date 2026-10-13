@@ -30,7 +30,10 @@ class TransactionController extends Controller
             'to'    => ['nullable', 'date'],
         ]);
 
-        $rows = Transaction::query()
+        $hasFilter = (bool) array_filter($filter);
+        $limited = false;
+
+        $query = Transaction::query()
             ->ownedBy($user->id)
             ->with(['category', 'asset', 'toAsset'])
             ->when($filter['q'] ?? null, fn ($q, $search) => $q->where(function ($sub) use ($search) {
@@ -41,13 +44,23 @@ class TransactionController extends Controller
             ->when($filter['from'] ?? null, fn ($q, $from) => $q->whereDate('date', '>=', $from))
             ->when($filter['to'] ?? null, fn ($q, $to) => $q->whereDate('date', '<=', $to))
             ->orderByDesc('date')
-            ->orderByDesc('created_at')
-            ->paginate(25)
-            ->withQueryString();
+            ->orderByDesc('created_at');
+
+        // Feedback: without a filter this page is a tidy log — the ten latest
+        // transactions and a button to the full Riwayat page, not a paginated
+        // dump of the whole ledger. Searching/filtering falls back to the full
+        // paginated result set so a find still works across everything.
+        if ($hasFilter) {
+            $rows = $query->paginate(25)->withQueryString();
+        } else {
+            $rows = $query->limit(10)->get();
+            $limited = true;
+        }
 
         return view('pages.transactions', [
             'rows'      => $rows,
             'filter'    => $filter,
+            'limited'   => $limited,
             'aset'      => $user->assets,
             'kategori'  => $user->categories,
         ]);
@@ -127,7 +140,29 @@ class TransactionController extends Controller
      */
     private function validatePayload(Request $request): array
     {
-        $validated = $request->validate([
+        $attributes = [
+            'asset_id' => 'aset',
+            'to_asset_id' => 'aset tujuan',
+            'category_id' => 'kategori',
+        ];
+
+        // Batch mode: /transaksi/tambah ships rows[] only — nothing top-level.
+        // Requiring the single-transaction fields in this mode bounced every
+        // batch save with "The type field is required." despite valid rows.
+        $batchRows = $request->input('rows');
+        $isBatch = is_array($batchRows) && $batchRows !== [];
+
+        $rules = $isBatch ? [
+            'rows' => ['required', 'array', 'max:50'],
+            'rows.*.type' => ['required', Rule::in(Transaction::types())],
+            'rows.*.date' => ['required', 'date'],
+            'rows.*.amount' => ['required', 'numeric', 'gt:0'],
+            'rows.*.category_id' => ['nullable', 'uuid'],
+            'rows.*.asset_id' => ['required', 'uuid'],
+            'rows.*.to_asset_id' => ['nullable', 'uuid'],
+            'rows.*.description' => ['nullable', 'string', 'max:255'],
+            'rows.*.notes' => ['nullable', 'string', 'max:2000'],
+        ] : [
             'type'        => ['required', Rule::in(Transaction::types())],
             'date'        => ['required', 'date'],
             'amount'      => ['required', 'numeric', 'gt:0'],
@@ -136,26 +171,18 @@ class TransactionController extends Controller
             'to_asset_id' => ['nullable', 'uuid'],
             'description' => ['nullable', 'string', 'max:255'],
             'notes'       => ['nullable', 'string', 'max:2000'],
+        ];
 
-            'rows'        => ['nullable', 'array', 'max:50'],
-            'rows.*.type' => ['required', Rule::in(Transaction::types())],
-            'rows.*.date' => ['required', 'date'],
-            'rows.*.amount' => ['required', 'numeric', 'gt:0'],
-            'rows.*.category_id' => ['nullable', 'uuid'],
-            'rows.*.asset_id' => ['required', 'uuid'],
-            'rows.*.to_asset_id' => ['nullable', 'uuid'],
-            'rows.*.description' => ['nullable', 'string', 'max:255'],
-        ], [
+        $validated = $request->validate($rules, [
             'amount.gt' => 'Nominal harus lebih dari nol.',
             'rows.*.amount.gt' => 'Nominal harus lebih dari nol.',
-        ], [
-            'asset_id' => 'aset',
-            'to_asset_id' => 'aset tujuan',
-            'category_id' => 'kategori',
-        ]);
+        ], array_merge($attributes, [
+            'rows.*.asset_id' => 'aset',
+            'rows.*.to_asset_id' => 'aset tujuan',
+            'rows.*.category_id' => 'kategori',
+        ]));
 
-        // Unbatch: rows[] wins over the single-field payload.
-        if (! empty($validated['rows'])) {
+        if ($isBatch) {
             return ['rows' => $validated['rows']];
         }
 

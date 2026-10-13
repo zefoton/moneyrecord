@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,9 +7,11 @@
 
     <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Money Record') }}</title>
 
-    <meta name="description" content="@yield('description', 'Catat keuangan pribadi dengan mudah — pemasukan, pengeluaran, aset, hutang piutang, dan asisten AI.')">
-    <meta name="theme-color" content="#2563eb">
-    <meta name="color-scheme" content="light">
+    @include('partials.theme-head')
+    @include('partials.seo-head')
+
+    <meta name="theme-color" content="#000000">
+    <meta name="color-scheme" content="dark">
 
     {{-- PWA / installability --}}
     <link rel="manifest" href="{{ route('manifest') }}">
@@ -21,10 +23,11 @@
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 
     {{-- Design system --}}
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
+    <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/layout.css') }}">
     @if($chatCss ?? true)
-        <link rel="stylesheet" href="{{ asset('css/chat.css') }}">
+        <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/chat.css') }}">
     @endif
 
     {{-- Icons + typography --}}
@@ -38,6 +41,10 @@
 </head>
 <body>
     <a href="#main-content" class="skip-link">Lompat ke konten utama</a>
+
+    {{-- Impersonation notice: shown only while a superadmin is inspecting an
+         account. The orange bar is the permanent escape hatch back to /admin. --}}
+    @include('partials.impersonate-banner')
 
     <div class="app-shell">
         {{-- Sidebar: fixed on desktop, slide-over on mobile --}}
@@ -70,8 +77,8 @@
     {{-- Confirm dialog host --}}
     <div id="modal-host"></div>
 
-    <script src="{{ asset('js/app.js') }}" defer></script>
-    <script src="{{ asset('js/ai-chat.js') }}" defer></script>
+    <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
+    <script src="{{ App\Support\AssetUrl::of('js/ai-chat.js') }}" defer></script>
     @include('partials.pwa')
     @stack('scripts')
 </body>

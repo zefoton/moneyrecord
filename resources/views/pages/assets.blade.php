@@ -48,7 +48,7 @@
                 <div class="card card-hover" data-asset-card="{{ $item->id }}">
                     <div class="card-body">
                         <div class="flex items-start justify-between gap-3 mb-3">
-                            <d class="min-0"iv>
+                            <div class="min-0">
                                 <h3 class="font-semibold truncate">{{ $item->name }}</h3>
                                 <p class="text-xs text-subtle">
                                     <i class="{{ \App\Models\AssetType::from($item->type)->icon() }}" aria-hidden="true"></i>

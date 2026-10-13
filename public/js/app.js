@@ -102,7 +102,7 @@
         if (!el) return;
         lastFocused = document.activeElement;
         el.hidden = false;
-        document.body.style.overflow = 'hidden';
+        document.body.classList.add('modal-open');
         el.querySelector('input, select, textarea, button')?.focus();
     };
 
@@ -110,7 +110,7 @@
         if (!el) return;
         el.hidden = true;
         if (!document.querySelector('.modal-backdrop:not([hidden])')) {
-            document.body.style.overflow = '';
+            document.body.classList.remove('modal-open');
         }
         lastFocused?.focus();
     };
@@ -150,7 +150,7 @@
 
             const done = (value) => {
                 host.innerHTML = '';
-                document.body.style.overflow = '';
+                document.body.classList.remove('modal-open');
                 resolve(value);
             };
 
@@ -176,14 +176,14 @@
             sidebar?.classList.add('is-open');
             overlay && (overlay.hidden = false);
             toggle?.setAttribute('aria-expanded', 'true');
-            document.body.style.overflow = 'hidden';
+            document.body.classList.add('modal-open');
         };
 
         const shut = () => {
             sidebar?.classList.remove('is-open');
             if (overlay) overlay.hidden = true;
             toggle?.setAttribute('aria-expanded', 'false');
-            document.body.style.overflow = '';
+            document.body.classList.remove('modal-open');
         };
 
         toggle?.addEventListener('click', open);
@@ -201,6 +201,17 @@
             const opener = e.target.closest('[data-open-modal]');
             if (opener) {
                 App.openModal(document.getElementById(opener.dataset.openModal));
+                return;
+            }
+
+            // Bulk-toggle checkboxes inside a modal ("Pilih semua" / "Kosongkan").
+            // Declared in markup as data-select-all="all|none|checked".
+            const bulk = e.target.closest('[data-select-all]');
+            if (bulk) {
+                const scope = bulk.closest('.modal-backdrop') || document;
+                const mode = bulk.dataset.selectAll;
+                scope.querySelectorAll('[data-asset-checkbox], [data-bulk-checkbox]')
+                    .forEach((box) => { box.checked = mode === 'none' ? false : true; });
                 return;
             }
 
@@ -224,167 +235,178 @@
 
     // ------------------------------------------------------------------ charts
 
-    let chartLoader = null;
+    // Charts are server-rendered SVG (App\Support\SvgChart), so nothing here
+    // paints a <canvas>. Chart.js' responsive resize writes canvas.style.*,
+    // which the nonce-only style-src blocks (CSP violations for every chart).
 
     /**
-     * Shared by every page that draws charts, including the admin dashboard,
-     * so there is exactly one URL and one SRI hash to keep verified.
-     */
-    App.loadChartJs = loadChartJs;
-
-    /** Load Chart.js from a trusted CDN exactly once, only when needed. */
-    function loadChartJs() {
-        if (window.Chart) return Promise.resolve(window.Chart);
-        if (chartLoader) return chartLoader;
-
-        chartLoader = new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
-            // Subresource Integrity for chart.js@4.4.1 (umd build), verified with
-            // `openssl dgst -sha384` against the file served by jsDelivr. A wrong
-            // hash does not degrade gracefully: the browser blocks the resource
-            // and every chart on the page silently disappears.
-            s.integrity = 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4';
-            s.crossOrigin = 'anonymous';
-            s.onload = () => resolve(window.Chart);
-            s.onerror = () => reject(new Error('Gagal memuat pustaka grafik.'));
-            document.head.append(s);
-        });
-
-        return chartLoader;
-    }
-
-    const CHART_COLORS = ['#6366f1', '#059669', '#d97706', '#dc2626', '#0284c7',
-                          '#8b5cf6', '#0891b2', '#65a30d', '#db2777', '#ca8a04'];
-
-    async function initCharts() {
-        const comparison = document.getElementById('chart-comparison');
-        const categories = document.getElementById('chart-categories');
-        if (!comparison && !categories) return;
-
-        try {
-            await loadChartJs();
-        } catch (_) {
-            return;   // charts are decorative; the page still works without them
-        }
-
-        Chart.defaults.font.family = "'Rubik', system-ui, sans-serif";
-        Chart.defaults.font.size = 12;
-        Chart.defaults.color = '#6b7280';
-
-        if (comparison) {
-            const income = Number(comparison.dataset.income || 0);
-            const expense = Number(comparison.dataset.expense || 0);
-
-            new Chart(comparison, {
-                type: 'bar',
-                data: {
-                    labels: ['Pemasukan', 'Pengeluaran'],
-                    datasets: [{
-                        data: [income, expense],
-                        backgroundColor: ['#059669', '#dc2626'],
-                        borderRadius: 8,
-                        maxBarThickness: 90,
-                    }],
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => App.formatRupiah(ctx.parsed.y),
-                            },
-                        },
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: (v) => App.formatRupiah(v, false),
-                            },
-                            grid: { color: '#eef0f4' },
-                        },
-                        x: { grid: { display: false } },
-                    },
-                },
-            });
-        }
-
-        if (categories) {
-            let items = [];
-            try { items = JSON.parse(categories.dataset.items || '[]'); } catch (_) { items = []; }
-            if (!items.length) return;
-
-            const total = items.reduce((s, i) => s + Number(i.total), 0);
-
-            new Chart(categories, {
-                type: 'doughnut',
-                data: {
-                    labels: items.map((i) => i.name),
-                    datasets: [{
-                        data: items.map((i) => Number(i.total)),
-                        backgroundColor: CHART_COLORS,
-                        borderWidth: 2,
-                        borderColor: '#fff',
-                    }],
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '62%',
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: { boxWidth: 10, boxHeight: 10, padding: 12, usePointStyle: true },
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => {
-                                    const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : '0.0';
-                                    return App.formatRupiah(ctx.parsed) + ' (' + pct + '%)';
-                                },
-                            },
-                        },
-                    },
-                },
-            });
-        }
-    }
-
-    // ------------------------------------------------------------- data-width
-    /**
-     * Progress bars whose width depends on the record (budget usage, category
-     * share, repayment progress).
+     * CSP-safe replacement for inline onchange= handlers.
      *
-     * The width used to be an inline style="width:N%" attribute. The CSP sets
-     * style-src with a nonce and no 'unsafe-inline'; per spec the browser then
-     * ignores 'unsafe-inline' altogether and blocks every style attribute. The
-     * markup therefore carries data-width, and the value is written through the
-     * CSSOM here — element.style is not governed by style-src.
+     * The Content-Security-Policy is nonce-based, and a nonce only whitelists
+     * <script> elements — it can never re-enable an on* attribute. Two selects
+     * shipped with `onchange="this.form.submit()"` / `onchange="...location..."`,
+     * so the admin role dropdown and the dashboard month filter did nothing at
+     * all in a real browser while the server returned a perfectly healthy 200.
+     * Declaring the intent as data-on-change keeps the behaviour out of the
+     * markup and inside a script the CSP already trusts.
      */
-    function applyDataWidths(root = document) {
-        root.querySelectorAll('[data-width]').forEach((el) => {
-            const raw = parseFloat(el.dataset.width);
-            if (!Number.isFinite(raw)) return;
+    function initOnChange() {
+        document.addEventListener('change', (e) => {
+            const el = e.target.closest('[data-on-change]');
+            if (!el) return;
 
-            // Clamp rather than trust the value: a stray >100 or negative number
-            // would otherwise overflow the track or render an empty bar.
-            const pct = Math.max(0, Math.min(100, raw));
-            el.style.width = pct + '%';
+            switch (el.dataset.onChange) {
+                case 'submit':
+                    if (el.form) el.form.submit();
+                    break;
+                case 'navigate': {
+                    const prefix = el.dataset.navigateUrl || '';
+                    window.location.href = prefix + encodeURIComponent(el.value);
+                    break;
+                }
+            }
         });
     }
 
-    App.applyDataWidths = applyDataWidths;
+    // ----------------------------------------------------- data-width (removed)
+    // Progress bars whose width depends on the record used to be written from
+    // JS via CSSOM (el.style.width = ...). The nonce-only style-src DOES block
+    // that — the bars wound up 0px wide and every render logged a CSP
+    // violation. Width is now a server-rendered integer data-width matched by
+    // attribute selectors in app.css ([data-width="NN"] { width: NN% }).
+
+    // ----------------------------------------------------------------- theme
+
+    /**
+     * Dark/light switch (owner request). The server defaults every page to
+     * data-theme="dark"; theme-head.blade.php flips it to "light" before paint
+     * when localStorage says so. This wires up every [data-theme-toggle]
+     * button (navbar user menu, admin topbar), persists the choice, and keeps
+     * the icons/labels plus <meta name="color-scheme"> honest. No .style
+     * writes: the meta swap is attribute-based and CSP-safe.
+     */
+    function applyTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        try { localStorage.setItem('mr-theme', theme); } catch (_) {}
+        const colorScheme = document.querySelector('meta[name="color-scheme"]');
+        if (colorScheme) colorScheme.setAttribute('content', theme);
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+
+        const next = theme === 'dark' ? 'light' : 'dark';
+        document.querySelectorAll('[data-theme-icon]').forEach((icon) => {
+            icon.className = 'fa-solid ' + (next === 'light' ? 'fa-sun' : 'fa-moon');
+        });
+        document.querySelectorAll('[data-theme-label]').forEach((label) => {
+            label.textContent = next === 'light' ? 'Terang' : 'Gelap';
+        });
+    }
+
+    function initTheme() {
+        document.addEventListener('click', (e) => {
+            const toggle = e.target.closest('[data-theme-toggle]');
+            if (!toggle) return;
+            const current = document.documentElement.dataset.theme || 'dark';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+        applyTheme(document.documentElement.dataset.theme || 'dark');
+    }
+
+    // ----------------------------------------------------------- user menu
+
+    function initUserMenu() {
+        document.addEventListener('click', (e) => {
+            const toggle = e.target.closest('[data-user-menu-toggle]');
+            if (toggle) {
+                const menu = toggle.closest('.user-menu');
+                if (!menu) return;
+                const open = menu.classList.toggle('is-open');
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                e.stopPropagation();
+                return;
+            }
+            // Any click elsewhere closes the menu.
+            document.querySelectorAll('.user-menu.is-open').forEach((menu) => {
+                menu.classList.remove('is-open');
+                menu.querySelector('[data-user-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+            });
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            document.querySelectorAll('.user-menu.is-open').forEach((menu) => {
+                menu.classList.remove('is-open');
+                menu.querySelector('[data-user-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+            });
+        });
+    }
+
+    // --------------------------------------------------------- filter toggle
+
+    /**
+     * "Filter" buttons that reveal the filter popup on demand (owner request:
+     * no always-open filter forms). Declared in markup as
+     *   <button data-filter-target="#transactions-filters">
+     * the target is a <form> (or a wrapper) the button shows/hides.
+     */
+    function initFilterToggle() {
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-filter-target]');
+            if (!btn || !btn.dataset.filterTarget) return;
+            const target = document.querySelector(btn.dataset.filterTarget);
+            if (!target) return;
+            target.hidden = !target.hidden;
+            btn.setAttribute('aria-expanded', target.hidden ? 'false' : 'true');
+            if (!target.hidden) {
+                target.querySelector('input, select, textarea, button')?.focus();
+            }
+        });
+    }
+
+    // ------------------------------------------------------ category by type
+
+    /**
+     * The "Tambah Transaksi" form shows only the categories that fit the
+     * chosen type: expense rows list only expense categories, income rows only
+     * income ones (transfer hides the field entirely via data-when-transfer).
+     * Handled here, delegated — batch rows clone via <template>, so a change
+     * listener on the container id name would miss freshly cloned rows.
+     */
+    function filterCategoriesForType(typeSelect) {
+        const root = typeSelect.closest('.trx-row') || typeSelect.form || document;
+        const type = typeSelect.value;
+        root.querySelectorAll('[data-kat-group]').forEach((group) => {
+            group.hidden = group.dataset.katGroup !== type;
+        });
+        const category = root.querySelector('select[name$="[category_id]"], select[name="category_id"]');
+        if (category && category.selectedOptions[0]) {
+            const group = category.selectedOptions[0].closest('[data-kat-group]');
+            if (group && group.dataset.katGroup !== type) category.value = '';
+        }
+    }
+
+    function initCategoryByType() {
+        document.addEventListener('change', (e) => {
+            const t = e.target.matches('select[name="type"]') || e.target.matches('select[name$="[type]"]')
+                ? e.target
+                : null;
+            if (!t) return;
+            filterCategoriesForType(t);
+        });
+        if (document.querySelector('[data-kat-group]')) {
+            document.querySelectorAll('select[name="type"], select[name$="[type]"]').forEach(filterCategoriesForType);
+        }
+    }
 
     // ------------------------------------------------------------------- boot
 
     document.addEventListener('DOMContentLoaded', () => {
-        applyDataWidths();
         initSidebar();
         initModalTriggers();
-        initCharts();
+        initOnChange();
+        initTheme();
+        initUserMenu();
+        initFilterToggle();
+        initCategoryByType();
 
         // Confirm destructive forms declared with data-confirm.
         document.addEventListener('submit', async (e) => {

@@ -72,15 +72,19 @@
     </div>
 
     {{-- ---------- charts ---------- --}}
+    @php $chartType = request('chart', 'bar'); @endphp
     <div class="grid-2 mb-4">
         <div class="card">
             <div class="card-head">
                 <h2 class="font-semibold">Pendaftaran 30 Hari Terakhir</h2>
+                @include('partials.chart-type-switch', ['chart' => $chartType])
             </div>
             <div class="card-body">
                 <div class="admin-chart">
-                    <canvas id="chart-registrasi"
-                            data-items='@json($trenUser)'></canvas>
+                    @include('partials.chart', [
+                        'rows' => collect($trenUser)->map(fn ($r) => ['label' => $r['label'], 'value' => (int) $r['jumlah']])->all(),
+                        'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                    ])
                 </div>
             </div>
         </div>
@@ -88,11 +92,14 @@
         <div class="card">
             <div class="card-head">
                 <h2 class="font-semibold">Transaksi 30 Hari Terakhir</h2>
+                @include('partials.chart-type-switch', ['chart' => $chartType])
             </div>
             <div class="card-body">
                 <div class="admin-chart">
-                    <canvas id="chart-transaksi"
-                            data-items='@json($trenTransaksi)'></canvas>
+                    @include('partials.chart', [
+                        'rows' => collect($trenTransaksi)->map(fn ($r) => ['label' => $r['label'], 'value' => (int) $r['jumlah']])->all(),
+                        'type' => $chartType === 'pie' ? 'pie' : $chartType,
+                    ])
                 </div>
             </div>
         </div>
@@ -106,7 +113,7 @@
                 @if ($topUser->isEmpty())
                     <p class="text-muted text-sm">Belum ada transaksi bulan ini.</p>
                 @else
-                    <u class="list-plain"l>
+                    <ul class="list-plain">
                         @foreach ($topUser as $row)
                             <li class="flex items-center gap-3">
                                 <span class="admin-avatar">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr((string) ($row->user?->nama_lengkap ?? "?"), 0, 1)) }}</span>
@@ -114,7 +121,7 @@
                                     <p class="font-semibold truncate">{{ $row->user?->nama_lengkap ?? 'Akun dihapus' }}</p>
                                     <div class="progress progress-thin">
                                         @php $max = max(1, $topUser->max('jumlah')); @endphp
-                                        <div class="progress-bar" data-width="{{ round($row->jumlah / $max * 100) }}"></div>
+                                        <div class="progress-bar" data-width="{{ (int) round($row->jumlah / $max * 100) }}"></div>
                                     </div>
                                 </div>
                                 <span class="badge badge-brand">{{ number_format($row->jumlah) }}</span>
@@ -150,7 +157,7 @@
                                     <td>
                                         <div class="admin-table-user">
                                             <span class="admin-avatar">{{ \Illuminate\Support\Str::of($u->nama_lengkap)->substr(0,1)->upper() }}</span>
-                                            <d class="min-0"iv>
+                                            <div class="min-0">
                                                 <div class="font-semibold truncate">{{ $u->nama_lengkap }}</div>
                                                 <div class="text-xs text-subtle truncate">@{{ $u->username }}</div>
                                             </div>
@@ -171,62 +178,3 @@
         </div>
     </div>
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    // Reuse the shared loader in app.js: one URL, one verified SRI hash.
-    // A second, hand-rolled loader here once shipped without integrity at all,
-    // so the admin charts were fetched from the CDN unverified.
-    const ready = window.MoneyRecord && window.MoneyRecord.loadChartJs
-        ? window.MoneyRecord.loadChartJs()
-        : Promise.reject(new Error('Pustaka grafik belum siap.'));
-
-    // Charts are decorative: a CDN failure must never break the analytics page.
-    ready.then(draw).catch(function () { /* ignore */ });
-
-    function draw() {
-        Chart.defaults.font.family = "'Inter Tight', 'Inter', system-ui, sans-serif";
-        Chart.defaults.color = '#4d4d4d';
-
-        make('chart-registrasi', '#6366f1');
-        make('chart-transaksi', '#059669');
-    }
-
-    function make(id, color) {
-        const el = document.getElementById(id);
-        if (!el) return;
-
-        let items = [];
-        try { items = JSON.parse(el.dataset.items || '[]'); } catch (e) { return; }
-        if (!items.length) return;
-
-        new Chart(el, {
-            type: 'line',
-            data: {
-                labels: items.map(function (i) { return i.label; }),
-                datasets: [{
-                    label: 'Jumlah',
-                    data: items.map(function (i) { return i.jumlah; }),
-                    borderColor: color,
-                    backgroundColor: color + '22',
-                    fill: true,
-                    tension: .35,
-                    pointRadius: 0,
-                    borderWidth: 2,
-                }],
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef0f4' } },
-                    x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } },
-                },
-            },
-        });
-    }
-});
-</script>
-@endpush
