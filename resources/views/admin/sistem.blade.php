@@ -300,7 +300,13 @@
                         <td class="text-muted">
                             {{ \Illuminate\Support\Carbon::createFromTimestamp($file['modified'])->isoFormat('DD MMM YYYY, HH:mm') }}
                         </td>
-                        <td class="sys-right">
+                        <td class="actions">
+                            <a href="{{ route('admin.sistem.backup.download', $file['name']) }}"
+                               class="btn btn-ghost btn-icon btn-sm"
+                               title="Unduh {{ $file['name'] }}"
+                               aria-label="Unduh {{ $file['name'] }}">
+                                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                            </a>
                             <form method="POST" action="{{ route('admin.sistem.backup.destroy', $file['name']) }}"
                                   data-confirm="Hapus file backup &quot;{{ $file['name'] }}&quot;? Tindakan ini permanen."
                                   data-confirm-title="Hapus Backup"

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('visits', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->char('session_key', 36)->index();
+            $table->string('session_key', 64)->index();
             $table->foreignUuid('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('path', 255);
             $table->string('referrer', 255)->nullable();

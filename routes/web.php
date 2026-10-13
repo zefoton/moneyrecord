@@ -319,6 +319,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
             Route::post('backup', [AdminSystemController::class, 'backupNow'])
                 ->name('backup.run')->middleware('throttle:3,1');
+            Route::get('backup/{file}/download', [AdminSystemController::class, 'backupDownload'])
+                ->name('backup.download')->middleware('throttle:30,1');
             Route::delete('backup/{file}', [AdminSystemController::class, 'backupDelete'])
                 ->name('backup.destroy')->middleware('throttle:10,1');
             Route::put('backup/config', [AdminSystemController::class, 'backupConfig'])

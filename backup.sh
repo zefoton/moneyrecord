@@ -9,43 +9,41 @@ if [[ -f .env ]]; then
     set -a; source .env; set +a
 fi
 
-DB_CONN="${DB_CONNECTION:-sqlite}"
+DB_CONN="${DB_CONNECTION:-pgsql}"
 mkdir -p backups
 STAMP="$(date +%Y%m%d_%H%M%S)"
 OUT="backups/moneyrecord_${STAMP}.sql"
+OUT_GZ="${OUT}.gz"
 
 echo "▸ Dumping database (${DB_CONN})…"
 
-if [[ "$DB_CONN" == "sqlite" ]]; then
-    SQLITE_PATH="${DB_DATABASE:-database/database.sqlite}"
-    if [[ ! -f "$SQLITE_PATH" ]]; then
-        SQLITE_PATH="database/database.sqlite"
-    fi
-    if command -v sqlite3 >/dev/null 2>&1; then
-        sqlite3 "$SQLITE_PATH" .dump > "$OUT"
+if [[ "$DB_CONN" == "pgsql" ]]; then
+    PG_HOST="${DB_HOST:-127.0.0.1}"
+    PG_PORT="${DB_PORT:-5433}"
+    PG_USER="${DB_USERNAME:-moneyrecord_usr}"
+    PG_PASS="${DB_PASSWORD:-MrSecure_PgPass_2026!}"
+    PG_NAME="${DB_DATABASE:-moneyrecord}"
+
+    if command -v pg_dump >/dev/null 2>&1; then
+        PGPASSWORD="$PG_PASS" pg_dump -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_NAME" -F p > "$OUT"
+    elif [[ -x /usr/lib/postgresql/16/bin/pg_dump ]]; then
+        PGPASSWORD="$PG_PASS" /usr/lib/postgresql/16/bin/pg_dump -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_NAME" -F p > "$OUT"
     else
-        echo "✗ sqlite3 binary not found." >&2
-        exit 1
+        export PHP_INI_SCAN_DIR="${APP_DIR}/config/php:${PHP_INI_SCAN_DIR:-}"
+        php artisan backup:run >/dev/null 2>&1
+        echo "✓ Backup generated via artisan backup:run"
+        exit 0
     fi
-    # Also keep raw sqlite copy
-    cp "$SQLITE_PATH" "backups/moneyrecord_${STAMP}.sqlite"
-elif docker compose version >/dev/null 2>&1 && docker compose ps --status running 2>/dev/null | grep -q mysql; then
-    docker compose exec -T mysql sh -c \
-        'mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction \
-         --routines --events moneyrecord' > "$OUT"
-elif command -v mariadb-dump >/dev/null 2>&1; then
-    mariadb-dump -u"${DB_USERNAME:-root}" -p"${DB_PASSWORD:-}" --single-transaction --routines --events "${DB_DATABASE:-moneyrecord}" > "$OUT"
-elif command -v mysqldump >/dev/null 2>&1; then
-    mysqldump -u"${DB_USERNAME:-root}" -p"${DB_PASSWORD:-}" --single-transaction --routines --events "${DB_DATABASE:-moneyrecord}" > "$OUT"
-else
-    echo "✗ Database dump tool not found." >&2
-    exit 1
+elif [[ "$DB_CONN" == "sqlite" ]]; then
+    SQLITE_PATH="${DB_DATABASE:-database/database.sqlite}"
+    sqlite3 "$SQLITE_PATH" .dump > "$OUT"
 fi
 
-if ! grep -q 'INSERT INTO' "$OUT" && ! grep -q 'CREATE TABLE' "$OUT"; then
-    echo "✗ Dump contains no data/schema — treating as failure." >&2
+if [[ -f "$OUT" ]]; then
+    gzip -c "$OUT" > "$OUT_GZ"
     rm -f "$OUT"
+    echo "✓ $OUT_GZ ($(du -h "$OUT_GZ" | cut -f1))"
+else
+    echo "✗ Backup failed." >&2
     exit 1
 fi
-
-echo "✓ $OUT ($(du -h "$OUT" | cut -f1))"

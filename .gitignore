@@ -27,6 +27,11 @@ Thumbs.db
 /docker/mysql_data
 *.log
 
-# Local database dumps
+# Local database dumps and storage
 /backups/
 *.sql
+*.sqlite
+database/*.sqlite
+/storage/pgdata/
+/storage/*.bak
+/storage/logs/server.pid

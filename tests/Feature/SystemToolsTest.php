@@ -262,6 +262,37 @@ class SystemToolsTest extends TestCase
             ])->assertNotFound();
     }
 
+    #[Test]
+    public function backup_download_serves_file_and_is_audited(): void
+    {
+        $target = base_path('backups/moneyrecord_dl_test.sql.gz');
+        if (! is_dir(base_path('backups'))) {
+            mkdir(base_path('backups'), 0775, true);
+        }
+        file_put_contents($target, 'fake compressed content');
+
+        try {
+            $response = $this->actingAs($this->owner)
+                ->get(route('admin.sistem.backup.download', 'moneyrecord_dl_test.sql.gz'));
+
+            $response->assertOk();
+            $response->assertHeader('content-disposition', 'attachment; filename=moneyrecord_dl_test.sql.gz');
+
+            $this->assertTrue(AdminAuditLog::where('action', 'system.backup.download')->exists());
+            $this->assertTrue(SecurityLog::where('event', 'system.backup.download')->exists());
+        } finally {
+            @unlink($target);
+        }
+    }
+
+    #[Test]
+    public function backup_download_rejects_path_traversal(): void
+    {
+        $this->actingAs($this->owner)
+            ->get(route('admin.sistem.backup.download', '../.env'))
+            ->assertNotFound();
+    }
+
     // -------------------------------------------------------------- Cache
 
     #[Test]

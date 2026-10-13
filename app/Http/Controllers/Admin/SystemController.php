@@ -325,6 +325,22 @@ class SystemController extends Controller
         return back()->with('success', 'File backup "'.$file.'" dihapus.');
     }
 
+    public function backupDownload(Request $request, string $file): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $dir = app(BackupService::class)->directory();
+        $safeName = basename($file);
+        $path = $dir.'/'.$safeName;
+
+        abort_if(! is_file($path), 404);
+
+        $this->audit->record($request->user(), 'system.backup.download', null, [], ['file' => $safeName], 'Unduh file backup: '.$safeName);
+        $this->security->fromRequest('system.backup.download', 'success', ['file' => $safeName]);
+
+        return response()->download($path, $safeName, [
+            'Content-Type' => 'application/gzip',
+        ]);
+    }
+
     public function backupConfig(Request $request): RedirectResponse
     {
         // Flat underscore names on purpose: a dotted `backup.*` key makes

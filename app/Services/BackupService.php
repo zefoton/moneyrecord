@@ -73,7 +73,13 @@ class BackupService
 
         $target = $dir.'/moneyrecord_'.$stamp.'.sql.gz';
 
-        $connection = config('database.default', 'sqlite');
+        $connection = config('database.default', 'pgsql');
+
+        if ($connection === 'pgsql') {
+            $this->dumpPgsql($target, $stamp);
+
+            return basename($target);
+        }
 
         if ($connection === 'sqlite') {
             $this->dumpSqlite($target);
@@ -88,6 +94,141 @@ class BackupService
         }
 
         throw new RuntimeException("Driver database '{$connection}' tidak didukung untuk backup.");
+    }
+
+    /**
+     * Export PostgreSQL database via pg_dump if available, or pure PDO fallback.
+     */
+    protected function dumpPgsql(string $target, string $stamp): void
+    {
+        $config = config('database.connections.pgsql');
+        $canProcOpen = function_exists('proc_open');
+        $binary = $canProcOpen ? (new \Symfony\Component\Process\ExecutableFinder())->find('pg_dump') : null;
+
+        if ($canProcOpen && $binary !== null) {
+            $dir = $this->directory();
+            $plain = $dir.'/.'.$stamp.'.sql';
+
+            $env = [
+                'PGPASSWORD' => (string) ($config['password'] ?? ''),
+            ];
+
+            $dump = new \Symfony\Component\Process\Process([
+                $binary,
+                '-h', (string) ($config['host'] ?? '127.0.0.1'),
+                '-p', (string) ($config['port'] ?? 5432),
+                '-U', (string) ($config['username'] ?? 'postgres'),
+                '-d', (string) ($config['database'] ?? 'moneyrecord'),
+                '-F', 'p',
+                '-f', $plain,
+            ], null, $env);
+            $dump->setTimeout(300);
+            $dump->run();
+
+            if ($dump->isSuccessful() && is_file($plain)) {
+                try {
+                    $in = fopen($plain, 'rb');
+                    $out = gzopen($target, 'wb9');
+
+                    if ($in !== false && $out !== false) {
+                        stream_copy_to_stream($in, $out);
+                        fclose($in);
+                        gzclose($out);
+                        @unlink($plain);
+
+                        return;
+                    }
+                } finally {
+                    @unlink($plain);
+                }
+            }
+        }
+
+        // Pure PHP PDO fallback
+        $dsn = sprintf(
+            'pgsql:host=%s;port=%s;dbname=%s',
+            $config['host'] ?? '127.0.0.1',
+            $config['port'] ?? '5432',
+            $config['database'] ?? 'moneyrecord'
+        );
+        $pdo = new \PDO($dsn, $config['username'] ?? 'postgres', $config['password'] ?? '');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $out = gzopen($target, 'wb9');
+        if ($out === false) {
+            throw new RuntimeException("Tidak bisa membuat file backup terkompresi di {$target}");
+        }
+
+        try {
+            gzwrite($out, "-- Money Record Database Backup\n");
+            gzwrite($out, "-- Driver: PostgreSQL (Pure PDO Stream)\n");
+            gzwrite($out, "-- Tanggal: ".now()->toIso8601String()."\n\n");
+            gzwrite($out, "SET statement_timeout = 0;\nSET client_encoding = 'UTF8';\n");
+            gzwrite($out, "SET session_replication_role = 'replica';\n\n");
+
+            $tables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name")->fetchAll(\PDO::FETCH_COLUMN);
+
+            foreach ($tables as $table) {
+                $quotedTable = '"'.str_replace('"', '""', $table).'"';
+
+                $colsStmt = $pdo->prepare("SELECT column_name, data_type, character_maximum_length, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = :table ORDER BY ordinal_position");
+                $colsStmt->execute(['table' => $table]);
+                $colsMeta = $colsStmt->fetchAll(\PDO::FETCH_ASSOC);
+
+                if (empty($colsMeta)) {
+                    continue;
+                }
+
+                $colDefs = [];
+                $colNames = [];
+                foreach ($colsMeta as $c) {
+                    $cName = '"'.str_replace('"', '""', $c['column_name']).'"';
+                    $colNames[] = $cName;
+                    $type = $c['data_type'];
+                    if (! empty($c['character_maximum_length'])) {
+                        $type .= "({$c['character_maximum_length']})";
+                    }
+                    $nullDef = ($c['is_nullable'] === 'NO') ? 'NOT NULL' : 'NULL';
+                    $defaultDef = ! empty($c['column_default']) ? 'DEFAULT '.$c['column_default'] : '';
+                    $colDefs[] = trim("{$cName} {$type} {$defaultDef} {$nullDef}");
+                }
+
+                gzwrite($out, "CREATE TABLE IF NOT EXISTS {$quotedTable} (\n  ".implode(",\n  ", $colDefs)."\n);\n");
+                gzwrite($out, "TRUNCATE TABLE {$quotedTable} CASCADE;\n");
+
+                $stmt = $pdo->query("SELECT * FROM {$quotedTable}");
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $vals = [];
+                    foreach ($colsMeta as $c) {
+                        $colKey = $c['column_name'];
+                        $val = $row[$colKey] ?? null;
+                        if ($val === null) {
+                            $vals[] = 'NULL';
+                        } elseif ($c['data_type'] === 'boolean') {
+                            $vals[] = in_array($val, [1, '1', true, 'true', 't'], true) ? 'true' : 'false';
+                        } elseif (is_int($val) || is_float($val)) {
+                            $vals[] = (string) $val;
+                        } else {
+                            $vals[] = $pdo->quote((string) $val);
+                        }
+                    }
+                    gzwrite($out, "INSERT INTO {$quotedTable} (".implode(', ', $colNames).') VALUES ('.implode(', ', $vals).");\n");
+                }
+                gzwrite($out, "\n");
+
+                try {
+                    $seqName = $pdo->query("SELECT pg_get_serial_sequence('{$quotedTable}', 'id')")->fetchColumn();
+                    if ($seqName) {
+                        gzwrite($out, "SELECT setval('{$seqName}', COALESCE((SELECT MAX(id) FROM {$quotedTable}), 1));\n");
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+
+            gzwrite($out, "SET session_replication_role = 'origin';\n");
+        } finally {
+            gzclose($out);
+        }
     }
 
     /**
