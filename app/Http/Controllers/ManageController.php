@@ -129,7 +129,8 @@ class ManageController extends Controller
 
         // SUM() needs its own grouped query; it cannot share a builder with a
         // COUNT() because MariaDB rejects mixing aggregates without GROUP BY.
-        $sisa = $user->debts()
+        $sisa = \App\Models\Debt::query()
+            ->ownedBy($user->id)
             ->outstanding()
             ->selectRaw('type, COALESCE(SUM(amount - paid_amount), 0) as sisa')
             ->groupBy('type')

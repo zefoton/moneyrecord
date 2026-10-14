@@ -263,7 +263,7 @@ print_info() {
   c_ok "  User DB    : ${PG_USER}"
   c_ok "----------------------------------------------------------"
   c_ok "  Akun Superadmin :"
-  c_ok "  • Username : nafiuroman"
+  c_ok "  • Username : nafiurohman"
   c_ok "=========================================================="
   c_info "  Log server : tail -f storage/logs/server.log"
   c_info "  Hentikan   : ./stop.sh"

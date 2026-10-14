@@ -243,11 +243,13 @@ class AnalyticsController extends Controller
     /** @return list<array{hour: int, value: int}> */
     private function hourlyHeatmap(\Illuminate\Support\Carbon $from): array
     {
-        // HOUR() is MySQL/MariaDB; sqlite has no such function and the test
-        // suite runs in-memory sqlite, so the expression must be driver-aware.
-        $hourExpr = str_starts_with(DB::connection()->getName(), 'sqlite')
-            ? 'CAST(strftime(\'%H\', created_at) AS INTEGER) as hour'
-            : 'HOUR(created_at) as hour';
+        // HOUR() is MySQL/MariaDB; sqlite and pgsql need driver-aware expressions.
+        $driver = DB::connection()->getDriverName();
+        $hourExpr = match ($driver) {
+            'sqlite' => 'CAST(strftime(\'%H\', created_at) AS INTEGER) as hour',
+            'pgsql'  => 'CAST(EXTRACT(HOUR FROM created_at) AS INTEGER) as hour',
+            default  => 'HOUR(created_at) as hour',
+        };
 
         return Visit::query()
             ->where('created_at', '>=', $from)
@@ -413,14 +415,20 @@ class AnalyticsController extends Controller
         $debts = DB::table('debts')->count();
         $payments = DB::table('debt_payments')->count();
 
-        // information_schema is MySQL/MariaDB only; in sqlite returns null.
+        $driver = DB::connection()->getDriverName();
         $sizeMB = null;
 
-        if (! str_starts_with($connection, 'sqlite')) {
-            $row = DB::selectOne("SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 1) AS mb
-                FROM information_schema.tables WHERE table_schema = DATABASE()");
-
-            $sizeMB = $row ? (float) $row->mb : null;
+        try {
+            if ($driver === 'pgsql') {
+                $row = DB::selectOne("SELECT ROUND(pg_database_size(current_database())::numeric / 1024 / 1024, 1) AS mb");
+                $sizeMB = $row ? (float) $row->mb : null;
+            } elseif ($driver === 'mysql') {
+                $row = DB::selectOne("SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 1) AS mb
+                    FROM information_schema.tables WHERE table_schema = DATABASE()");
+                $sizeMB = $row ? (float) $row->mb : null;
+            }
+        } catch (\Throwable) {
+            $sizeMB = null;
         }
 
         return [

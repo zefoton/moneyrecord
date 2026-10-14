@@ -250,24 +250,33 @@
                     <a href="{{ route('assets.index') }}" class="btn btn-primary btn-sm">Tambah Aset</a>
                 </div>
             @else
-                <ul class="divide-y">
-                    @foreach ($topAset as $item)
-                        <li class="flex items-center justify-between py-2.5">
-                            <div class="flex items-center gap-3">
-                                <span class="stat-icon stat-icon-sm">
-                                    <i class="fa-solid {{ $item->type === 'bank' ? 'fa-building-columns' : ($item->type === 'investment' ? 'fa-chart-line' : 'fa-wallet') }} text-brand" aria-hidden="true"></i>
-                                </span>
-                                <div>
-                                    <p class="font-semibold text-sm leading-tight">{{ $item->name }}</p>
-                                    <p class="text-xs text-muted">{{ ucfirst($item->type ?? 'rekening') }}</p>
-                                </div>
-                            </div>
-                            <span class="amount text-sm font-semibold {{ $item->balance < 0 ? 'amount-expense' : '' }}">
-                                {{ \App\Support\Money::rupiah($item->balance) }}
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
+                <div class="table-wrap">
+                    <table class="table">
+                        <caption class="sr-only">Lima aset saldo teratas</caption>
+                        <tbody>
+                            @foreach ($topAset as $item)
+                                <tr>
+                                    <td>
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="stat-icon stat-icon-sm">
+                                                <i class="fa-solid {{ $item->type === 'bank' ? 'fa-building-columns' : ($item->type === 'investment' ? 'fa-chart-line' : 'fa-wallet') }} text-brand" aria-hidden="true"></i>
+                                            </span>
+                                            <div>
+                                                <div class="font-semibold truncate max-150">{{ $item->name }}</div>
+                                                <div class="text-xs text-subtle">{{ ucfirst($item->type ?? 'rekening') }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="num">
+                                        <span class="amount font-semibold {{ $item->balance < 0 ? 'amount-expense' : '' }}">
+                                            {{ \App\Support\Money::rupiah($item->balance) }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endif
         </div>
         @if ($semuaAset->isNotEmpty())

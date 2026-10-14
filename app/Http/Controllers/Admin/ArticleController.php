@@ -52,7 +52,7 @@ class ArticleController extends Controller
         return view('admin.articles', [
             'articles' => $articles,
             'filter' => $filter,
-            'groups' => Article::selectRaw('DISTINCT `group`')->pluck('group')->sort()->values(),
+            'groups' => Article::distinct()->pluck('group')->filter()->sort()->values(),
         ]);
     }
 
@@ -113,12 +113,6 @@ class ArticleController extends Controller
         $this->security->fromRequest('content.article_deleted', 'success', ['title' => $title]);
 
         return back()->with('success', 'Artikel "'.$title.'" dihapus.');
-    }
-
-    /** Backtick a column name so reserved words like `group` work. */
-    private function quote(string $column): string
-    {
-        return '`'.$column.'`';
     }
 
     /**

@@ -42,7 +42,7 @@ class FeedbackController extends Controller
                 $sub->where('message', 'like', '%'.$filter['q'].'%')
                     ->orWhere('reply', 'like', '%'.$filter['q'].'%');
             }))
-            ->orderByRaw('(status = "new") DESC')
+            ->orderByRaw("CASE WHEN status = 'new' THEN 0 ELSE 1 END")
             ->orderByDesc('created_at')
             ->paginate(20)
             ->withQueryString();
