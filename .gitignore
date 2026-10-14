@@ -38,3 +38,5 @@ database/*.sqlite
 /storage/*.bak
 /storage/logs/server.pid
 /counting/
+__pycache__/
+*.pyc
