@@ -590,3 +590,5 @@
     background: var(--brand-500);
     color: #09090b;
 }
+
+.gap-2-5, .gap-2\.5 { gap: 10px; }

@@ -31,8 +31,10 @@ Thumbs.db
 /backups/
 *.sql
 !moneyrecord (2).sql
+!docker/postgres/init/*.sql
 *.sqlite
 database/*.sqlite
 /storage/pgdata/
 /storage/*.bak
 /storage/logs/server.pid
+/counting/

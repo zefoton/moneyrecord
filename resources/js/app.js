@@ -33,11 +33,15 @@
             opts.body = JSON.stringify(options.body);
         }
 
-        const res = await fetch(url, opts);
-        let data = null;
-        try { data = await res.json(); } catch (_) { data = null; }
+        try {
+            const res = await fetch(url, opts);
+            let data = null;
+            try { data = await res.json(); } catch (_) { data = null; }
 
-        return { ok: res.ok, status: res.status, data };
+            return { ok: res.ok, status: res.status, data };
+        } catch (_) {
+            return { ok: false, status: 0, data: null };
+        }
     };
 
     App.formatRupiah = function (value, withPrefix = true) {

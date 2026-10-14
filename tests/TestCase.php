@@ -47,11 +47,11 @@ abstract class TestCase extends BaseTestCase
         $connection = (string) config('database.default');
         $database = (string) config("database.connections.{$connection}.database");
 
-        if ($connection !== 'sqlite' || $database !== ':memory:') {
+        if ($connection !== 'pgsql' || (! str_contains($database, 'test') && ! str_contains($database, 'testing')) || $database === 'moneyrecord') {
             throw new RuntimeException(
                 "Refusing to run tests: Laravel resolved the {$connection} connection to "
-                ."database \"{$database}\". The suite must use an in-memory SQLite database, "
-                .'because RefreshDatabase runs migrate:fresh and would wipe a real one. '
+                ."database \"{$database}\". The suite must use a dedicated PostgreSQL test database (e.g. moneyrecord_test), "
+                .'because RefreshDatabase runs migrate:fresh and would wipe the main database. '
                 .'Run ./test.sh, which forces the right environment.'
             );
         }
@@ -84,16 +84,14 @@ abstract class TestCase extends BaseTestCase
             );
         }
 
-        // Layer 2 — the process environment must point at in-memory SQLite.
-        // Cheap and early; createApplication() repeats the check against the
-        // resolved config, which is the one that cannot be forged.
+        // Layer 2 — the process environment must point at PostgreSQL test database.
         $connection = (string) getenv('DB_CONNECTION');
         $database = (string) getenv('DB_DATABASE');
 
-        if ($connection !== 'sqlite' || ($database !== '' && $database !== ':memory:')) {
+        if ($connection !== 'pgsql' || (! str_contains($database, 'test') && ! str_contains($database, 'testing')) || $database === 'moneyrecord') {
             throw new RuntimeException(
                 "Refusing to run tests: DB_CONNECTION={$connection}, DB_DATABASE={$database}. "
-                .'Use ./test.sh, which forces an in-memory SQLite database.'
+                .'Use ./test.sh, which forces a dedicated PostgreSQL test database (moneyrecord_test).'
             );
         }
     }

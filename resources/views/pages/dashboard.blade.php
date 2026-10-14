@@ -257,7 +257,7 @@
                             @foreach ($topAset as $item)
                                 <tr>
                                     <td>
-                                        <div class="flex items-center gap-2.5">
+                                        <div class="flex items-center gap-3">
                                             <span class="stat-icon stat-icon-sm">
                                                 <i class="fa-solid {{ $item->type === 'bank' ? 'fa-building-columns' : ($item->type === 'investment' ? 'fa-chart-line' : 'fa-wallet') }} text-brand" aria-hidden="true"></i>
                                             </span>

@@ -1,43 +1,75 @@
-name: moneyrecord
+name: moneyrecord2
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: moneyrecord2_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: moneyrecord
+      POSTGRES_USER: moneyrecord_usr
+      POSTGRES_PASSWORD: MrSecure_PgPass_2026!
+    volumes:
+      - mr_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moneyrecord_usr -d moneyrecord"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [mrnet]
+
+  redis:
+    image: redis:7-alpine
+    container_name: moneyrecord2_redis
+    restart: unless-stopped
+    command: redis-server --save 900 1 --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - mr_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [mrnet]
+
   php:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
     image: moneyrecord-php:12
+    container_name: moneyrecord2_php
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
-      # Only the source tree is synced. vendor/ & node_modules/ come from the
-      # image itself, so the host must never shadow them with an empty dir.
       - ./:/var/www/html:cached
     environment:
       APP_ENV: local
       APP_DEBUG: "false"
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: "3306"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
       DB_DATABASE: moneyrecord
       DB_USERNAME: moneyrecord_usr
-      DB_PASSWORD: b7nHwsXPdsDsYmcX
+      DB_PASSWORD: MrSecure_PgPass_2026!
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       QUEUE_CONNECTION: redis
       CACHE_STORE: redis
       SESSION_DRIVER: redis
-      # Reverse proxies allowed to set X-Forwarded-*. Symfony 6 dropped the "*"
-      # wildcard, so list concrete IPs/CIDRs.
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     networks: [mrnet]
 
   nginx:
     image: nginx:1.27-alpine
+    container_name: moneyrecord2_nginx
     restart: unless-stopped
     ports:
       - "9797:9797"
@@ -48,45 +80,10 @@ services:
       - php
     networks: [mrnet]
 
-  mysql:
-    image: mariadb:11
-    restart: unless-stopped
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
-      - --max-allowed-packet=256M
-      - --innodb-buffer-pool-size=512M
-    environment:
-      MYSQL_ROOT_PASSWORD: root_mr_local_only
-      MYSQL_DATABASE: moneyrecord
-      MYSQL_USER: moneyrecord_usr
-      MYSQL_PASSWORD: b7nHwsXPdsDsYmcX
-    volumes:
-      - mr_mysql:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 30s
-    networks: [mrnet]
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: redis-server --save 900 1 --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
-    volumes:
-      - mr_redis:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks: [mrnet]
-
   # Async work: AI calls, Telegram delivery, PDF exports, due-date reminders
   queue:
     image: moneyrecord-php:12
+    container_name: moneyrecord2_queue
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
@@ -94,26 +91,28 @@ services:
     environment:
       APP_ENV: local
       APP_DEBUG: "false"
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
       DB_DATABASE: moneyrecord
       DB_USERNAME: moneyrecord_usr
-      DB_PASSWORD: b7nHwsXPdsDsYmcX
+      DB_PASSWORD: MrSecure_PgPass_2026!
       REDIS_HOST: redis
       QUEUE_CONNECTION: redis
       CACHE_STORE: redis
       SESSION_DRIVER: redis
     command: php artisan queue:work --tries=3 --backoff=10 --max-time=3600
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     networks: [mrnet]
 
   # Scheduler: due-date reminders and overdue Telegram alerts
   scheduler:
     image: moneyrecord-php:12
+    container_name: moneyrecord2_scheduler
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
@@ -121,25 +120,26 @@ services:
     environment:
       APP_ENV: local
       APP_DEBUG: "false"
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
       DB_DATABASE: moneyrecord
       DB_USERNAME: moneyrecord_usr
-      DB_PASSWORD: b7nHwsXPdsDsYmcX
+      DB_PASSWORD: MrSecure_PgPass_2026!
       REDIS_HOST: redis
       QUEUE_CONNECTION: redis
       CACHE_STORE: redis
       SESSION_DRIVER: redis
     command: php artisan schedule:work
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     networks: [mrnet]
 
 volumes:
-  mr_mysql:
+  mr_pgdata:
   mr_redis:
 
 networks:

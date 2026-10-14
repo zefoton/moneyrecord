@@ -36,6 +36,7 @@ class MasterDataTest extends TestCase
         CategoryTemplates::seedFor($user);
 
         $counts = $user->categories()
+            ->reorder()
             ->selectRaw('type, COUNT(*) as total')
             ->groupBy('type')
             ->pluck('total', 'type');

@@ -1,335 +1,286 @@
 #!/usr/bin/env python3
+"""
+Import data from 'moneyrecord (2).sql' into PostgreSQL database.
+Eliminates sqlite dependency and imports complete data for all entities.
+"""
+import os
 import re
-import sqlite3
-import uuid
+import subprocess
 import sys
+import uuid
 from datetime import datetime
 
 SQL_FILE = 'moneyrecord (2).sql'
-DB_FILE = 'database/database.sqlite'
+TMP_SQL = '/tmp/import_postgres.sql'
 
-def parse_sql_file():
-    with open(SQL_FILE, 'r', encoding='utf-8', errors='ignore') as f:
-        sql = f.read()
-
-    def get_inserts(tbl):
-        matches = re.findall(r'INSERT INTO \`' + tbl + r'\` \(([^\)]*)\) VALUES\s*(.*?);', sql, re.DOTALL)
-        rows = []
-        for cols_str, vals_str in matches:
-            cols = [c.strip().strip('`') for c in cols_str.split(',')]
-            tuples = []
-            in_str = False
-            str_char = None
+def parse_tuple(s):
+    s = s.strip()
+    if s.startswith('('): s = s[1:]
+    if s.endswith('),') or s.endswith(');'): s = s[:-2]
+    elif s.endswith(')'): s = s[:-1]
+    
+    parts = []
+    current = []
+    in_str = False
+    escape = False
+    for ch in s:
+        if escape:
+            current.append(ch)
             escape = False
-            paren_depth = 0
-            current_tup = []
-            current_val = []
-            for ch in vals_str:
-                if escape:
-                    current_val.append(ch)
-                    escape = False
-                    continue
-                if ch == '\\':
-                    escape = True
-                    continue
-                if in_str:
-                    if ch == str_char:
-                        in_str = False
-                    else:
-                        current_val.append(ch)
-                else:
-                    if ch in ("'", '"'):
-                        in_str = True
-                        str_char = ch
-                    elif ch == '(':
-                        paren_depth += 1
-                        if paren_depth == 1:
-                            current_tup = []
-                            current_val = []
-                    elif ch == ')':
-                        paren_depth -= 1
-                        if paren_depth == 0:
-                            val = ''.join(current_val).strip()
-                            current_tup.append(val)
-                            tuples.append(current_tup)
-                    elif ch == ',' and paren_depth == 1:
-                        val = ''.join(current_val).strip()
-                        current_tup.append(val)
-                        current_val = []
-                    else:
-                        current_val.append(ch)
-            for t in tuples:
-                row_dict = {}
-                for i, c in enumerate(cols):
-                    if i < len(t):
-                        v = t[i]
-                        if v == 'NULL':
-                            v = None
-                        elif isinstance(v, str) and (v.startswith("'") and v.endswith("'")):
-                            v = v[1:-1]
-                        row_dict[c] = v
-                rows.append(row_dict)
-        return rows
+            continue
+        if ch == '\\':
+            escape = True
+            current.append(ch)
+            continue
+        if ch == "'":
+            in_str = not in_str
+            current.append(ch)
+            continue
+        if ch == ',' and not in_str:
+            parts.append(''.join(current).strip())
+            current = []
+            continue
+        current.append(ch)
+    if current:
+        parts.append(''.join(current).strip())
+    
+    clean_parts = []
+    for p in parts:
+        if p == 'NULL':
+            clean_parts.append(None)
+        elif p.startswith("'") and p.endswith("'"):
+            val = p[1:-1].replace("\\'", "'").replace('\\"', '"').replace('\\\\', '\\')
+            clean_parts.append(val)
+        else:
+            clean_parts.append(p)
+    return clean_parts
 
-    print("▸ Parsing tables from SQL dump...")
-    users = get_inserts('users')
-    assets = get_inserts('assets')
-    categories = get_inserts('categories')
-    transactions = get_inserts('transactions')
-    budgets = get_inserts('user_budget_settings')
-    secure_map = get_inserts('secure_id_map')
+def get_table_rows(table_name):
+    rows = []
+    in_tbl = False
+    with open(SQL_FILE, 'r', encoding='utf-8', errors='ignore') as f:
+        for line in f:
+            line_s = line.strip()
+            if line_s.startswith(f'INSERT INTO `{table_name}`'):
+                in_tbl = True
+                continue
+            if in_tbl:
+                if line_s.startswith('('):
+                    rows.append(parse_tuple(line_s))
+                if line_s.endswith(';'):
+                    in_tbl = False
+    return rows
 
-    print(f"✓ Users: {len(users)}, Assets: {len(assets)}, Categories: {len(categories)}, Transactions: {len(transactions)}, Budgets: {len(budgets)}, Secure Maps: {len(secure_map)}")
-    return users, assets, categories, transactions, budgets, secure_map
+def generate_postgres_sql():
+    print("▸ Reading tables from SQL file...")
+    users_data = get_table_rows('users')
+    assets_data = get_table_rows('assets')
+    categories_data = get_table_rows('categories')
+    transactions_data = get_table_rows('transactions')
+    budgets_data = get_table_rows('user_budget_settings')
+    secure_map_data = get_table_rows('secure_id_map')
 
-def migrate():
-    users_data, assets_data, categories_data, transactions_data, budgets_data, secure_map_data = parse_sql_file()
+    print(f"✓ Users: {len(users_data)}, Assets: {len(assets_data)}, Categories: {len(categories_data)}, Transactions: {len(transactions_data)}, Budgets: {len(budgets_data)}, Secure Maps: {len(secure_map_data)}")
 
-    # Build mapping for table + int_id -> uuid
     id_map = {}
     for sm in secure_map_data:
-        t_name = sm.get('table_name')
-        orig_id = str(sm.get('original_id'))
-        sec_id = sm.get('secure_id')
+        orig_id = sm[1]
+        sec_id = sm[2]
+        t_name = sm[4]
         if t_name and orig_id and sec_id:
-            id_map[(t_name, orig_id)] = sec_id
+            id_map[(t_name, str(orig_id))] = sec_id
 
     def get_uuid(tbl, orig_id):
         orig_id_str = str(orig_id)
         if (tbl, orig_id_str) in id_map:
             return id_map[(tbl, orig_id_str)]
-        # Deterministic UUID5 so it's repeatable
         gen_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"mr-{tbl}-{orig_id_str}"))
         id_map[(tbl, orig_id_str)] = gen_id
         return gen_id
 
-    conn = sqlite3.connect(DB_FILE)
-    cursor = conn.cursor()
+    def sql_str(val):
+        if val is None:
+            return "NULL"
+        escaped = str(val).replace("'", "''")
+        return f"'{escaped}'"
 
-    # Disable foreign keys temporarily during data replacement
-    cursor.execute("PRAGMA foreign_keys = OFF;")
+    def sql_num(val, default='0'):
+        if val is None or val == '':
+            return default
+        try:
+            return str(float(val))
+        except:
+            return default
 
-    print("▸ Clearing old dummy records...")
-    cursor.execute("DELETE FROM transactions;")
-    cursor.execute("DELETE FROM assets;")
-    cursor.execute("DELETE FROM categories;")
-    cursor.execute("DELETE FROM budget_settings;")
-    cursor.execute("DELETE FROM contacts;")
-    cursor.execute("DELETE FROM debts;")
-    cursor.execute("DELETE FROM debt_payments;")
-    # Delete non-admin dummy users
-    cursor.execute("DELETE FROM users WHERE email NOT IN ('admin@example.com', 'test@example.com');")
+    def sql_bool(val):
+        if str(val) in ('1', 'true', 'True'):
+            return "true"
+        return "false"
 
-    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    out = open(TMP_SQL, 'w', encoding='utf-8')
+    out.write("SET statement_timeout = 0;\n")
+    out.write("SET client_encoding = 'UTF8';\n")
+    out.write("SET session_replication_role = 'replica';\n\n")
 
-    print("▸ Importing real users...")
-    user_inserted = 0
+    # Clean existing data
+    out.write("TRUNCATE TABLE transactions CASCADE;\n")
+    out.write("TRUNCATE TABLE assets CASCADE;\n")
+    out.write("TRUNCATE TABLE categories CASCADE;\n")
+    out.write("TRUNCATE TABLE budget_settings CASCADE;\n")
+    out.write("TRUNCATE TABLE contacts CASCADE;\n")
+    out.write("TRUNCATE TABLE debts CASCADE;\n")
+    out.write("TRUNCATE TABLE debt_payments CASCADE;\n\n")
+
+    # Users
+    out.write("-- USERS\n")
+    valid_user_uuids = set()
     for u in users_data:
-        uid = str(u['id'])
+        uid = u[0]
         u_uuid = get_uuid('users', uid)
-        nama = u.get('nama_lengkap') or u.get('username') or 'Pengguna'
-        username = u.get('username') or f"user_{uid}"
-        email = u.get('email')
-        phone = u.get('no_tlpn')
-        password = u.get('password')
-        created_at = u.get('created_at') or now_str
-        updated_at = created_at
+        valid_user_uuids.add(u_uuid)
+        nama = u[1] or u[2] or 'Pengguna'
+        username = u[2] or f"user_{uid}"
+        email = (u[3] or f"user_{uid}@example.com").lower()
+        phone = u[4] or None
+        pwd = u[5] or ''
+        created_at = u[6] or '2025-09-07 00:00:00'
+        role = 'superadmin' if (username == 'nafiurohman' or email == 'coder.amatir@gmail.com' or str(uid) == '4') else 'user'
+        
+        out.write(f"INSERT INTO users (id, nama_lengkap, username, email, no_tlpn, password, email_verified_at, onboarding_completed_at, is_suspended, role, created_at, updated_at) "
+                  f"VALUES ({sql_str(u_uuid)}, {sql_str(nama)}, {sql_str(username)}, {sql_str(email)}, {sql_str(phone)}, {sql_str(pwd)}, {sql_str(created_at)}, {sql_str(created_at)}, false, {sql_str(role)}, {sql_str(created_at)}, {sql_str(created_at)}) "
+                  f"ON CONFLICT (id) DO UPDATE SET nama_lengkap=EXCLUDED.nama_lengkap, username=EXCLUDED.username, email=EXCLUDED.email, role=EXCLUDED.role, password=EXCLUDED.password;\n")
 
-        # Founder / Nafiurohman gets superadmin
-        if username == 'nafiurohman' or email == 'coder.amatir@gmail.com' or uid == '4':
-            role = 'superadmin'
-        else:
-            role = 'user'
-
-        # If user already exists by email/username, update it
-        cursor.execute("SELECT id FROM users WHERE email = ? OR username = ?", (email, username))
-        existing = cursor.fetchone()
-        if existing:
-            u_uuid = existing[0]
-            id_map[('users', uid)] = u_uuid
-            cursor.execute("""
-                UPDATE users SET
-                    nama_lengkap = ?,
-                    no_tlpn = ?,
-                    password = ?,
-                    role = ?,
-                    email_verified_at = COALESCE(email_verified_at, ?),
-                    onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
-                WHERE id = ?
-            """, (nama, phone, password, role, created_at, created_at, u_uuid))
-        else:
-            cursor.execute("""
-                INSERT INTO users (
-                    id, nama_lengkap, username, email, no_tlpn, password,
-                    email_verified_at, onboarding_completed_at, is_suspended,
-                    role, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
-            """, (u_uuid, nama, username, email, phone, password, created_at, created_at, role, created_at, updated_at))
-            user_inserted += 1
-
-    print(f"✓ Users processed: {len(users_data)} (inserted {user_inserted})")
-
-    print("▸ Importing real assets...")
-    asset_inserted = 0
+    # Assets
+    out.write("\n-- ASSETS\n")
     for a in assets_data:
-        aid = str(a['id'])
+        aid = a[0]
         a_uuid = get_uuid('assets', aid)
-        user_uuid = get_uuid('users', str(a['user_id']))
-        name = a.get('name') or 'Aset'
-        balance = float(a.get('balance') or 0.0)
-        a_type = a.get('type') or 'cash'
-        if a_type not in ('cash', 'bank', 'investment', 'other'):
-            a_type = 'cash'
-        display_order = int(a.get('display_order') or 0)
-        created_at = a.get('created_at') or now_str
-        updated_at = created_at
+        u_uuid = get_uuid('users', a[1])
+        name = a[2] or 'Aset'
+        balance = sql_num(a[3])
+        atype = a[4] if a[4] in ('cash', 'bank', 'investment', 'other') else 'cash'
+        disp_order = a[5] or '0'
+        created_at = a[6] or '2025-09-07 00:00:00'
 
-        cursor.execute("""
-            INSERT INTO assets (id, user_id, name, balance, type, display_order, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (a_uuid, user_uuid, name, balance, a_type, display_order, created_at, updated_at))
-        asset_inserted += 1
-    print(f"✓ Assets inserted: {asset_inserted}")
+        out.write(f"INSERT INTO assets (id, user_id, name, balance, type, display_order, created_at, updated_at) "
+                  f"VALUES ({sql_str(a_uuid)}, {sql_str(u_uuid)}, {sql_str(name)}, {balance}, {sql_str(atype)}, {disp_order}, {sql_str(created_at)}, {sql_str(created_at)}) "
+                  f"ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, balance=EXCLUDED.balance, type=EXCLUDED.type;\n")
 
-    print("▸ Importing real categories...")
-    cat_inserted = 0
-    # Keep track of (user_uuid, name, type) to avoid any potential duplicate constraint violation
+    # Categories
+    out.write("\n-- CATEGORIES\n")
     seen_cats = {}
     for c in categories_data:
-        cid = str(c['id'])
-        c_uuid = get_uuid('categories', cid)
-        user_uuid = get_uuid('users', str(c['user_id']))
-        name = (c.get('name') or 'Kategori').strip()
-        c_type = c.get('type') or 'expense'
-        if c_type not in ('income', 'expense'):
-            c_type = 'expense'
-        display_order = int(c.get('display_order') or 0)
-        created_at = c.get('created_at') or now_str
-        updated_at = created_at
-
-        cat_key = (user_uuid, name.lower(), c_type)
+        cid = c[0]
+        u_uuid = get_uuid('users', c[1])
+        name = (c[2] or 'Kategori').strip()
+        ctype = c[3] if c[3] in ('income', 'expense') else 'expense'
+        disp_order = c[4] or '0'
+        created_at = c[5] or '2025-09-07 00:00:00'
+        
+        cat_key = (u_uuid, name.lower(), ctype)
         if cat_key in seen_cats:
-            # Map duplicate id to existing cat uuid
-            id_map[('categories', cid)] = seen_cats[cat_key]
+            c_uuid = seen_cats[cat_key]
+            id_map[('categories', str(cid))] = c_uuid
             continue
-
+        
+        c_uuid = get_uuid('categories', cid)
         seen_cats[cat_key] = c_uuid
-        cursor.execute("""
-            INSERT INTO categories (id, user_id, name, type, display_order, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (c_uuid, user_uuid, name, c_type, display_order, created_at, updated_at))
-        cat_inserted += 1
-    print(f"✓ Categories inserted: {cat_inserted}")
 
-    print("▸ Importing real transactions...")
-    trx_inserted = 0
+        out.write(f"INSERT INTO categories (id, user_id, name, type, display_order, created_at, updated_at) "
+                  f"VALUES ({sql_str(c_uuid)}, {sql_str(u_uuid)}, {sql_str(name)}, {sql_str(ctype)}, {disp_order}, {sql_str(created_at)}, {sql_str(created_at)}) "
+                  f"ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, type=EXCLUDED.type;\n")
+
+    # Transactions
+    out.write("\n-- TRANSACTIONS\n")
+    trx_count = 0
     for t in transactions_data:
-        tid = str(t['id'])
+        tid = t[0]
         t_uuid = get_uuid('transactions', tid)
-        user_uuid = get_uuid('users', str(t['user_id']))
-        t_type = t.get('type') or 'expense'
-        if t_type not in ('income', 'expense', 'transfer'):
-            t_type = 'expense'
-        t_date = t.get('date') or now_str[:10]
-        amount = float(t.get('amount') or 0.0)
-
-        cid = t.get('category_id')
+        u_uuid = get_uuid('users', t[1])
+        ttype = t[2] if t[2] in ('income', 'expense', 'transfer') else 'expense'
+        tdate = t[3] or '2025-09-07'
+        amount = sql_num(t[4])
+        
+        cid = t[5]
         cat_uuid = None
         if cid and str(cid) != '0' and ('categories', str(cid)) in id_map:
             cat_uuid = id_map[('categories', str(cid))]
-
-        aid = str(t.get('asset_id'))
+            
+        aid = t[6]
         asset_uuid = get_uuid('assets', aid)
-
-        to_aid = t.get('to_asset_id')
+        
+        to_aid = t[7]
         to_asset_uuid = None
         if to_aid and str(to_aid) != '0' and ('assets', str(to_aid)) in id_map:
             to_asset_uuid = id_map[('assets', str(to_aid))]
+            
+        desc = t[8] or ''
+        notes = t[9] or None
+        image = t[10] or None
+        created_at = t[11] or '2025-09-07 00:00:00'
+        updated_at = t[12] or created_at
 
-        desc = t.get('description')
-        notes = t.get('notes')
-        image = t.get('image_path')
-        created_at = t.get('created_at') or now_str
-        updated_at = t.get('updated_at') or created_at
+        out.write(f"INSERT INTO transactions (id, user_id, type, date, amount, category_id, asset_id, to_asset_id, description, notes, image_path, created_at, updated_at) "
+                  f"VALUES ({sql_str(t_uuid)}, {sql_str(u_uuid)}, {sql_str(ttype)}, {sql_str(tdate)}, {amount}, {sql_str(cat_uuid)}, {sql_str(asset_uuid)}, {sql_str(to_asset_uuid)}, {sql_str(desc)}, {sql_str(notes)}, {sql_str(image)}, {sql_str(created_at)}, {sql_str(updated_at)}) "
+                  f"ON CONFLICT (id) DO UPDATE SET amount=EXCLUDED.amount, description=EXCLUDED.description;\n")
+        trx_count += 1
 
-        cursor.execute("""
-            INSERT INTO transactions (
-                id, user_id, type, date, amount, category_id,
-                asset_id, to_asset_id, description, notes, image_path,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (t_uuid, user_uuid, t_type, t_date, amount, cat_uuid, asset_uuid, to_asset_uuid, desc, notes, image, created_at, updated_at))
-        trx_inserted += 1
-    print(f"✓ Transactions inserted: {trx_inserted}")
-
-    print("▸ Importing real budget settings...")
-    cursor.execute("SELECT id FROM users")
-    valid_user_uuids = set(r[0] for r in cursor.fetchall())
-
-    budget_inserted = 0
-    processed_budget_users = set()
+    # Budget Settings
+    out.write("\n-- BUDGET SETTINGS\n")
     for b in budgets_data:
-        uid = str(b['user_id'])
-        user_uuid = get_uuid('users', uid)
-        if user_uuid not in valid_user_uuids:
+        uid = b[1]
+        u_uuid = get_uuid('users', uid)
+        if u_uuid not in valid_user_uuids:
             continue
         b_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"mr-budget-{uid}"))
-        exp_limit_en = 1 if str(b.get('expense_limit_enabled')) in ('1', 'true', 'True') else 0
-        exp_limit = float(b.get('expense_limit') or 0.0)
-        inc_target_en = 1 if str(b.get('income_target_enabled')) in ('1', 'true', 'True') else 0
-        inc_target = float(b.get('income_target') or 0.0)
-        created_at = b.get('created_at') or now_str
-        updated_at = b.get('updated_at') or created_at
+        exp_limit_en = sql_bool(b[2])
+        exp_limit = sql_num(b[3])
+        inc_target_en = sql_bool(b[4])
+        inc_target = sql_num(b[5])
+        created_at = b[6] or '2025-09-07 00:00:00'
+        updated_at = b[7] or created_at
 
-        cursor.execute("""
-            INSERT OR REPLACE INTO budget_settings (
-                id, user_id, expense_limit_enabled, expense_limit,
-                income_target_enabled, income_target, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (b_uuid, user_uuid, exp_limit_en, exp_limit, inc_target_en, inc_target, created_at, updated_at))
-        processed_budget_users.add(user_uuid)
-        budget_inserted += 1
+        out.write(f"INSERT INTO budget_settings (id, user_id, expense_limit_enabled, expense_limit, income_target_enabled, income_target, created_at, updated_at) "
+                  f"VALUES ({sql_str(b_uuid)}, {sql_str(u_uuid)}, {exp_limit_en}, {exp_limit}, {inc_target_en}, {inc_target}, {sql_str(created_at)}, {sql_str(updated_at)}) "
+                  f"ON CONFLICT (user_id) DO UPDATE SET expense_limit=EXCLUDED.expense_limit, income_target=EXCLUDED.income_target;\n")
 
-    # Also check users table for budget fields if not already imported
-    for u in users_data:
-        uid = str(u['id'])
-        user_uuid = get_uuid('users', uid)
-        if user_uuid not in processed_budget_users:
-            exp_limit_en = 1 if str(u.get('expense_limit_enabled')) in ('1', 'true') else 0
-            exp_limit = float(u.get('expense_limit') or 0.0)
-            inc_target_en = 1 if str(u.get('income_target_enabled')) in ('1', 'true') else 0
-            inc_target = float(u.get('income_target') or 0.0)
-            if exp_limit_en or inc_target_en or exp_limit > 0 or inc_target > 0:
-                b_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"mr-budget-{uid}"))
-                cursor.execute("""
-                    INSERT OR REPLACE INTO budget_settings (
-                        id, user_id, expense_limit_enabled, expense_limit,
-                        income_target_enabled, income_target, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (b_uuid, user_uuid, exp_limit_en, exp_limit, inc_target_en, inc_target, now_str, now_str))
-                budget_inserted += 1
+    # Recompute asset balances
+    out.write("\n-- RECOMPUTE ASSET BALANCES\n")
+    out.write("""
+UPDATE assets a
+SET balance = COALESCE((
+    SELECT SUM(
+        CASE t.type
+            WHEN 'income'  THEN  t.amount
+            WHEN 'expense' THEN -t.amount
+            ELSE                 -t.amount
+        END
+    )
+    FROM transactions t
+    WHERE t.asset_id = a.id
+), 0) + COALESCE((
+    SELECT SUM(t.amount)
+    FROM transactions t
+    WHERE t.to_asset_id = a.id AND t.type = 'transfer'
+), 0);
+""")
 
-    print(f"✓ Budget settings inserted: {budget_inserted}")
+    out.write("\nSET session_replication_role = 'origin';\n")
+    out.close()
+    print(f"✓ Generated {TMP_SQL} with {trx_count} transactions.")
 
-    # Re-enable foreign keys and commit
-    cursor.execute("PRAGMA foreign_keys = ON;")
-    conn.commit()
-
-    # Integrity check
-    cursor.execute("PRAGMA foreign_key_check;")
-    fk_errors = cursor.fetchall()
-    if fk_errors:
-        print(f"✗ Foreign key check found {len(fk_errors)} errors:", fk_errors[:5])
+def apply_to_postgres():
+    generate_postgres_sql()
+    print("▸ Applying SQL to PostgreSQL container 'moneyrecord2_postgres'...")
+    cmd = "docker exec -i moneyrecord2_postgres psql -U moneyrecord_usr -d moneyrecord < " + TMP_SQL
+    res = subprocess.run(cmd, shell=True)
+    if res.returncode == 0:
+        print("✓ All data successfully imported into PostgreSQL!")
     else:
-        print("✓ PRAGMA foreign_key_check: 0 errors (100% integrity valid)")
-
-    # Verify counts
-    for tbl in ('users', 'assets', 'categories', 'transactions', 'budget_settings'):
-        cursor.execute(f"SELECT COUNT(*) FROM {tbl}")
-        print(f"  Count {tbl}: {cursor.fetchone()[0]}")
-
-    conn.close()
-    print("✓ Real data migration completed successfully!")
+        print("✗ Failed to import into PostgreSQL container. Returncode:", res.returncode)
 
 if __name__ == '__main__':
-    migrate()
+    if len(sys.argv) > 1 and sys.argv[1] == '--sql-only':
+        generate_postgres_sql()
+    else:
+        apply_to_postgres()

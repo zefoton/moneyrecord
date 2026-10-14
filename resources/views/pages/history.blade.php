@@ -192,9 +192,21 @@
                                     </span>
                                 </td>
                                 <td class="actions">
-                                    <a href="{{ route('transactions.edit', $trx) }}" class="btn btn-ghost btn-icon btn-sm" aria-label="Edit">
+                                    <a href="{{ route('transactions.edit', $trx) }}" class="btn btn-ghost btn-icon btn-sm" aria-label="Edit transaksi">
                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                     </a>
+                                    <form class="inline" method="POST" action="{{ route('transactions.destroy', $trx) }}"
+                                          data-confirm="Hapus transaksi ini? Saldo aset akan dikembalikan seperti semula."
+                                          data-confirm-title="Hapus transaksi"
+                                          data-confirm-text="Ya, hapus"
+                                          data-confirm-danger="true">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-expense"
+                                                aria-label="Hapus transaksi">
+                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         @endforeach

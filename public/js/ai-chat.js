@@ -166,7 +166,7 @@
         hideTyping();
         typing?.remove();
 
-        if (!ok || !data) {
+        if (!data) {
             addMessage('assistant',
                 'Maaf, pesan gagal dikirim. Periksa koneksi internetmu lalu coba lagi.', false);
         } else if (data.ok) {
