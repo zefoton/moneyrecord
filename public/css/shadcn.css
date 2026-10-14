@@ -592,3 +592,24 @@
 }
 
 .gap-2-5, .gap-2\.5 { gap: 10px; }
+
+/* Asset page Hero typography */
+.asset-hero-label {
+    font-size: 0.9375rem !important;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+}
+.asset-hero-nominal {
+    font-size: 2.75rem !important;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+}
+.asset-hero-meta {
+    font-size: 0.875rem !important;
+}
+@media (max-width: 640px) {
+    .asset-hero-nominal {
+        font-size: 2rem !important;
+    }
+}

@@ -70,6 +70,9 @@ class BackupService
         if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
             throw new RuntimeException("Direktori backup tidak bisa dibuat: {$dir}");
         }
+        if (! is_writable($dir)) {
+            @chmod($dir, 0777);
+        }
 
         $target = $dir.'/moneyrecord_'.$stamp.'.sql.gz';
 

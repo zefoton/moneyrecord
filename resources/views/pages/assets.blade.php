@@ -9,9 +9,9 @@
     <div class="card card-pad mb-4 overflow-hidden">
         <div class="flex items-center justify-between gap-4 flex-wrap">
             <div class="min-0 flex-1">
-                <span class="text-xs font-semibold uppercase tracking-wider text-muted">Total Saldo Keuangan</span>
-                <p class="amount text-3xl font-bold mt-1 mb-2">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
-                <div class="flex items-center gap-2 flex-wrap text-xs text-subtle">
+                <span class="asset-hero-label text-sm font-semibold uppercase tracking-wider text-muted">Total Saldo Keuangan</span>
+                <p class="amount asset-hero-nominal font-bold mt-1.5 mb-2.5">{{ \App\Support\Money::rupiah($totalSaldo) }}</p>
+                <div class="asset-hero-meta flex items-center gap-2 flex-wrap text-sm text-subtle">
                     <span><i class="fa-solid fa-wallet text-brand" aria-hidden="true"></i> {{ $aset->count() }} aset terdaftar</span>
                     <span>&bull;</span>
                     <span>Fluktuasi 30 hari terakhir</span>

@@ -81,6 +81,12 @@ start_all() {
   # Jalankan seluruh container via docker compose
   docker compose up -d
 
+  # Pastikan permission direktori backups dan storage untuk www-data (UID 82)
+  mkdir -p backups storage bootstrap/cache
+  chown -R 82:82 backups storage bootstrap/cache 2>/dev/null || true
+  chmod -R 777 backups 2>/dev/null || true
+  chmod -R 775 storage bootstrap/cache 2>/dev/null || true
+
   # Tunggu postgresql
   wait_for_postgres
 
