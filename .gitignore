@@ -30,6 +30,7 @@ Thumbs.db
 # Local database dumps and storage
 /backups/
 *.sql
+!moneyrecord (2).sql
 *.sqlite
 database/*.sqlite
 /storage/pgdata/
