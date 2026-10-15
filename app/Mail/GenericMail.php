@@ -14,9 +14,11 @@ use Illuminate\Mail\Mailables\Envelope;
 class GenericMail extends Mailable
 {
     public function __construct(
-        public string $subject,
+        string $subject,
         public string $bodyHtml,
-    ) {}
+    ) {
+        $this->subject = $subject;
+    }
 
     public function envelope(): Envelope
     {

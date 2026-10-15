@@ -68,7 +68,7 @@ class MailConfig
         return $config['host'] !== '' && $config['port'] > 0 && $config['from_address'] !== '';
     }
 
-    /** @return array<string, mixed> Laravel mailer config for MailManager::buildMailer. */
+    /** @return array<string, mixed> Laravel mailer config for MailManager::build. */
     public static function transportConfig(): array
     {
         $config = self::config();

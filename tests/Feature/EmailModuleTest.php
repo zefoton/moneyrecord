@@ -120,6 +120,7 @@ class EmailModuleTest extends TestCase
         $this->assertSame('someone@example.com', $log->recipient);
         $this->assertSame(EmailLog::STATUS_FAILED, $log->status);
         $this->assertNotEmpty($log->error);
+        $this->assertStringNotContainsString('buildMailer', (string) $log->error);
 
         $this->assertDatabaseHas('security_logs', ['event' => 'email.test_sent']);
     }

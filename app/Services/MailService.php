@@ -70,7 +70,7 @@ class MailService
         $config = MailConfig::config();
 
         try {
-            $mailer = app(MailManager::class)->buildMailer(MailConfig::transportConfig());
+            $mailer = app(MailManager::class)->build(MailConfig::transportConfig());
 
             $message = new GenericMail($subject, $bodyHtml);
 
