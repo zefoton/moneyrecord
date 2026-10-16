@@ -33,6 +33,13 @@
     <p class="help-lead">Punya pertanyaan, laporan bug, atau masukan? Jangan sungkan menghubungi kami.</p>
 
     <section class="help-section">
+        <h2>Kontak</h2>
+        <ul>
+            <li>Email: <a href="mailto:support@beznproject.com">support@beznproject.com</a></li>
+        </ul>
+    </section>
+
+    <section class="help-section">
         <h2>Pertanyaan umum</h2>
         <ul>
             <li>Cek dulu <a href="{{ route('help.index') }}">halaman bantuan</a> — sebagian besar pertanyaan sudah terjawab di sana.</li>
