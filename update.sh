@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Money Record — Production Update Script
-#  Usage: git pull && ./update.sh   (atau langsung ./update.sh)
+#  Usage: git pull && ./update.sh
 # =============================================================================
 set -euo pipefail
 
@@ -28,17 +28,11 @@ c_info "=========================================================="
 c_info "  Money Record — Memulai Proses Update Production"
 c_info "=========================================================="
 
-# 1. Tarik update terbaru dari Git jika repositori memiliki upstream
-if [[ -d .git ]] && git rev-parse --abbrev-ref @{u} >/dev/null 2>&1; then
-  c_info "▸ Menarik perubahan terbaru dari Git (git pull --ff-only)..."
-  git pull --ff-only || c_warn "⚠ git pull dilewati (mungkin sudah ditarik manual atau ada perubahan lokal)."
-fi
-
-# 2. Backup database sebelum migrasi
+# 1. Backup database sebelum migrasi
 c_info "▸ Membuat backup database sebelum update..."
 ./backup.sh || c_warn "⚠ Backup otomatis dilewati (pastikan container database aktif)."
 
-# 3. Pastikan semua container berjalan (dan rebuild jika ada argumen --build)
+# 2. Pastikan semua container berjalan (dan rebuild jika ada argumen --build)
 if [[ "${1:-}" == "--build" ]]; then
   c_info "▸ Membangun ulang image PHP (--build)..."
   docker compose build php
