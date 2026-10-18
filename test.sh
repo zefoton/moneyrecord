@@ -5,10 +5,17 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
 
+if [[ -f .env ]]; then
+    set -a; source .env; set +a
+fi
+
+PG_USER="${DB_USERNAME:-moneyrecord_usr}"
+PG_PASS="${DB_PASSWORD:-MrSecure_PgPass_2026!}"
+
 if docker ps --format '{{.Names}}' | grep -q '^moneyrecord2_php$'; then
     # Ensure test database exists in postgres container
-    docker exec -i -e PGPASSWORD=MrSecure_PgPass_2026! moneyrecord2_postgres psql -U moneyrecord_usr -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='moneyrecord_test'" 2>/dev/null | grep -q 1 || \
-    docker exec -i -e PGPASSWORD=MrSecure_PgPass_2026! moneyrecord2_postgres psql -U moneyrecord_usr -d postgres -c "CREATE DATABASE moneyrecord_test;" >/dev/null 2>&1 || true
+    docker exec -i -e PGPASSWORD="$PG_PASS" moneyrecord2_postgres psql -U "$PG_USER" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='moneyrecord_test'" 2>/dev/null | grep -q 1 || \
+    docker exec -i -e PGPASSWORD="$PG_PASS" moneyrecord2_postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE moneyrecord_test;" >/dev/null 2>&1 || true
 
     # Clear cached config before testing
     docker exec -i moneyrecord2_php php artisan config:clear >/dev/null 2>&1 || true
@@ -20,8 +27,8 @@ if docker ps --format '{{.Names}}' | grep -q '^moneyrecord2_php$'; then
         -e DB_HOST=postgres \
         -e DB_PORT=5432 \
         -e DB_DATABASE=moneyrecord_test \
-        -e DB_USERNAME=moneyrecord_usr \
-        -e DB_PASSWORD=MrSecure_PgPass_2026! \
+        -e DB_USERNAME="$PG_USER" \
+        -e DB_PASSWORD="$PG_PASS" \
         -e CACHE_STORE=array \
         -e SESSION_DRIVER=array \
         -e QUEUE_CONNECTION=sync \
@@ -63,8 +70,8 @@ exec env \
     DB_HOST=127.0.0.1 \
     DB_PORT=5433 \
     DB_DATABASE=moneyrecord_test \
-    DB_USERNAME=moneyrecord_usr \
-    DB_PASSWORD=MrSecure_PgPass_2026! \
+    DB_USERNAME="$PG_USER" \
+    DB_PASSWORD="$PG_PASS" \
     CACHE_STORE=array \
     SESSION_DRIVER=array \
     QUEUE_CONNECTION=sync \

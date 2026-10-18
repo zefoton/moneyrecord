@@ -26,26 +26,27 @@ return [
     |--------------------------------------------------------------------------
     |
     | Failed logins allowed per account per window, and per IP. Cloudflare
-    | Turnstile is the first line of defence; this is the second.
+    | Turnstile / WAF is the first line of defence; this is the second.
     |
     */
-    'login_max_attempts' => 5,
-    'login_decay_minutes' => 15,
+    'login_max_attempts' => 15,
+    'login_decay_minutes' => 5,
 
     /*
     |--------------------------------------------------------------------------
     | Registration throttling
     |--------------------------------------------------------------------------
     */
-    'register_max_attempts' => 5,
-    'register_decay_hours' => 24,
+    'register_max_attempts' => 30,
+    'register_decay_hours' => 1,
 
     /*
     |--------------------------------------------------------------------------
     | AI assistant limits (protects the user's own API key from abuse)
     |--------------------------------------------------------------------------
     */
-    'ai_messages_per_minute' => 12,
+    'ai_messages_per_minute' => 30,
+    'ai_scans_per_minute' => 20,
     'ai_max_context_messages' => 20,
 
     'upload_max_kb' => 8192,

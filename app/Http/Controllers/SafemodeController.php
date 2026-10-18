@@ -52,6 +52,8 @@ class SafemodeController extends Controller
             ->first();
 
         if (! $user || (! $user->isAdmin() && ! $user->isSuperAdmin())) {
+            $request->attributes->set(\App\Http\Middleware\ThrottleAuth::FAILED_FLAG, true);
+
             $this->security->record(
                 SecurityLog::LOGIN_FAILED,
                 $user ?? $identity,
@@ -65,10 +67,30 @@ class SafemodeController extends Controller
             ]);
         }
 
+        $user->releaseExpiredSuspension();
+
+        if ($user->isBlocked() && ! $user->isOwner()) {
+            $request->attributes->set(\App\Http\Middleware\ThrottleAuth::FAILED_FLAG, true);
+
+            $this->security->record(
+                SecurityLog::LOGIN_FAILED,
+                $user,
+                'failed',
+                'safemode.login',
+                ['blocked' => true, 'safemode' => true]
+            );
+
+            throw ValidationException::withMessages([
+                'username' => 'Username/email atau password salah.',
+            ]);
+        }
+
         if (! Auth::attempt([
             'username' => $user->username,
             'password' => $credentials['password'],
         ])) {
+            $request->attributes->set(\App\Http\Middleware\ThrottleAuth::FAILED_FLAG, true);
+
             $this->security->record(
                 SecurityLog::LOGIN_FAILED,
                 $user,

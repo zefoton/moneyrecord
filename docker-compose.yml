@@ -6,16 +6,16 @@ services:
     container_name: moneyrecord2_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: moneyrecord
-      POSTGRES_USER: moneyrecord_usr
-      POSTGRES_PASSWORD: MrSecure_PgPass_2026!
+      POSTGRES_DB: "${DB_DATABASE:-moneyrecord}"
+      POSTGRES_USER: "${DB_USERNAME:-moneyrecord_usr}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}"
     volumes:
       - mr_pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U moneyrecord_usr -d moneyrecord"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-moneyrecord_usr} -d ${DB_DATABASE:-moneyrecord}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -46,14 +46,14 @@ services:
     volumes:
       - ./:/var/www/html:cached
     environment:
-      APP_ENV: local
-      APP_DEBUG: "false"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: moneyrecord
-      DB_USERNAME: moneyrecord_usr
-      DB_PASSWORD: MrSecure_PgPass_2026!
+      DB_DATABASE: "${DB_DATABASE:-moneyrecord}"
+      DB_USERNAME: "${DB_USERNAME:-moneyrecord_usr}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       QUEUE_CONNECTION: redis
@@ -89,14 +89,14 @@ services:
     volumes:
       - ./:/var/www/html:cached
     environment:
-      APP_ENV: local
-      APP_DEBUG: "false"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: moneyrecord
-      DB_USERNAME: moneyrecord_usr
-      DB_PASSWORD: MrSecure_PgPass_2026!
+      DB_DATABASE: "${DB_DATABASE:-moneyrecord}"
+      DB_USERNAME: "${DB_USERNAME:-moneyrecord_usr}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}"
       REDIS_HOST: redis
       QUEUE_CONNECTION: redis
       CACHE_STORE: redis
@@ -118,14 +118,14 @@ services:
     volumes:
       - ./:/var/www/html:cached
     environment:
-      APP_ENV: local
-      APP_DEBUG: "false"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: moneyrecord
-      DB_USERNAME: moneyrecord_usr
-      DB_PASSWORD: MrSecure_PgPass_2026!
+      DB_DATABASE: "${DB_DATABASE:-moneyrecord}"
+      DB_USERNAME: "${DB_USERNAME:-moneyrecord_usr}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}"
       REDIS_HOST: redis
       QUEUE_CONNECTION: redis
       CACHE_STORE: redis

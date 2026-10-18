@@ -13,8 +13,8 @@ echo "▸ Building caches…"
 if docker compose version >/dev/null 2>&1 && docker compose ps --status running 2>/dev/null | grep -q php; then
     docker compose exec -T php php artisan config:cache
     docker compose exec -T php php artisan route:cache
-    docker compose exec -T php artisan view:cache
-    docker compose exec -T php artisan event:cache
+    docker compose exec -T php php artisan view:cache
+    docker compose exec -T php php artisan event:cache
     echo "▸ Rebuilding image for production opcache settings…"
     docker compose build php
     docker compose up -d --force-recreate php queue scheduler

@@ -311,6 +311,58 @@
         return 'Rp ' + Math.round(Number(v) || 0).toLocaleString('id-ID');
     }
 
+    function parseScanAmount(v) {
+        if (typeof v === 'number') return Math.round(v);
+        let s = String(v || '').trim().replace(/^(Rp|IDR)\s*/i, '').trim();
+        s = s.replace(/[.,]\d{1,2}$/, function (m) {
+            return m.length === 3 ? '' : m;
+        });
+        return Number(s.replace(/\D/g, '')) || 0;
+    }
+
+    function updateScanTotal() {
+        const totalEl = document.getElementById('scan-total-amount');
+        const infoEl = document.getElementById('scan-selected-info');
+        const breakdownEl = document.getElementById('scan-total-breakdown');
+        if (!scanRows) return;
+
+        const allRows = Array.from(scanRows.querySelectorAll('.ai-scan-row'));
+        let selectedCount = 0;
+        let totalExpense = 0;
+        let totalIncome = 0;
+
+        allRows.forEach(function (r) {
+            const check = r.querySelector('.scan-check');
+            if (!check || !check.checked) return;
+            selectedCount += 1;
+            const amt = parseScanAmount(r.querySelector('.scan-amount')?.value);
+            const type = r.querySelector('.scan-type')?.value || 'expense';
+            if (type === 'income') {
+                totalIncome += amt;
+            } else {
+                totalExpense += amt;
+            }
+        });
+
+        const grandTotal = totalExpense + totalIncome;
+
+        if (totalEl) {
+            totalEl.textContent = rupiah(grandTotal);
+        }
+        if (infoEl) {
+            infoEl.textContent = selectedCount + ' dari ' + allRows.length + ' item dipilih';
+        }
+        if (breakdownEl) {
+            if (totalExpense > 0 && totalIncome > 0) {
+                breakdownEl.textContent = 'Pengeluaran: ' + rupiah(totalExpense) + ' · Pemasukan: ' + rupiah(totalIncome);
+                breakdownEl.hidden = false;
+            } else {
+                breakdownEl.textContent = '';
+                breakdownEl.hidden = true;
+            }
+        }
+    }
+
     function setScanStatus(text, tone) {
         if (!scanStatus) return;
         scanStatus.textContent = text;
@@ -347,23 +399,37 @@
                 '<input type="text" class="input input-compact scan-desc" aria-label="Keterangan" placeholder="Keterangan">' +
                 '<input type="hidden" class="scan-hint" value="">';
 
-            row.querySelector('.scan-type').value = item.type === 'income' ? 'income' : 'expense';
-            row.querySelector('.scan-amount').value = Math.round(Number(item.amount) || 0);
-            row.querySelector('.scan-date').value = item.date || today;
-            row.querySelector('.scan-desc').value = item.description || '';
-            row.querySelector('.scan-hint').value = item.category_hint || '';
-
+            const typeSelect = row.querySelector('.scan-type');
+            const amountInput = row.querySelector('.scan-amount');
+            const dateInput = row.querySelector('.scan-date');
+            const descInput = row.querySelector('.scan-desc');
+            const hintInput = row.querySelector('.scan-hint');
             const check = row.querySelector('.scan-check');
+
+            typeSelect.value = item.type === 'income' ? 'income' : 'expense';
+            amountInput.value = Math.round(Number(item.amount) || 0);
+            dateInput.value = item.date || today;
+            descInput.value = item.description || '';
+            hintInput.value = item.category_hint || '';
+
             check.addEventListener('change', function () {
                 row.classList.toggle('is-selected', check.checked);
+                updateScanTotal();
             });
+
+            amountInput.addEventListener('input', updateScanTotal);
+            amountInput.addEventListener('change', updateScanTotal);
+            typeSelect.addEventListener('change', updateScanTotal);
 
             row.querySelector('[data-drop]').addEventListener('click', function () {
                 row.remove();
+                updateScanTotal();
             });
 
             scanRows.appendChild(row);
         });
+
+        updateScanTotal();
     }
 
     scanBtn?.addEventListener('click', function () { scanFile?.click(); });
@@ -424,46 +490,58 @@
     scanForm?.addEventListener('submit', function (e) {
         e.preventDefault();
 
-        const assetId = scanForm.querySelector('#scan-asset').value;
+        const assetSelect = scanForm.querySelector('#scan-asset');
+        const assetId = assetSelect ? assetSelect.value : '';
         if (!assetId) {
             App.toast('Pilih aset dulu.', 'error');
             return;
         }
 
+        const today = new Date().toISOString().slice(0, 10);
+
         const rows = Array.from(scanForm.querySelectorAll('.ai-scan-row'))
-            .filter(function (r) { return r.querySelector('.scan-check').checked; })
+            .filter(function (r) { return r.querySelector('.scan-check')?.checked; })
             .map(function (r) {
-                const amount = Number(String(r.querySelector('.scan-amount').value).replace(/\D/g, ''));
+                const amount = parseScanAmount(r.querySelector('.scan-amount')?.value);
                 return {
-                    type: r.querySelector('.scan-type').value,
-                    date: r.querySelector('.scan-date').value,
+                    type: r.querySelector('.scan-type')?.value || 'expense',
+                    date: r.querySelector('.scan-date')?.value || today,
                     amount: amount > 0 ? amount : 0,
                     asset_id: assetId,
-                    description: r.querySelector('.scan-desc').value || 'Dari struk',
+                    description: r.querySelector('.scan-desc')?.value || 'Dari struk',
                 };
             })
             .filter(function (r) { return r.amount > 0; });
 
         if (!rows.length) {
-            App.toast('Centang minimal satu transaksi.', 'warning');
+            App.toast('Centang minimal satu transaksi dengan nominal lebih dari 0.', 'warning');
             return;
         }
 
-        scanSave.disabled = true;
-        scanSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan…';
+        if (scanSave) {
+            scanSave.disabled = true;
+            scanSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan…';
+        }
 
         App.request('/transaksi', { method: 'POST', body: { rows: rows } }).then(function (res) {
-            scanSave.disabled = false;
-            scanSave.innerHTML = '<i class="fa-solid fa-check"></i> Simpan Terpilih';
+            if (scanSave) {
+                scanSave.disabled = false;
+                scanSave.innerHTML = '<i class="fa-solid fa-check"></i> Simpan Terpilih';
+            }
 
-            if (res.ok && res.data && res.data.success) {
+            if (res.ok && res.data && (res.data.success || res.data.ok)) {
                 App.closeModal(scanModal);
                 App.toast(res.data.message || 'Transaksi tersimpan.', 'success');
-                window.location.href = '/transaksi';
+                window.location.href = res.data.redirect || '/transaksi';
             } else {
-                const msg = (res.data && res.data.message)
-                    || 'Gagal menyimpan. Periksa kembali isianmu.';
-                App.toast(msg, 'error', 7000);
+                let msg = (res.data && res.data.message) || '';
+                if (res.data && res.data.errors) {
+                    const firstErr = Object.values(res.data.errors)[0];
+                    if (Array.isArray(firstErr) && firstErr[0]) {
+                        msg = firstErr[0];
+                    }
+                }
+                App.toast(msg || 'Gagal menyimpan. Periksa kembali isianmu.', 'error', 7000);
             }
         });
     });

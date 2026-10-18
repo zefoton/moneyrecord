@@ -17,7 +17,7 @@ OUT_GZ="${OUT}.gz"
 echo "▸ Dumping PostgreSQL database…"
 
 PG_USER="${DB_USERNAME:-moneyrecord_usr}"
-PG_PASS="${DB_PASSWORD:-MrSecure_PgPass_2026!}"
+PG_PASS="${DB_PASSWORD:-}"
 PG_NAME="${DB_DATABASE:-moneyrecord}"
 
 if docker ps --format '{{.Names}}' | grep -q '^moneyrecord2_postgres$'; then

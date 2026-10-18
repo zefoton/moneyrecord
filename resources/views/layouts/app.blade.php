@@ -59,8 +59,8 @@
     {{-- AI assistant: left drawer on desktop, bottom-right FAB on mobile --}}
     @include('partials.ai-chat')
 
-    {{-- Receipt scan review sheet (only when the AI is usable) --}}
-    @if (($aiState['ready'] ?? false))
+    {{-- Receipt scan review sheet --}}
+    @if (auth()->check())
         @include('partials.ai-scan-result', ['scanAssets' => auth()->user()->assets])
     @endif
 

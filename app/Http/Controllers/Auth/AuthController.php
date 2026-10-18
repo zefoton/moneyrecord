@@ -196,7 +196,7 @@ class AuthController extends Controller
 
         app(\App\Services\MailService::class)->send(
             recipient: $email,
-            subject: 'Kode Verifikasi Pendaftaran Money Record: '.$code,
+            subject: 'Kode Verifikasi Pendaftaran — Money Record',
             bodyHtml: $bodyHtml,
             template: 'register_otp'
         );

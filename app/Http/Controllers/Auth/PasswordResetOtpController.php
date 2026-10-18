@@ -62,7 +62,7 @@ class PasswordResetOtpController extends Controller
 
         $this->mailService->send(
             recipient: $email,
-            subject: 'Kode OTP Reset Password Money Record: '.$code,
+            subject: 'Kode OTP Reset Password — Money Record',
             bodyHtml: $bodyHtml,
             userId: $user->id,
             template: 'password_reset_otp'
@@ -151,6 +151,9 @@ class PasswordResetOtpController extends Controller
             'password' => Hash::make($data['password']),
         ])->save();
 
+        // Purge any existing database sessions for this user
+        \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+
         $this->securityLogger->record(
             SecurityLog::PASSWORD_RESET,
             $user,
@@ -159,8 +162,9 @@ class PasswordResetOtpController extends Controller
             ['method' => 'otp']
         );
 
-        // Clear session flags
+        // Clear session flags and rotate CSRF token
         $request->session()->forget(['reset_password_email', 'reset_password_verified']);
+        $request->session()->regenerateToken();
 
         return redirect()->route('login')
             ->with('success', 'Password berhasil diubah. Silakan masuk menggunakan password baru kamu.');

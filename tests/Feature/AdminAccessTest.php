@@ -499,7 +499,7 @@ class AdminAccessTest extends TestCase
 
         // destructive writes are throttle-limited (rate limiter leaks: reset).
         $hits = 0;
-        foreach (range(1, 25) as $ignored) {
+        foreach (range(1, 65) as $ignored) {
             $resp = $this->actingAs($admin)->post('/admin/artikel', [
                 'title' => 'Spam '.$ignored,
                 'group' => 'Mulai',

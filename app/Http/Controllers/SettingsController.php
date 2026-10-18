@@ -179,9 +179,22 @@ class SettingsController extends Controller
             ], 422);
         }
 
-        $baseUrl = $provider->needsBaseUrl()
-            ? ($request->input('base_url') ?: $setting?->base_url ?: $provider->defaultBaseUrl())
-            : $provider->defaultBaseUrl();
+        try {
+            $baseUrl = $provider->needsBaseUrl()
+                ? app(BaseUrlGuard::class)->validate(
+                    $provider,
+                    filled($request->input('base_url'))
+                        ? (string) $request->input('base_url')
+                        : ($setting?->base_url ?: $provider->defaultBaseUrl())
+                )
+                : $provider->defaultBaseUrl();
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Base URL tidak valid.',
+                'models' => [],
+            ], 422);
+        }
 
         $querySetting = new AiSetting([
             'provider' => $provider->value,
@@ -248,9 +261,21 @@ class SettingsController extends Controller
             ], 422);
         }
 
-        $baseUrl = $provider->needsBaseUrl()
-            ? ($request->input('base_url') ?: $setting?->base_url ?: $provider->defaultBaseUrl())
-            : $provider->defaultBaseUrl();
+        try {
+            $baseUrl = $provider->needsBaseUrl()
+                ? app(BaseUrlGuard::class)->validate(
+                    $provider,
+                    filled($request->input('base_url'))
+                        ? (string) $request->input('base_url')
+                        : ($setting?->base_url ?: $provider->defaultBaseUrl())
+                )
+                : $provider->defaultBaseUrl();
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Base URL tidak valid.',
+            ], 422);
+        }
 
         $probeSetting = new AiSetting([
             'provider'    => $provider->value,

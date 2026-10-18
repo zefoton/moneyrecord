@@ -243,4 +243,36 @@ class TransactionBalanceTest extends TestCase
         $this->assertSame(0, $this->user->transactions()->count());
         $this->assertSame('1000000.00', $this->assets['cash']->fresh()->balance);
     }
+
+    /** @test */
+    public function batch_json_post_from_receipt_scan_returns_success_json_and_updates_balance(): void
+    {
+        $response = $this->actingAs($this->user)->postJson('/transaksi', [
+            'rows' => [
+                [
+                    'type'        => 'expense',
+                    'date'        => now()->toDateString(),
+                    'amount'      => 35000,
+                    'asset_id'    => $this->assets['cash']->id,
+                    'description' => 'Kopi Susu',
+                ],
+                [
+                    'type'        => 'expense',
+                    'date'        => now()->toDateString(),
+                    'amount'      => 15000,
+                    'asset_id'    => $this->assets['cash']->id,
+                    'description' => 'Roti Bakar',
+                ],
+            ],
+        ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'ok'      => true,
+                'success' => true,
+            ]);
+
+        $this->assertSame(2, $this->user->transactions()->count());
+        $this->assertSame('950000.00', $this->assets['cash']->fresh()->balance);
+    }
 }

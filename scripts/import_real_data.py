@@ -301,11 +301,32 @@ def generate_postgres_sql():
     out.close()
     print(f"✓ SQL berhasil digenerate di {TMP_SQL} ({trx_count} transaksi).")
 
+def load_db_env():
+    env_vars = {}
+    if os.path.exists('.env'):
+        with open('.env', 'r', encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                k, v = line.split('=', 1)
+                env_vars[k.strip()] = v.strip().strip('"').strip("'")
+    user = os.environ.get('DB_USERNAME') or env_vars.get('DB_USERNAME') or 'moneyrecord_usr'
+    password = os.environ.get('DB_PASSWORD') or env_vars.get('DB_PASSWORD') or 'MrSecure_PgPass_2026!'
+    dbname = os.environ.get('DB_DATABASE') or env_vars.get('DB_DATABASE') or 'moneyrecord'
+    return user, password, dbname
+
 def apply_to_postgres():
     generate_postgres_sql()
+    user, password, dbname = load_db_env()
     print("▸ Mengimpor data ke container PostgreSQL 'moneyrecord2_postgres'...")
-    cmd = "docker exec -i -e PGPASSWORD=MrSecure_PgPass_2026! moneyrecord2_postgres psql -U moneyrecord_usr -d moneyrecord < " + TMP_SQL
-    res = subprocess.run(cmd, shell=True)
+    env = os.environ.copy()
+    env["PGPASSWORD"] = password
+    with open(TMP_SQL, 'rb') as sql_in:
+        res = subprocess.run(
+            ["docker", "exec", "-i", "-e", f"PGPASSWORD={password}", "moneyrecord2_postgres", "psql", "-U", user, "-d", dbname],
+            stdin=sql_in
+        )
     if res.returncode == 0:
         print("✓ Seluruh data sukses diimpor ke PostgreSQL!")
         verify_postgres()
@@ -313,10 +334,11 @@ def apply_to_postgres():
         print("✗ Gagal mengimpor ke container PostgreSQL. Returncode:", res.returncode)
 
 def verify_postgres():
+    user, password, dbname = load_db_env()
     print("▸ Menjalankan verifikasi data menyeluruh di PostgreSQL...")
     cmd = [
-        "docker", "exec", "-i", "-e", "PGPASSWORD=MrSecure_PgPass_2026!",
-        "moneyrecord2_postgres", "psql", "-U", "moneyrecord_usr", "-d", "moneyrecord",
+        "docker", "exec", "-i", "-e", f"PGPASSWORD={password}",
+        "moneyrecord2_postgres", "psql", "-U", user, "-d", dbname,
         "-tAc", "SELECT 'users', count(*) FROM users UNION ALL SELECT 'assets', count(*) FROM assets UNION ALL SELECT 'categories', count(*) FROM categories UNION ALL SELECT 'transactions', count(*) FROM transactions UNION ALL SELECT 'budget_settings', count(*) FROM budget_settings;"
     ]
     res = subprocess.run(cmd, capture_output=True, text=True)

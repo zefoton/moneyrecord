@@ -186,8 +186,9 @@ class AiController extends Controller
     private function throttleScan(string $userId): void
     {
         $key = 'ai-scan:'.$userId;
+        $limit = (int) config('security.ai_scans_per_minute', 20);
 
-        if (RateLimiter::tooManyAttempts($key, 6)) {
+        if (RateLimiter::tooManyAttempts($key, $limit)) {
             abort(429, 'Terlalu banyak pemindaian. Tunggu satu menit lalu coba lagi.');
         }
 

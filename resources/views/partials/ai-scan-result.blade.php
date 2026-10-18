@@ -14,20 +14,33 @@
             </button>
         </div>
 
-        <div class="modal-body">
-            <div class="alert alert-info mb-4">
-                <i class="fa-solid fa-circle-info alert-icon" aria-hidden="true"></i>
-                <div>
-                    Periksa dulu hasil pembacaan AI. Centang transaksi yang mau disimpan,
-                    ubah kalau ada yang keliru, baru tekan <strong>Simpan Terpilih</strong>.
+        <form id="scan-form" action="{{ route('transactions.store') }}" method="POST">
+            @csrf
+            <div class="modal-body">
+                <div class="alert alert-info mb-4">
+                    <i class="fa-solid fa-circle-info alert-icon" aria-hidden="true"></i>
+                    <div>
+                        Periksa dulu hasil pembacaan AI. Centang transaksi yang mau disimpan,
+                        ubah kalau ada yang keliru, baru tekan <strong>Simpan Terpilih</strong>.
+                    </div>
                 </div>
-            </div>
 
-            <form id="scan-form" action="{{ route('transactions.store') }}" method="POST">
-                @csrf
                 <div id="scan-rows" class="grid-2"></div>
 
-                <div class="field mt-4">
+                <div class="card card-pad mt-4 brand-tinted" id="scan-summary">
+                    <div class="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                            <div class="font-semibold">Total Transaksi Terpilih</div>
+                            <div class="text-xs text-muted" id="scan-selected-info">0 dari 0 item dipilih</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="amount text-lg font-semibold" id="scan-total-amount">Rp 0</div>
+                            <div class="text-xs text-muted" id="scan-total-breakdown" hidden></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="field mt-4 mb-0">
                     <label class="label" for="scan-asset">Simpan ke Aset</label>
                     <select id="scan-asset" name="asset_id" class="select" required>
                         <option value="">— Pilih aset —</option>
@@ -36,14 +49,14 @@
                         @endforeach
                     </select>
                 </div>
-            </form>
-        </div>
+            </div>
 
-        <div class="modal-foot">
-            <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
-            <button type="submit" form="scan-form" class="btn btn-primary" id="scan-save">
-                <i class="fa-solid fa-check" aria-hidden="true"></i> Simpan Terpilih
-            </button>
-        </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+                <button type="submit" class="btn btn-primary" id="scan-save">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Simpan Terpilih
+                </button>
+            </div>
+        </form>
     </div>
 </div>

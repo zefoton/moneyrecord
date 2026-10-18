@@ -66,6 +66,7 @@ class ReceiptScanner
         }
 
         $count = count($result['items']);
+        $total = array_sum(array_map(fn ($item) => (float) ($item['amount'] ?? 0), $result['items']));
 
         return [
             'ok' => true,
@@ -74,6 +75,7 @@ class ReceiptScanner
                 ? $count.' transaksi terdeteksi. Centang yang mau disimpan.'
                 : 'Tidak ada transaksi yang bisa dibaca dari gambar ini.',
             'items' => $result['items'],
+            'total' => $total,
         ];
     }
 

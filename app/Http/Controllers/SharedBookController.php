@@ -302,6 +302,10 @@ class SharedBookController extends Controller
         ]);
 
         $asset = $book->assets()->findOrFail($data['asset_id']);
+        $categoryId = null;
+        if (!empty($data['category_id'])) {
+            $categoryId = $book->categories()->findOrFail($data['category_id'])->id;
+        }
 
         $trx = Transaction::create([
             'user_id' => $user->id,
@@ -310,7 +314,7 @@ class SharedBookController extends Controller
             'amount' => $data['amount'],
             'date' => $data['date'],
             'asset_id' => $asset->id,
-            'category_id' => $data['category_id'] ?? null,
+            'category_id' => $categoryId,
             'description' => $data['description'] ?? null,
             'notes' => $data['notes'] ?? null,
         ]);

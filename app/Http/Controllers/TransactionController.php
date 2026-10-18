@@ -83,22 +83,46 @@ class TransactionController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $data = $this->validatePayload($request);
 
         // Batch mode: rows[] present.
         if (isset($data['rows']) && is_array($data['rows']) && $data['rows'] !== []) {
             $this->transactions->createMany($request->user(), $data['rows']);
+            $message = count($data['rows']).' transaksi berhasil disimpan.';
+
+            if ($request->expectsJson()) {
+                $request->session()->flash('success', $message);
+
+                return response()->json([
+                    'ok'       => true,
+                    'success'  => true,
+                    'message'  => $message,
+                    'redirect' => route('transactions.index'),
+                ]);
+            }
 
             return redirect()->route('transactions.index')
-                ->with('success', count($data['rows']).' transaksi berhasil disimpan.');
+                ->with('success', $message);
         }
 
         $this->transactions->create($request->user(), $data);
+        $message = 'Transaksi berhasil disimpan.';
+
+        if ($request->expectsJson()) {
+            $request->session()->flash('success', $message);
+
+            return response()->json([
+                'ok'       => true,
+                'success'  => true,
+                'message'  => $message,
+                'redirect' => route('transactions.index'),
+            ]);
+        }
 
         return redirect()->route('transactions.index')
-            ->with('success', 'Transaksi berhasil disimpan.');
+            ->with('success', $message);
     }
 
     public function edit(Request $request, Transaction $trx): View
@@ -156,7 +180,7 @@ class TransactionController extends Controller
         $isBatch = is_array($batchRows) && $batchRows !== [];
 
         $rules = $isBatch ? [
-            'rows' => ['required', 'array', 'max:50'],
+            'rows' => ['required', 'array', 'max:100'],
             'rows.*.type' => ['required', Rule::in(Transaction::types())],
             'rows.*.date' => ['required', 'date'],
             'rows.*.amount' => ['required', 'numeric', 'gt:0'],
