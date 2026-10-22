@@ -95,6 +95,7 @@ Route::get('/help/{slug}', [HelpController::class, 'show'])->name('help.show');
 Route::get('/syarat-ketentuan', [LandingController::class, 'terms'])->name('legal.terms');
 Route::get('/kebijakan-privasi', [LandingController::class, 'privacy'])->name('legal.privacy');
 Route::get('/hubungi-kontak', [LandingController::class, 'contact'])->name('legal.contact');
+Route::get('/changelog', [LandingController::class, 'changelog'])->name('changelog');
 
 /*
 |--------------------------------------------------------------------------

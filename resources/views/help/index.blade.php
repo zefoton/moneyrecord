@@ -69,6 +69,7 @@
 </main>
 
 <footer class="help-footer">
+    <a href="{{ route('changelog') }}">Changelog</a> ·
     <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> ·
     <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a> ·
     <a href="{{ route('legal.contact') }}">Kontak</a>

@@ -112,8 +112,10 @@
                      'Tanya apa saja tentang keuanganmu. Pakai API key milikmu sendiri — OpenAI, Claude, Gemini, Ollama, dan lainnya.'],
                     ['fa-solid fa-camera', 'Pindai Struk',
                      'Foto struk atau screenshot rekening, AI membacanya lalu kamu pilih mana yang mau disimpan.'],
-                    ['fa-solid fa-paper-plane', 'Notifikasi Telegram',
-                     'Dapat pengingat sebelum jatuh tempo hutang piutang, langsung di chat Telegram kamu.'],
+                    {{-- ['fa-solid fa-paper-plane', 'Notifikasi Telegram',
+                     'Dapat pengingat sebelum jatuh tempo hutang piutang, langsung di chat Telegram kamu.'], --}}
+                    ['fa-solid fa-users', 'Catat Bersama',
+                     'Kelola keuangan bersama pasangan, keluarga, atau rekan bisnis dalam satu ruang pencatatan real-time.'],
                     ['fa-solid fa-file-export', 'Ekspor CSV &amp; PDF',
                      'Unduh riwayatmu kapan saja dalam format CSV untuk Excel atau PDF untuk dicetak.'],
                     ['fa-solid fa-mobile-screen', 'Aplikasi Mobile',
@@ -204,6 +206,7 @@
 <footer class="lp-footer">
     <div class="lp-footer-links">
         <a href="{{ route('help.index') }}">Bantuan</a>
+        <a href="{{ route('changelog') }}">Changelog</a>
         <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a>
         <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a>
         <a href="{{ route('legal.contact') }}">Kontak</a>

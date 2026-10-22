@@ -187,9 +187,8 @@ final class HelpArticles
                         'Nominal utama tidak bisa dikecilkan di bawah total yang sudah dibayar.',
                     ]],
                     ['heading' => 'Jatuh tempo & pengingat', 'body' => [
-                        'Isi tanggal jatuh tempo supaya kamu dapat pengingat.',
-                        'Aktifkan notifikasi Telegram di menu Pengaturan → Telegram.',
-                        'Money Record mengirim pengingat sebelum dan sesudah tanggal jatuh tempo.',
+                        'Isi tanggal jatuh tempo supaya kamu dapat pengingat tenggat waktu.',
+                        'Money Record memantau jatuh tempo hutang dan piutang agar tetap rapi.',
                     ]],
                 ],
             ],
@@ -251,6 +250,7 @@ final class HelpArticles
                     ]],
                 ],
             ],
+            /*
             [
                 'slug' => 'telegram', 'group' => 'Fitur', 'icon' => 'fa-solid fa-paper-plane',
                 'title' => 'Notifikasi Telegram',
@@ -277,6 +277,7 @@ final class HelpArticles
                     ]],
                 ],
             ],
+            */
             [
                 'slug' => 'riwayat', 'group' => 'Fitur', 'icon' => 'fa-solid fa-clock-rotate-left',
                 'title' => 'Riwayat & Ekspor',

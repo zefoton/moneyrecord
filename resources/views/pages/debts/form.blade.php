@@ -83,7 +83,7 @@
                         <label class="label" for="due_date">Jatuh Tempo <span class="text-muted">(opsional)</span></label>
                         <input type="date" id="due_date" name="due_date" class="input"
                                value="{{ old('due_date', $debt?->due_date?->toDateString()) }}">
-                        <p class="field-hint">Isi supaya kamu dapat pengingat Telegram.</p>
+                        <p class="field-hint">Tenggat waktu pembayaran hutang atau piutang.</p>
                         @error('due_date')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
 

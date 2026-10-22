@@ -54,7 +54,7 @@
         ['Keamanan Data', [
             'Password disimpan dalam bentuk hash bcrypt yang tidak dapat dibaca kembali.',
             'Sesi diacak ulang setiap kali kamu login untuk mencegah penggantian sesi.',
-            'API key AI dan bot token Telegram disimpan terenkripsi.',
+            'API key AI dan kredensial sensitif disimpan terenkripsi.',
             'HTTPS digunakan untuk semua komunikasi.',
         ]],
         ['Berbagi dengan Pihak Ketiga', [

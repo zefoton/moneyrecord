@@ -67,7 +67,9 @@
         <div class="stat stat-info">
             <div class="stat-label">Fitur AI Aktif</div>
             <p class="stat-value">{{ number_format($statistik['aiAktif']) }}</p>
-            <p class="stat-meta">{{ number_format($statistik['telegramAktif']) }} pengguna Telegram</p>
+            @if (false)
+                <p class="stat-meta">{{ number_format($statistik['telegramAktif']) }} pengguna Telegram</p>
+            @endif
         </div>
     </div>
 

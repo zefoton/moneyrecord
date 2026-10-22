@@ -54,15 +54,17 @@
             'Biaya pemakaian AI sepenuhnya menjadi tanggung jawabmu kepada provider terkait.',
             'Data ringkasan keuanganmu dikirim ke provider yang kamu pilih. Pilih provider yang kamu percaya.',
         ]],
+        /*
         ['5. Integrasi Telegram', [
             'Integrasi Telegram memakai bot token milikmu sendiri.',
             'Kami tidak bertanggung jawab atas pengiriman pesan yang gagal karena kesalahan konfigurasi atau layanan pihak ketiga.',
         ]],
-        ['6. Dukungan dan Ketersediaan', [
+        */
+        ['5. Dukungan dan Ketersediaan', [
             'Kami berupaya menjaga layanan tetap tersedia, tetapi tidak menjamin layanan bebas gangguan.',
             'Fitur dapat berubah atau ditambahkan sewaktu-waktu.',
         ]],
-        ['7. Perubahan Ketentuan', [
+        ['6. Perubahan Ketentuan', [
             'Ketentuan ini dapat diperbarui. Perubahan besar akan kami umumkan di dalam aplikasi.',
             'Dengan tetap memakai layanan setelah perubahan, kamu dianggap menyetujuinya.',
         ]],

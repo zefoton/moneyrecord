@@ -161,7 +161,12 @@ class AiController extends Controller
 
         $path = $request->file('image')->store('struk', 'public');
 
-        $scan = $scanner->scan($setting, $path);
+        try {
+            $scan = $scanner->scan($setting, $path);
+        } finally {
+            // Kebijakan privasi & penyimpanan: foto struk tidak disimpan di server (upload > deteksi > konfirmasi > catat > hapus)
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+        }
 
         if (! $scan['ok']) {
             return response()->json([
@@ -173,7 +178,7 @@ class AiController extends Controller
 
         ReceiptScan::create([
             'user_id'    => $user->id,
-            'image_path' => $path,
+            'image_path' => null,
             'status'     => $scan['items'] !== [] ? 'review' : 'failed',
             'extracted'  => $scan['items'],
             'error_message' => $scan['items'] === [] ? $scan['message'] : null,

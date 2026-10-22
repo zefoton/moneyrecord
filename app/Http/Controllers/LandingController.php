@@ -28,6 +28,11 @@ class LandingController extends Controller
         return view('legal.contact');
     }
 
+    public function changelog(): View
+    {
+        return view('pages.changelog');
+    }
+
     /**
      * PWA manifest, served from PHP so icon paths and shortcuts stay in one
      * place with the rest of the app config.

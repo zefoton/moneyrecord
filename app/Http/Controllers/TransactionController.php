@@ -219,13 +219,6 @@ class TransactionController extends Controller
             return ['rows' => $validated['rows']];
         }
 
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('receipts', 'public');
-        } elseif ($request->filled('image_path')) {
-            $imagePath = $request->input('image_path');
-        }
-
         return [
             'type'        => $validated['type'],
             'date'        => $validated['date'],
@@ -235,7 +228,7 @@ class TransactionController extends Controller
             'to_asset_id' => $validated['to_asset_id'] ?? null,
             'description' => $validated['description'] ?? null,
             'notes'       => $validated['notes'] ?? null,
-            'image_path'  => $imagePath,
+            'image_path'  => null,
         ];
     }
 

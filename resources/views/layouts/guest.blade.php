@@ -42,6 +42,7 @@
             @unless (app()->isDownForMaintenance())
                 <p class="guest-foot">
                     <a href="{{ route('help.index') }}">Bantuan</a> ·
+                    <a href="{{ route('changelog') }}">Changelog</a> ·
                     <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> ·
                     <a href="{{ route('legal.privacy') }}">Privasi</a>
                 </p>

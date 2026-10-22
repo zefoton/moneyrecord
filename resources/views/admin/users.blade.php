@@ -472,7 +472,7 @@
                         <i class="fa-solid fa-triangle-exclamation alert-icon" aria-hidden="true"></i>
                         <div>
                             <strong id="ud-username"></strong> beserta <strong>seluruh</strong> transaksi, aset,
-                            kategori, utang-piutang, kontak, pengaturan AI/Telegram, dan riwayat keamanannya akan
+                            kategori, utang-piutang, kontak, pengaturan AI, dan riwayat keamanannya akan
                             dihapus <b>tanpa bisa dikembalikan</b>. Backup dianjurkan sebelum melanjutkan.
                         </div>
                     </div>

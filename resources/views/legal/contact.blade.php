@@ -50,7 +50,7 @@
     <section class="help-section">
         <h2>Keamanan</h2>
         <ul>
-            <li>Jangan pernah mengirim API key atau bot token Telegram kepada siapa pun, termasuk kepada kami.</li>
+            <li>Jangan pernah mengirim password atau API key kepada siapa pun, termasuk kepada kami.</li>
             <li>Kalau menemukan celah keamanan, kami menghargai laporanmu. Sampaikan detailnya lewat kontak resmi.</li>
         </ul>
     </section>

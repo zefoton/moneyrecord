@@ -144,12 +144,6 @@
                                     @endif
                                 </td>
                                 <td class="actions">
-                                    @if ($trx->image_path)
-                                        <a href="{{ asset('storage/' . $trx->image_path) }}" target="_blank"
-                                           class="btn btn-ghost btn-icon btn-sm" aria-label="Lihat Struk" title="Lihat Struk / Bukti">
-                                            <i class="fa-solid fa-receipt text-brand" aria-hidden="true"></i>
-                                        </a>
-                                    @endif
                                     <a href="{{ route('transactions.edit', $trx) }}"
                                        class="btn btn-ghost btn-icon btn-sm" aria-label="Edit transaksi">
                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>

@@ -92,10 +92,10 @@ app/
   Http/Middleware/      SecurityHeaders (CSP), ThrottleAuth, RevokeStaleSessions
   Models/               User, Asset, Category, Transaction, Debt, DebtPayment,
                         Contact, BudgetSetting, AiSetting, AiChat,
-                        TelegramSetting, ReceiptScan + enum (AiProvider, AssetType,
+                        ReceiptScan + enum (AiProvider, AssetType,
                         TransactionType)
   Services/             BalanceService, TransactionService, DebtService,
-                        AiClient, ReceiptScanner, TelegramClient, TurnstileService,
+                        AiClient, ReceiptScanner, TurnstileService,
                         FinancialContext, MarkdownSanitizer, BaseUrlGuard
   Support/              Money, Tanggal, Statistik, AiStatus, HelpArticles
   View/Composers/       AiChatComposer (status AI untuk seluruh view)

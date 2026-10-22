@@ -40,3 +40,7 @@ database/*.sqlite
 /counting/
 __pycache__/
 *.pyc
+
+# Exclude generated reports from git
+*.pdf
+/reports/

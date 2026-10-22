@@ -111,19 +111,6 @@ $field = static function (string $key) use ($name): string {
         <textarea id="notes-{{ $index }}" name="{{ $field('notes') }}" class="textarea" rows="3"
                   maxlength="2000" placeholder="Catatan tambahan (opsional)">{{ $value('notes') }}</textarea>
     </div>
-
-    <div class="field mt-3 mb-0">
-        <label class="label" for="image-{{ $index }}">Lampiran Bukti / Struk (JPG/PNG/WebP maks 5MB)</label>
-        @if ($row?->image_path)
-            <div class="flex items-center gap-2 mb-2">
-                <span class="text-xs text-muted">Struk tersimpan:</span>
-                <a href="{{ asset('storage/' . $row->image_path) }}" target="_blank" class="text-xs text-brand hover:underline">
-                    <i class="fa-solid fa-file-image" aria-hidden="true"></i> Lihat Foto Struk
-                </a>
-            </div>
-        @endif
-        <input type="file" id="image-{{ $index }}" name="{{ $field('image') }}" class="input" accept="image/jpeg,image/png,image/webp">
-    </div>
 @endif
 
 @if (! ($row ?? null))
