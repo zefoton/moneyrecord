@@ -208,52 +208,6 @@
         </div>
     </div>
 
-    <div class="card mb-4">
-        <div class="card-head">
-            <div>
-                <h2 class="font-semibold">Perbandingan Arus Kas Bersih Bulanan (Net Cashflow)</h2>
-                <span class="text-xs text-subtle">Pemasukan dikurangi Pengeluaran per bulan (12 bulan terakhir)</span>
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="chart-canvas">
-                @include('partials.chart', [
-                    'rows' => $chartNetBulanan,
-                    'type' => $chartType === 'bar' ? 'area' : $chartType,
-                    'max' => 12,
-                ])
-            </div>
-
-            <div class="table-wrap mt-4">
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Bulan</th>
-                            <th>Pemasukan</th>
-                            <th>Pengeluaran</th>
-                            <th>Arus Kas Bersih</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($chartPerbandinganBulanan as $row)
-                            @php
-                                $netVal = $row['income'] - $row['expense'];
-                            @endphp
-                            <tr>
-                                <td class="font-medium">{{ $row['label'] }}</td>
-                                <td class="text-income">{{ \App\Support\Money::rupiah($row['income']) }}</td>
-                                <td class="text-expense">{{ \App\Support\Money::rupiah($row['expense']) }}</td>
-                                <td class="{{ $netVal >= 0 ? 'text-income' : 'text-expense' }} font-semibold">
-                                    {{ $netVal >= 0 ? '+' : '' }}{{ \App\Support\Money::rupiah($netVal) }}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
     {{-- ---------- daily trend ---------- --}}
     <div class="card mb-4">
         <div class="card-head">
