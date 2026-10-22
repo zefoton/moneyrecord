@@ -77,11 +77,6 @@
                     Lihat Panduan
                 </a>
             </div>
-
-            <p class="lp-note">
-                <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>
-                Bisa dipasang di Android &amp; iPhone - jalan seperti aplikasi biasa.
-            </p>
         </div>
     </section>
 
@@ -116,8 +111,6 @@
                      'Kelola keuangan bersama pasangan, keluarga, atau rekan bisnis dalam satu ruang pencatatan real-time.'],
                     ['fa-solid fa-file-export', 'Ekspor CSV &amp; PDF',
                      'Unduh riwayatmu kapan saja dalam format CSV untuk Excel atau PDF untuk dicetak.'],
-                    ['fa-solid fa-mobile-screen', 'Aplikasi Mobile',
-                     'Pasang di layar utama HP. Bisa dipakai offline untuk halaman yang sudah pernah dibuka.'],
                 ] as [$icon, $title, $text])
                     <article class="lp-feature">
                         <span class="lp-feature-icon"><i class="{{ $icon }}" aria-hidden="true"></i></span>

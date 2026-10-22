@@ -300,28 +300,6 @@ final class HelpArticles
                 ],
             ],
             [
-                'slug' => 'pwa', 'group' => 'Aplikasi', 'icon' => 'fa-solid fa-mobile-screen',
-                'title' => 'Memasang sebagai Aplikasi',
-                'summary' => 'Pasang di Android dan iPhone supaya jalan seperti aplikasi biasa.',
-                'sections' => [
-                    ['heading' => 'Android (Chrome)', 'body' => [
-                        'Buka aplikasi di browser Chrome.',
-                        'Klik menu tiga titik → "Add to Home screen" atau "Install app".',
-                        'Konfirmasi, lalu aplikasi muncul di layar utama dengan ikon sendiri.',
-                    ]],
-                    ['heading' => 'iPhone / iPad (Safari)', 'body' => [
-                        'Safari adalah satu-satunya browser yang bisa memasang PWA di iOS.',
-                        'Buka aplikasi, lalu ketuk tombol Bagikan ( kotak dengan panah ke atas).',
-                        'Pilih "Add to Home Screen" → Tambah.',
-                        'Aplikasi berjalan layar penuh tanpa address bar.',
-                    ]],
-                    ['heading' => 'Mode offline', 'body' => [
-                        'Halaman yang pernah kamu buka tetap bisa dibuka tanpa internet.',
-                        'Menulis transaksi baru tetap butuh koneksi.',
-                    ]],
-                ],
-            ],
-            [
                 'slug' => 'keamanan', 'group' => 'Aplikasi', 'icon' => 'fa-solid fa-shield-halved',
                 'title' => 'Keamanan & Data Pribadimu',
                 'summary' => 'Bagaimana Money Record melindungi data dan apa yang bisa kamu lakukan sendiri.',

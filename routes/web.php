@@ -100,14 +100,6 @@ Route::get('/changelog', [LandingController::class, 'changelog'])->name('changel
 
 /*
 |--------------------------------------------------------------------------
-| PWA
-|--------------------------------------------------------------------------
-*/
-Route::get('/manifest.json', [LandingController::class, 'manifest'])->name('manifest');
-Route::get('/sw.js', [LandingController::class, 'serviceWorker'])->name('sw');
-
-/*
-|--------------------------------------------------------------------------
 | Setup wizard for a brand-new account
 |--------------------------------------------------------------------------
 |

@@ -315,7 +315,7 @@
         </td>
         <td style="width: 25%; padding: 4px;">
             <div class="kpi-box">
-                <div class="kpi-value" style="color: #805ad5;">1.415</div>
+                <div class="kpi-value" style="color: #805ad5;">1.413</div>
                 <div class="kpi-label">Total Assertions</div>
             </div>
         </td>
@@ -395,7 +395,13 @@
             <td><strong>Req. Khusus</strong></td>
             <td>Modul 12: Changelog</td>
             <td>Halaman catatan rilis riwayat versi v1.0.0 hingga v3.0.0.</td>
-            <td><span class="badge-pass">Lolos / Selesai</span> Halaman <code>/changelog</code> dibangun lengkap dengan tautan di seluruh footer aplikasi (landing, app, guest, help).</td>
+            <td><span class="badge-pass">Lolos / Selesai</span> Halaman <code>/changelog</code> dinamis tersimpan di database dengan CRUD mandiri di panel admin (<code>/admin/changelog</code>), tanda minus standar (-), dan terintegrasi di seluruh footer.</td>
+        </tr>
+        <tr>
+            <td><strong>PWA Removal</strong></td>
+            <td>Sistem &amp; Frontend</td>
+            <td>Penghapusan seluruh dependensi Progressive Web App (PWA).</td>
+            <td><span class="badge-pass">Lolos / Selesai</span> Komponen PWA (<code>/manifest.json</code>, <code>/sw.js</code>, artikel PWA di Helpdesk, manifest handler di Nginx/CSP) telah dihapus tuntas. Aplikasi beroperasi murni sebagai web app modern berbasis cloud.</td>
         </tr>
     </tbody>
 </table>

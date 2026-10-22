@@ -72,7 +72,6 @@
 
     <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
     <script src="{{ App\Support\AssetUrl::of('js/ai-chat.js') }}" defer></script>
-    @include('partials.pwa')
     @stack('scripts')
 </body>
 </html>

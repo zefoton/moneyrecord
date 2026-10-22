@@ -81,6 +81,5 @@
 </main>
 
 <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
-@include('partials.pwa')
 </body>
 </html>

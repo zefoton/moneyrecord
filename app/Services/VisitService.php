@@ -32,7 +32,7 @@ class VisitService
     ];
 
     private const SKIP_EXACT = [
-        '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/inject',
+        '/robots.txt', '/sitemap.xml', '/inject',
     ];
 
     public function __construct(private readonly CountryResolver $resolver = new IpApiCountryResolver) {}
