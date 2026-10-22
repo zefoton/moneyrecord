@@ -309,13 +309,13 @@
         </td>
         <td style="width: 25%; padding: 4px;">
             <div class="kpi-box">
-                <div class="kpi-value" style="color: #2b6cb0;">306</div>
+                <div class="kpi-value" style="color: #2b6cb0;">308</div>
                 <div class="kpi-label">Automated Test Suites</div>
             </div>
         </td>
         <td style="width: 25%; padding: 4px;">
             <div class="kpi-box">
-                <div class="kpi-value" style="color: #805ad5;">1.391</div>
+                <div class="kpi-value" style="color: #805ad5;">1.415</div>
                 <div class="kpi-label">Total Assertions</div>
             </div>
         </td>
@@ -523,6 +523,8 @@
         <tr><td>TC-DASH08</td><td>Tombol 'Lihat Semua Aset'</td><td>Pengguna dialihkan ke halaman /aset dengan navigasi mulus.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-DASH09</td><td>Section 5 Transaksi Terbaru</td><td>Menampilkan 5 transaksi terakhir lengkap warna hijau (masuk) &amp; merah (keluar).</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-DASH10</td><td>Tombol 'Lihat Semua Transaksi'</td><td>Pengguna diarahkan langsung menuju halaman riwayat lengkap (/riwayat).</td><td><span class="badge-pass">Lolos</span></td></tr>
+        <tr><td>TC-DASH11</td><td>Section Hutang &amp; Piutang (Collapsible)</td><td>Menampilkan 2 kolom terpisah (kiri: piutang, kanan: hutang) tepat setelah kartu ringkasan, dilengkapi fitur buka/tutup (collapse).</td><td><span class="badge-pass">Lolos</span></td></tr>
+        <tr><td>TC-DASH12</td><td>Target &amp; Batasan Anggaran (Collapsible)</td><td>Target pemasukan dan batas pengeluaran kini dapat dilipat/dibuka (collapsible) secara dinamis.</td><td><span class="badge-pass">Lolos</span></td></tr>
     </tbody>
 </table>
 
@@ -763,6 +765,7 @@
         <tr><td>TC-ADM08</td><td>Proteksi Akun Pemilik (Owner)</td><td>Akun superadmin pemilik dilindungi dari hapus, suspend, dan demosi di antarmuka.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM09</td><td>Log Audit &amp; Keamanan (/admin/logs)</td><td>Halaman audit log merekam seluruh aktivitas sensitif admin dan kegagalan login.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM10</td><td>Log Viewer Sistem (/admin/sistem/log)</td><td>Melihat log laravel dengan pemfilteran level (error, info, alert) tanpa kebocoran file.</td><td><span class="badge-pass">Lolos</span></td></tr>
+        <tr><td>TC-ADM11</td><td>Manajemen Catatan Rilis (/admin/changelog)</td><td>CRUD penuh riwayat versi changelog di database dengan tanda minus standar (-) dan publikasi langsung.</td><td><span class="badge-pass">Lolos</span></td></tr>
     </tbody>
 </table>
 

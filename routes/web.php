@@ -5,6 +5,7 @@ use App\Http\Controllers\AssetController;
 use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
 use App\Http\Controllers\Admin\AdminLogsController;
 use App\Http\Controllers\Admin\ArticleController as AdminArticleController;
+use App\Http\Controllers\Admin\ChangelogController as AdminChangelogController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
@@ -239,6 +240,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
         Route::get('donasi', [AdminDonationController::class, 'index'])->name('donasi.index');
         Route::put('donasi', [AdminDonationController::class, 'store'])->name('donasi.store')->middleware('throttle:60,1');
+
+        Route::get('changelog', [AdminChangelogController::class, 'index'])->name('changelog.index');
+        Route::get('changelog/tambah', [AdminChangelogController::class, 'create'])->name('changelog.create');
+        Route::post('changelog', [AdminChangelogController::class, 'store'])->name('changelog.store')->middleware('throttle:60,1');
+        Route::get('changelog/{changelog}/edit', [AdminChangelogController::class, 'edit'])->name('changelog.edit');
+        Route::put('changelog/{changelog}', [AdminChangelogController::class, 'update'])->name('changelog.update')->middleware('throttle:60,1');
+        Route::delete('changelog/{changelog}', [AdminChangelogController::class, 'destroy'])->name('changelog.destroy')->middleware('throttle:60,1');
 
         Route::get('pengumuman', [AdminAnnouncementController::class, 'index'])->name('announcements.index');
         Route::get('pengumuman/tambah', [AdminAnnouncementController::class, 'create'])->name('announcements.create');

@@ -843,4 +843,71 @@ class AdminAccessTest extends TestCase
 
         $this->assertNotNull($target->fresh()->last_login_at);
     }
+
+    #[Test]
+    public function admin_can_crud_changelog(): void
+    {
+        $admin = $this->admin();
+
+        // 1. View changelog list
+        $this->actingAs($admin)
+            ->get('/admin/changelog')
+            ->assertOk()
+            ->assertSee('Catatan Rilis (Changelog)');
+
+        // 2. Create new changelog entry
+        $response = $this->actingAs($admin)
+            ->post('/admin/changelog', [
+                'version' => 'v3.1.0',
+                'title' => 'Pembaruan Fitur Baru',
+                'badge' => 'Major Update',
+                'description' => 'Deskripsi pembaruan rilis',
+                'release_date' => now()->toDateString(),
+                'display_order' => 0,
+                'is_published' => '1',
+                'items' => "🟢 Baru - Fitur ekspor otomatis\n🔵 Peningkatan - Tampilan lebih rapi",
+            ]);
+        $response->assertRedirect('/admin/changelog');
+
+        $this->assertDatabaseHas('changelogs', [
+            'version' => 'v3.1.0',
+            'title' => 'Pembaruan Fitur Baru',
+        ]);
+
+        $entry = \App\Models\Changelog::where('version', 'v3.1.0')->first();
+        $this->assertNotNull($entry);
+
+        // 3. Edit changelog
+        $this->actingAs($admin)
+            ->get("/admin/changelog/{$entry->id}/edit")
+            ->assertOk()
+            ->assertSee('v3.1.0');
+
+        $this->actingAs($admin)
+            ->put("/admin/changelog/{$entry->id}", [
+                'version' => 'v3.1.1',
+                'title' => 'Pembaruan Patch',
+                'badge' => 'Patch',
+                'description' => 'Deskripsi update',
+                'release_date' => now()->toDateString(),
+                'display_order' => 1,
+                'is_published' => '1',
+                'items' => "🟠 Perbaikan - Bug minor terselesaikan",
+            ])
+            ->assertRedirect('/admin/changelog');
+
+        $this->assertDatabaseHas('changelogs', [
+            'version' => 'v3.1.1',
+            'title' => 'Pembaruan Patch',
+        ]);
+
+        // 4. Delete changelog
+        $this->actingAs($admin)
+            ->delete("/admin/changelog/{$entry->id}")
+            ->assertRedirect('/admin/changelog');
+
+        $this->assertDatabaseMissing('changelogs', [
+            'id' => $entry->id,
+        ]);
+    }
 }

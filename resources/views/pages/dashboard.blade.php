@@ -108,73 +108,196 @@
     </div>
 </div>
 
-{{-- ---------- Budget bars ---------- --}}
-<div class="grid-2 mb-4">
-    @foreach ([[
-        'title' => 'Batasan Pengeluaran',
-        'icon'  => 'fa-solid fa-hand-holding-dollar',
-        'data'  => $anggaran,
-        'enabled' => auth()->user()->budgetSetting?->expense_limit_enabled,
-    ], [
-        'title' => 'Target Pemasukan',
-        'icon'  => 'fa-solid fa-bullseye',
-        'data'  => $target,
-        'enabled' => auth()->user()->budgetSetting?->income_target_enabled,
-    ]] as $bar)
+{{-- ---------- Hutang & Piutang (Collapsible 2 Columns) ---------- --}}
+<details class="mb-4" open>
+    <summary class="cursor-pointer flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-scale-balanced text-accent" aria-hidden="true"></i>
+            <h2 class="font-semibold fs-100">Hutang &amp; Piutang</h2>
+        </div>
+        <span class="text-xs text-muted"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i> Buka / Tutup</span>
+    </summary>
+    <div class="grid-2">
+        {{-- Kolom Kiri: Piutang --}}
         <div class="card card-pad">
             <div class="flex items-center justify-between gap-3 mb-3">
-                <h2 class="font-semibold">
-                    <i class="{{ $bar['icon'] }} text-muted" aria-hidden="true"></i>
-                    {{ $bar['title'] }}
-                </h2>
-                @if (! $bar['enabled'] || $bar['data']['total'] <= 0)
-                    <span class="badge badge-neutral">Tidak aktif</span>
-                @elseif ($bar['data']['level'] === 'danger')
-                    <span class="badge badge-danger">
-                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-                        Melampaui
-                    </span>
-                @endif
+                <div class="flex items-center gap-2">
+                    <span class="stat-icon text-income"><i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i></span>
+                    <div>
+                        <h3 class="font-semibold text-sm">Piutang</h3>
+                        <p class="text-xs text-muted">Uangmu yang ada di orang lain</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="badge badge-income font-semibold">{{ \App\Support\Money::rupiah($totalPiutang) }}</span>
+                </div>
             </div>
 
-            @if ($bar['enabled'] && $bar['data']['total'] > 0)
-                <div class="flex items-baseline justify-between mb-2">
-                    <span class="amount text-lg">
-                        {{ \App\Support\Money::rupiah($bar['data']['used']) }}
-                    </span>
-                    <span class="text-sm text-muted">
-                        dari {{ \App\Support\Money::rupiah($bar['data']['total']) }}
-                    </span>
-                </div>
-
-                <div class="progress"
-                     role="progressbar"
-                     aria-valuenow="{{ (int) $bar['data']['percent'] }}"
-                     aria-valuemin="0" aria-valuemax="100"
-                     aria-label="{{ $bar['title'] }}">
-                    <div class="progress-bar {{ $bar['data']['level'] }}"
-                         data-width="{{ (int) round(min(100, $bar['data']['percent'])) }}"></div>
-                </div>
-
-                <p class="text-sm mt-2 {{ $bar['data']['level'] === 'danger' ? 'amount-expense' : 'text-muted' }}">
-                    {{ number_format($bar['data']['percent'], 1) }}% terpakai
-                    @if ($bar['data']['level'] === 'danger')
-                        &mdash; lebih {{ \App\Support\Money::rupiah(abs($bar['data']['remaining'])) }} dari target.
-                    @elseif ($bar['data']['remaining'] >= 0)
-                        &mdash; sisa {{ \App\Support\Money::rupiah($bar['data']['remaining']) }}.
-                    @else
-                        &mdash; sudah lewat {{ \App\Support\Money::rupiah(abs($bar['data']['remaining'])) }}.
-                    @endif
-                </p>
+            @if ($piutangList->isEmpty())
+                <p class="text-muted text-sm py-2">Tidak ada piutang aktif yang belum lunas.</p>
             @else
-                <p class="text-muted text-sm">
-                    Aktifkan di <a href="{{ route('settings.index') }}">Pengaturan</a> untuk melihat progres
-                    {{ strtolower($bar['title']) }}.
-                </p>
+                <div class="flex flex-col gap-2">
+                    @foreach ($piutangList->take(5) as $p)
+                        <div class="flex items-center justify-between py-2 border-b border-border/50 text-sm">
+                            <div class="min-w-0">
+                                <a href="{{ route('debts.show', $p) }}" class="font-medium hover:underline truncate block">
+                                    {{ $p->contact?->name ?? $p->name }}
+                                </a>
+                                <div class="text-xs text-muted flex items-center gap-2">
+                                    @if ($p->due_date)
+                                        <span class="{{ $p->isOverdue() ? 'text-danger font-semibold' : '' }}">
+                                            <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                            {{ \App\Support\Tanggal::pendek($p->due_date) }}
+                                        </span>
+                                    @else
+                                        <span>Tanpa tempo</span>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <span class="font-semibold amount-income">{{ \App\Support\Money::rupiah($p->remaining()) }}</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
             @endif
+
+            <div class="mt-3 pt-2 text-right">
+                <a href="{{ route('debts.index', ['type' => 'piutang']) }}" class="text-xs text-muted hover:text-white">
+                    Lihat semua piutang <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
+                </a>
+            </div>
         </div>
-    @endforeach
-</div>
+
+        {{-- Kolom Kanan: Hutang --}}
+        <div class="card card-pad">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="stat-icon text-expense"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
+                    <div>
+                        <h3 class="font-semibold text-sm">Hutang</h3>
+                        <p class="text-xs text-muted">Kewajiban yang harus kamu bayar</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="badge badge-danger font-semibold">{{ \App\Support\Money::rupiah($totalHutang) }}</span>
+                </div>
+            </div>
+
+            @if ($hutangList->isEmpty())
+                <p class="text-muted text-sm py-2">Tidak ada hutang aktif yang belum dibayar.</p>
+            @else
+                <div class="flex flex-col gap-2">
+                    @foreach ($hutangList->take(5) as $h)
+                        <div class="flex items-center justify-between py-2 border-b border-border/50 text-sm">
+                            <div class="min-w-0">
+                                <a href="{{ route('debts.show', $h) }}" class="font-medium hover:underline truncate block">
+                                    {{ $h->contact?->name ?? $h->name }}
+                                </a>
+                                <div class="text-xs text-muted flex items-center gap-2">
+                                    @if ($h->due_date)
+                                        <span class="{{ $h->isOverdue() ? 'text-danger font-semibold' : '' }}">
+                                            <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                            {{ \App\Support\Tanggal::pendek($h->due_date) }}
+                                        </span>
+                                    @else
+                                        <span>Tanpa tempo</span>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <span class="font-semibold amount-expense">{{ \App\Support\Money::rupiah($h->remaining()) }}</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
+            <div class="mt-3 pt-2 text-right">
+                <a href="{{ route('debts.index', ['type' => 'hutang']) }}" class="text-xs text-muted hover:text-white">
+                    Lihat semua hutang <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</details>
+
+{{-- ---------- Budget bars (Collapsible) ---------- --}}
+<details class="mb-4" open>
+    <summary class="cursor-pointer flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-bullseye text-accent" aria-hidden="true"></i>
+            <h2 class="font-semibold fs-100">Target &amp; Batasan Anggaran</h2>
+        </div>
+        <span class="text-xs text-muted"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i> Buka / Tutup</span>
+    </summary>
+    <div class="grid-2">
+        @foreach ([[
+            'title' => 'Batasan Pengeluaran',
+            'icon'  => 'fa-solid fa-hand-holding-dollar',
+            'data'  => $anggaran,
+            'enabled' => auth()->user()->budgetSetting?->expense_limit_enabled,
+        ], [
+            'title' => 'Target Pemasukan',
+            'icon'  => 'fa-solid fa-bullseye',
+            'data'  => $target,
+            'enabled' => auth()->user()->budgetSetting?->income_target_enabled,
+        ]] as $bar)
+            <div class="card card-pad">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <h3 class="font-semibold text-sm">
+                        <i class="{{ $bar['icon'] }} text-muted" aria-hidden="true"></i>
+                        {{ $bar['title'] }}
+                    </h3>
+                    @if (! $bar['enabled'] || $bar['data']['total'] <= 0)
+                        <span class="badge badge-neutral">Tidak aktif</span>
+                    @elseif ($bar['data']['level'] === 'danger')
+                        <span class="badge badge-danger">
+                            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                            Melampaui
+                        </span>
+                    @endif
+                </div>
+
+                @if ($bar['enabled'] && $bar['data']['total'] > 0)
+                    <div class="flex items-baseline justify-between mb-2">
+                        <span class="amount text-lg">
+                            {{ \App\Support\Money::rupiah($bar['data']['used']) }}
+                        </span>
+                        <span class="text-sm text-muted">
+                            dari {{ \App\Support\Money::rupiah($bar['data']['total']) }}
+                        </span>
+                    </div>
+
+                    <div class="progress"
+                         role="progressbar"
+                         aria-valuenow="{{ (int) $bar['data']['percent'] }}"
+                         aria-valuemin="0" aria-valuemax="100"
+                         aria-label="{{ $bar['title'] }}">
+                        <div class="progress-bar {{ $bar['data']['level'] }}"
+                             data-width="{{ (int) round(min(100, $bar['data']['percent'])) }}"></div>
+                    </div>
+
+                    <p class="text-sm mt-2 {{ $bar['data']['level'] === 'danger' ? 'amount-expense' : 'text-muted' }}">
+                        {{ number_format($bar['data']['percent'], 1) }}% terpakai
+                        @if ($bar['data']['level'] === 'danger')
+                            - lebih {{ \App\Support\Money::rupiah(abs($bar['data']['remaining'])) }} dari target.
+                        @elseif ($bar['data']['remaining'] >= 0)
+                            - sisa {{ \App\Support\Money::rupiah($bar['data']['remaining']) }}.
+                        @else
+                            - sudah lewat {{ \App\Support\Money::rupiah(abs($bar['data']['remaining'])) }}.
+                        @endif
+                    </p>
+                @else
+                    <p class="text-muted text-sm">
+                        Aktifkan di <a href="{{ route('settings.index') }}">Pengaturan</a> untuk melihat progres
+                        {{ strtolower($bar['title']) }}.
+                    </p>
+                @endif
+            </div>
+        @endforeach
+    </div>
+</details>
 
 {{-- ---------- Charts (2 Columns: Cashflow Flow on Left, Categories on Right) ---------- --}}
 @php

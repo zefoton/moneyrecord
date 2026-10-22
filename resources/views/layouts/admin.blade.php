@@ -68,7 +68,11 @@
                class="admin-link {{ request()->routeIs('admin.articles.*') ? 'is-active' : '' }}">
                 <i class="fa-solid fa-book" aria-hidden="true"></i> Artikel Bantuan
             </a>
-<a href="{{ route('admin.donasi.index') }}"
+            <a href="{{ route('admin.changelog.index') }}"
+                class="admin-link {{ request()->routeIs('admin.changelog.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Catatan Rilis (Changelog)
+            </a>
+            <a href="{{ route('admin.donasi.index') }}"
                 class="admin-link {{ request()->routeIs('admin.donasi.*') ? 'is-active' : '' }}">
                 <i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i> Donasi & Dukungan
             </a>

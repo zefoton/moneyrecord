@@ -81,6 +81,21 @@ class DashboardController extends Controller
             ];
         }
 
+        // 7. Outstanding Hutang & Piutang (Debts & Receivables)
+        $outstandingDebts = \App\Models\Debt::query()
+            ->ownedBy($user->id)
+            ->outstanding()
+            ->with('contact')
+            ->orderByRaw('due_date IS NULL')
+            ->orderBy('due_date')
+            ->get();
+
+        $piutangList = $outstandingDebts->where('type', \App\Models\Debt::TYPE_PIUTANG)->values();
+        $hutangList  = $outstandingDebts->where('type', \App\Models\Debt::TYPE_HUTANG)->values();
+
+        $totalPiutang = (float) $piutangList->sum(fn ($d) => (float) $d->remaining());
+        $totalHutang  = (float) $hutangList->sum(fn ($d) => (float) $d->remaining());
+
         return view('pages.dashboard', [
             'bulan'            => $bulan,
             'dari'             => $dari,
@@ -100,6 +115,10 @@ class DashboardController extends Controller
             'jumlahKategori'   => $perKategori->count(),
             'sparklines'       => $sparklines,
             'chartArusKas'     => $chartArusKas,
+            'piutangList'      => $piutangList,
+            'hutangList'       => $hutangList,
+            'totalPiutang'     => $totalPiutang,
+            'totalHutang'      => $totalHutang,
         ]);
     }
 

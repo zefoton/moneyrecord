@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>Money Record — Catat Keuangan Pribadi dengan Mudah &amp; Cerdas</title>
+    <title>Money Record - Catat Keuangan Pribadi dengan Mudah &amp; Cerdas</title>
     @include('partials.theme-head')
     @include('partials.seo-head')
     <meta name="theme-color" content="#000000">
@@ -65,9 +65,7 @@
             </h1>
 
             <p class="lp-lead">
-                Catat pemasukan, pengeluaran, aset, dan hutang piutang dalam hitungan detik.
-                Pahami ke mana uangmu pergi — lengkap dengan asisten AI yang memakai
-                API key kamu sendiri.
+                Satu Aplikasi untuk Semua Catatan Keuanganmu, Sendiri maupun Bersama dan Tanpa Ribet
             </p>
 
             <div class="lp-cta">
@@ -82,7 +80,7 @@
 
             <p class="lp-note">
                 <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>
-                Bisa dipasang di Android &amp; iPhone — jalan seperti aplikasi biasa.
+                Bisa dipasang di Android &amp; iPhone - jalan seperti aplikasi biasa.
             </p>
         </div>
     </section>
@@ -94,7 +92,7 @@
                 <p class="lp-eyebrow">Fitur</p>
                 <h2 class="lp-h2">Semua yang kamu butuhkan untuk controlling keuangan</h2>
                 <p class="lp-sub">
-                    Dari catatan sederhana sampai analisis mendalam — semua dalam satu aplikasi.
+                    Dari catatan sederhana sampai analisis mendalam - semua dalam satu aplikasi.
                 </p>
             </div>
 
@@ -109,7 +107,7 @@
                     ['fa-solid fa-chart-pie', 'Analisis Mendalam',
                      'Lihat ke mana uang paling banyak keluar, bandingan bulan ke bulan, dan skor kesehatan keuangan.'],
                     ['fa-solid fa-wand-magic-sparkles', 'Asisten AI',
-                     'Tanya apa saja tentang keuanganmu. Pakai API key milikmu sendiri — OpenAI, Claude, Gemini, Ollama, dan lainnya.'],
+                     'Tanya apa saja tentang keuanganmu. Pakai API key milikmu sendiri - OpenAI, Claude, Gemini, Ollama, dan lainnya.'],
                     ['fa-solid fa-camera', 'Pindai Struk',
                      'Foto struk atau screenshot rekening, AI membacanya lalu kamu pilih mana yang mau disimpan.'],
                     {{-- ['fa-solid fa-paper-plane', 'Notifikasi Telegram',
@@ -143,7 +141,7 @@
                 @foreach ([
                     ['Buat akun gratis', 'Cukup nama, email, dan password. Tidak perlu kartu kredit.'],
                     ['Masukkan asetmu', 'Tambahkan dompet, rekening, dan investasi dengan saldo awal saat ini.'],
-                    ['Catat transaksi', 'Pemasukan, pengeluaran, atau transfer — satu entri per baris.'],
+                    ['Catat transaksi', 'Pemasukan, pengeluaran, atau transfer - satu entri per baris.'],
                     ['Pantau dari grafik', 'Lihat pola pengeluaranmu lewat grafik dan analisis otomatis.'],
                     ['Tanya asisten AI', 'Dapat jawaban personalized tentang keuanganmu kapan saja.'],
                 ] as [$title, $text])
@@ -211,7 +209,7 @@
         <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a>
         <a href="{{ route('legal.contact') }}">Kontak</a>
     </div>
-    <p>&copy; {{ now()->year }} Money Record — Aplikasi pencatat keuangan pribadi.</p>
+    <p>&copy; {{ now()->year }} Money Record - Aplikasi pencatat keuangan pribadi.</p>
 </footer>
 
 <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>

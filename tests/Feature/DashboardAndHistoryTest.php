@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AiProvider;
 use App\Models\Asset;
 use App\Models\Category;
+use App\Models\Debt;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\SvgChart;
@@ -139,5 +140,41 @@ class DashboardAndHistoryTest extends TestCase
         $endpoint = AiProvider::Gemini->modelsEndpoint(null, 'test-key');
         $this->assertNotNull($endpoint);
         $this->assertStringContainsString('https://generativelanguage.googleapis.com/v1beta/models?key=test-key', $endpoint['url']);
+    }
+
+    public function test_dashboard_shows_collapsible_hutang_dan_piutang_and_budget(): void
+    {
+        $user = User::factory()->create();
+        $asset = Asset::factory()->create(['user_id' => $user->id, 'balance' => 5000000, 'name' => 'Dompet']);
+
+        Debt::factory()->create([
+            'user_id' => $user->id,
+            'asset_id' => $asset->id,
+            'type' => Debt::TYPE_PIUTANG,
+            'name' => 'Budi Santoso',
+            'amount' => 150000,
+            'paid_amount' => 0,
+            'date' => now()->toDateString(),
+            'status' => Debt::STATUS_UNPAID,
+        ]);
+
+        Debt::factory()->create([
+            'user_id' => $user->id,
+            'asset_id' => $asset->id,
+            'type' => Debt::TYPE_HUTANG,
+            'name' => 'Toko Komputer',
+            'amount' => 300000,
+            'paid_amount' => 0,
+            'date' => now()->toDateString(),
+            'status' => Debt::STATUS_UNPAID,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Hutang &amp; Piutang', false)
+            ->assertSee('Target &amp; Batasan Anggaran', false)
+            ->assertSee('Budi Santoso')
+            ->assertSee('Toko Komputer');
     }
 }

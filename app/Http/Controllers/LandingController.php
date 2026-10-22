@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Changelog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -30,7 +31,13 @@ class LandingController extends Controller
 
     public function changelog(): View
     {
-        return view('pages.changelog');
+        $changelogs = Changelog::query()
+            ->where('is_published', true)
+            ->orderBy('display_order')
+            ->orderByDesc('release_date')
+            ->get();
+
+        return view('pages.changelog', ['changelogs' => $changelogs]);
     }
 
     /**
