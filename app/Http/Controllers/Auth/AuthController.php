@@ -60,7 +60,8 @@ class AuthController extends Controller
         $identity = $credentials['username'];
 
         $user = User::query()
-            ->where('username', $identity)
+            ->where('username', strtolower($identity))
+            ->orWhere('username', $identity)
             ->orWhere('email', mb_strtolower($identity))
             ->first();
 
@@ -85,7 +86,7 @@ class AuthController extends Controller
             );
 
             throw ValidationException::withMessages([
-                'username' => 'Username/email atau password salah.',
+                'username' => $user->blockMessage(),
             ]);
         }
 
@@ -148,13 +149,13 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'min:3', 'max:50'],
-            'username' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/', 'unique:users,username'],
+            'username' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9_.-]+$/', 'unique:users,username'],
             'email' => ['required', 'string', app()->environment('testing') ? 'email:rfc' : 'email:rfc,dns', 'max:100', 'unique:users,email'],
             'no_tlpn' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'agree_terms' => ['accepted'],
         ], [
-            'username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, dan strip.',
+            'username.regex' => 'Username hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.',
             'username.unique' => 'Username ini sudah dipakai.',
             'email.unique' => 'Email ini sudah terdaftar.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
@@ -177,7 +178,7 @@ class AuthController extends Controller
         $email = mb_strtolower(trim($data['email']));
         $payload = [
             'nama_lengkap' => $data['nama_lengkap'],
-            'username'     => $data['username'],
+            'username'     => strtolower($data['username']),
             'email'        => $email,
             'no_tlpn'      => $data['no_tlpn'] ?? null,
             'password'     => \Illuminate\Support\Facades\Hash::make($data['password']),

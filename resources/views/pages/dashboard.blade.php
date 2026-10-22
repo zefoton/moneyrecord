@@ -10,29 +10,38 @@
 
 {{-- ---------- Date Range Filter & Asset Picker Toolbar ---------- --}}
 <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
-    <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2 flex-wrap">
-        @if(request('chart_flow'))
-            <input type="hidden" name="chart_flow" value="{{ request('chart_flow') }}">
-        @endif
-        @if(request('chart_cat'))
-            <input type="hidden" name="chart_cat" value="{{ request('chart_cat') }}">
-        @endif
-        <div class="flex items-center gap-1.5">
-            <label for="filter-from" class="text-xs font-semibold text-muted">Dari</label>
-            <input type="date" id="filter-from" name="from" value="{{ $dari->format('Y-m-d') }}" class="input input-sm">
-        </div>
-        <div class="flex items-center gap-1.5">
-            <label for="filter-to" class="text-xs font-semibold text-muted">Sampai</label>
-            <input type="date" id="filter-to" name="to" value="{{ $sampai->format('Y-m-d') }}" class="input input-sm">
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">
-            <i class="fa-solid fa-filter" aria-hidden="true"></i>
-            <span>Terapkan</span>
+    <div class="dashboard-filter-desktop">
+        <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2 flex-wrap">
+            @if(request('chart_flow'))
+                <input type="hidden" name="chart_flow" value="{{ request('chart_flow') }}">
+            @endif
+            @if(request('chart_cat'))
+                <input type="hidden" name="chart_cat" value="{{ request('chart_cat') }}">
+            @endif
+            <div class="flex items-center gap-1.5">
+                <label for="filter-from" class="text-xs font-semibold text-muted">Dari</label>
+                <input type="date" id="filter-from" name="from" value="{{ $dari->format('Y-m-d') }}" class="input input-sm">
+            </div>
+            <div class="flex items-center gap-1.5">
+                <label for="filter-to" class="text-xs font-semibold text-muted">Sampai</label>
+                <input type="date" id="filter-to" name="to" value="{{ $sampai->format('Y-m-d') }}" class="input input-sm">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                <span>Terapkan</span>
+            </button>
+            <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm" title="Kembali ke Bulan Ini">
+                Bulan Ini
+            </a>
+        </form>
+    </div>
+
+    <div class="dashboard-filter-mobile flex items-center gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-open-modal="dashboard-date-filter-modal">
+            <i class="fa-solid fa-calendar-days text-brand" aria-hidden="true"></i>
+            <span>Rentang Tanggal ({{ $labelPeriode }})</span>
         </button>
-        <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm" title="Kembali ke Bulan Ini">
-            Bulan Ini
-        </a>
-    </form>
+    </div>
 
     <button type="button" class="btn btn-secondary btn-sm"
             data-open-modal="asset-picker"
@@ -388,6 +397,50 @@
             <div class="modal-foot">
                 <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Pilihan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Mobile Date Filter Modal --}}
+<div class="modal-backdrop" id="dashboard-date-filter-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dfm-title">
+        <div class="modal-head">
+            <h2 class="font-semibold" id="dfm-title">Filter Rentang Tanggal</h2>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <form method="GET" action="{{ route('dashboard') }}">
+            @if(request('chart_flow'))
+                <input type="hidden" name="chart_flow" value="{{ request('chart_flow') }}">
+            @endif
+            @if(request('chart_cat'))
+                <input type="hidden" name="chart_cat" value="{{ request('chart_cat') }}">
+            @endif
+            <div class="modal-body">
+                <div class="field mb-3">
+                    <label class="label" for="m-filter-from">Dari Tanggal</label>
+                    <input type="date" id="m-filter-from" name="from" value="{{ $dari->format('Y-m-d') }}" class="input" required>
+                </div>
+                <div class="field mb-3">
+                    <label class="label" for="m-filter-to">Sampai Tanggal</label>
+                    <input type="date" id="m-filter-to" name="to" value="{{ $sampai->format('Y-m-d') }}" class="input" required>
+                </div>
+                <div class="flex gap-2 flex-wrap mb-2">
+                    <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm flex-1 text-center">
+                        Bulan Ini
+                    </a>
+                    <a href="{{ route('dashboard', ['from' => now()->subDays(30)->format('Y-m-d'), 'to' => now()->format('Y-m-d')]) }}" class="btn btn-ghost btn-sm flex-1 text-center">
+                        30 Hari Terakhir
+                    </a>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Terapkan
+                </button>
             </div>
         </form>
     </div>

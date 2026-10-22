@@ -126,7 +126,13 @@
                             </td>
 
                             <td class="text-sm text-muted nowrap" title="transaksi · aset · utang-piutang">
-                                {{ number_format($u->transactions_count) }} trx
+                                <button type="button" class="btn-link text-xs text-brand font-semibold cursor-pointer"
+                                        data-view-transactions
+                                        data-trx-url="{{ route('admin.users.transactions', $u) }}"
+                                        data-user-username="{{ $u->username }}"
+                                        title="Klik untuk lihat transaksi {{ $u->username }}">
+                                    <i class="fa-solid fa-receipt" aria-hidden="true"></i> {{ number_format($u->transactions_count) }} trx
+                                </button>
                                 &middot; {{ number_format($u->assets_count) }} aset
                                 @if ($u->debts_count > 0)
                                     &middot; {{ number_format($u->debts_count) }} utang
@@ -207,6 +213,13 @@
                                             <i class="fa-solid fa-key" aria-hidden="true"></i>
                                         </button>
                                         <button type="button" class="btn btn-ghost btn-icon btn-sm"
+                                                data-view-transactions
+                                                data-trx-url="{{ route('admin.users.transactions', $u) }}"
+                                                data-user-username="{{ $u->username }}"
+                                                aria-label="Lihat transaksi {{ $u->username }}" title="Lihat transaksi {{ $u->username }}">
+                                            <i class="fa-solid fa-receipt" aria-hidden="true"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-ghost btn-icon btn-sm"
                                                 data-open-impersonate data-user-url="{{ route('admin.users.impersonate', $u) }}"
                                                 data-user-username="{{ $u->username }}"
                                                 aria-label="Masuk sebagai {{ $u->username }}" title="Periksa sebagai user ini">
@@ -256,7 +269,8 @@
                     <div class="field">
                         <label class="label" for="uc-username">Username <span class="req">*</span></label>
                         <input type="text" id="uc-username" name="username" class="input" required
-                               maxlength="50" pattern="[a-zA-Z0-9_.\-]{3,50}">
+                               maxlength="50" pattern="[a-z0-9_.\-]{3,50}" placeholder="huruf kecil, angka, _, -, .">
+                        <p class="field-hint">Hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.</p>
                     </div>
                     <div class="field">
                         <label class="label" for="uc-email">Email <span class="req">*</span></label>
@@ -311,7 +325,8 @@
                     <div class="field">
                         <label class="label" for="ue-username">Username <span class="req">*</span></label>
                         <input type="text" id="ue-username" name="username" class="input" required
-                               maxlength="50" pattern="[a-zA-Z0-9_.\-]{3,50}">
+                               maxlength="50" pattern="[a-z0-9_.\-]{3,50}">
+                        <p class="field-hint">Hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.</p>
                     </div>
                     <div class="field">
                         <label class="label" for="ue-email">Email <span class="req">*</span></label>
@@ -504,6 +519,57 @@
             </form>
         </div>
     </div>
+
+    {{-- user transactions quick-view modal --}}
+    <div class="modal-backdrop" id="user-transactions-modal" hidden>
+        <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="utx-title">
+            <div class="modal-head">
+                <h2 class="font-semibold" id="utx-title">Transaksi Pengguna</h2>
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="utx-loader" class="text-center py-6">
+                    <i class="fa-solid fa-spinner fa-spin text-2xl text-brand"></i>
+                    <p class="text-sm text-muted mt-2">Memuat transaksi...</p>
+                </div>
+                <div id="utx-content" hidden>
+                    <div class="stat-grid mb-4" id="utx-stats">
+                        <div class="stat stat-brand">
+                            <div class="stat-label">Total Saldo</div>
+                            <p class="stat-value text-base" id="utx-stat-saldo">Rp 0</p>
+                        </div>
+                        <div class="stat stat-income">
+                            <div class="stat-label">Total Pemasukan</div>
+                            <p class="stat-value text-base" id="utx-stat-income">Rp 0</p>
+                        </div>
+                        <div class="stat stat-expense">
+                            <div class="stat-label">Total Pengeluaran</div>
+                            <p class="stat-value text-base" id="utx-stat-expense">Rp 0</p>
+                        </div>
+                    </div>
+                    <div class="table-wrap max-h-96 overflow-y-auto">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Tanggal</th>
+                                    <th>Keterangan / Kategori</th>
+                                    <th>Aset</th>
+                                    <th class="num">Nominal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="utx-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close-modal>Tutup</button>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
@@ -571,6 +637,50 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('ud-confirm').value = '';
             document.getElementById('ud-submit').disabled = true;
             openModal('user-delete');
+            return;
+        }
+
+        btn = e.target.closest('[data-view-transactions]');
+        if (btn) {
+            var url = btn.dataset.trxUrl;
+            var username = btn.dataset.userUsername || '';
+            document.getElementById('utx-title').textContent = 'Transaksi: ' + username;
+            document.getElementById('utx-loader').hidden = false;
+            document.getElementById('utx-content').hidden = true;
+            openModal('user-transactions-modal');
+
+            fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    document.getElementById('utx-loader').hidden = true;
+                    document.getElementById('utx-content').hidden = false;
+                    if (data.ok) {
+                        document.getElementById('utx-stat-saldo').textContent = data.user.total_saldo;
+                        document.getElementById('utx-stat-income').textContent = data.user.total_income;
+                        document.getElementById('utx-stat-expense').textContent = data.user.total_expense;
+
+                        var tbody = document.getElementById('utx-table-body');
+                        if (!data.transactions.length) {
+                            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Belum ada transaksi yang tercatat</td></tr>';
+                        } else {
+                            tbody.innerHTML = data.transactions.map(function (t) {
+                                var amountClass = t.type === 'income' ? 'amount-income' : (t.type === 'expense' ? 'amount-expense' : '');
+                                var sign = t.type === 'income' ? '+' : (t.type === 'expense' ? '-' : '');
+                                return '<tr>' +
+                                    '<td class="text-xs nowrap text-muted">' + t.date + '</td>' +
+                                    '<td><div class="font-semibold">' + (window.MoneyRecord?.escape ? window.MoneyRecord.escape(t.description) : t.description) + '</div><div class="text-xs text-muted">' + (window.MoneyRecord?.escape ? window.MoneyRecord.escape(t.category) : t.category) + '</div></td>' +
+                                    '<td class="text-xs text-muted">' + (window.MoneyRecord?.escape ? window.MoneyRecord.escape(t.asset) : t.asset) + '</td>' +
+                                    '<td class="num font-semibold"><span class="' + amountClass + '">' + sign + t.amount + '</span></td>' +
+                                '</tr>';
+                            }).join('');
+                        }
+                    }
+                })
+                .catch(function () {
+                    document.getElementById('utx-loader').hidden = true;
+                    document.getElementById('utx-content').hidden = false;
+                    document.getElementById('utx-table-body').innerHTML = '<tr><td colspan="4" class="text-center text-expense py-4">Gagal memuat transaksi</td></tr>';
+                });
             return;
         }
 

@@ -103,12 +103,16 @@ class UserController extends Controller
     {
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'max:50'],
-            'username'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/', 'unique:users,username'],
+            'username'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9_.-]+$/', 'unique:users,username'],
             'email'        => ['required', 'email:rfc', 'max:100', 'unique:users,email'],
             'no_tlpn'      => ['nullable', 'string', 'max:20'],
             'password'     => ['required', 'string', 'min:8', 'confirmed'],
             'role'         => ['required', Rule::in([UserRole::User->value, UserRole::Admin->value])],
-        ], [], [
+        ], [
+            'username.regex' => 'Username hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.',
+            'username.unique' => 'Username ini sudah dipakai.',
+            'email.unique' => 'Email ini sudah terdaftar.',
+        ], [
             'nama_lengkap' => 'nama lengkap',
             'no_tlpn' => 'nomor telepon',
         ]);
@@ -156,12 +160,12 @@ class UserController extends Controller
 
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'max:50'],
-            'username'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
+            'username'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9_.-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
             'email'        => ['required', 'email:rfc', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
             'no_tlpn'      => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'role'         => ['sometimes', Rule::in([UserRole::User->value, UserRole::Admin->value])],
         ], [
-            'username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, dan strip.',
+            'username.regex' => 'Username hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.',
             'username.unique' => 'Username ini sudah dipakai.',
             'email.unique' => 'Email ini sudah terdaftar.',
         ], [
@@ -511,6 +515,10 @@ class UserController extends Controller
         $session->regenerate();
         $session->put('selected_assets', []);
 
+        $sessSlug = 'mrsess_'.\Illuminate\Support\Str::random(12);
+        $session->put('mrsess', $sessSlug);
+        \Illuminate\Support\Facades\URL::defaults(['sess' => $sessSlug]);
+
         $audit->record(
             $actor,
             'user.impersonated',
@@ -637,5 +645,45 @@ class UserController extends Controller
         );
 
         return back()->with('success', 'Pengguna '.$name.' beserta seluruh datanya dihapus.');
+    }
+
+    /**
+     * Fetch recent transactions of a user for the admin quick-view modal.
+     */
+    public function userTransactions(User $user): \Illuminate\Http\JsonResponse
+    {
+        $transactions = $user->transactions()
+            ->with(['asset', 'category', 'toAsset'])
+            ->latest('date')
+            ->latest('created_at')
+            ->limit(30)
+            ->get()
+            ->map(fn ($t) => [
+                'id'          => $t->id,
+                'date'        => \App\Support\Tanggal::pendek($t->date),
+                'type'        => $t->type,
+                'amount'      => \App\Support\Money::rupiah($t->amount),
+                'description' => $t->description ?: '-',
+                'asset'       => $t->asset?->name ?? '—',
+                'category'    => $t->category?->name ?? 'Tanpa kategori',
+            ]);
+
+        $totalIncome = (float) $user->transactions()->where('type', 'income')->sum('amount');
+        $totalExpense = (float) $user->transactions()->where('type', 'expense')->sum('amount');
+        $totalSaldo = (float) $user->assets()->sum('balance');
+
+        return response()->json([
+            'ok'           => true,
+            'user'         => [
+                'id'           => $user->id,
+                'username'     => $user->username,
+                'nama_lengkap' => $user->nama_lengkap,
+                'total_saldo'  => \App\Support\Money::rupiah($totalSaldo),
+                'total_income' => \App\Support\Money::rupiah($totalIncome),
+                'total_expense'=> \App\Support\Money::rupiah($totalExpense),
+                'trx_count'    => $user->transactions()->count(),
+            ],
+            'transactions' => $transactions,
+        ]);
     }
 }

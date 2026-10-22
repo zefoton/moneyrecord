@@ -141,14 +141,19 @@ class User extends Authenticatable
     public function blockMessage(): string
     {
         if ($this->isBanned() || $this->banned_reason) {
-            return (string) ($this->banned_reason ?: 'Akun kamu diblokir secara permanen.');
+            $reason = $this->banned_reason ? ": {$this->banned_reason}" : '';
+
+            return "Akun kamu telah diblokir secara permanen{$reason}. Silakan ajukan banding via email ke support@beznproject.com.";
         }
 
-        if ($this->suspension_reason) {
-            return (string) $this->suspension_reason;
+        if ($this->is_suspended || $this->suspension_reason) {
+            $reason = $this->suspension_reason ? " (Alasan: {$this->suspension_reason})" : '';
+            $until = $this->suspended_until ? ' sampai ' . \App\Support\Tanggal::lengkap($this->suspended_until) : '';
+
+            return "Akun kamu sedang disuspend sementara{$until}{$reason}. Silakan ajukan banding via email ke support@beznproject.com.";
         }
 
-        return 'Akun kamu sedang dinonaktifkan.';
+        return 'Akun kamu sedang dinonaktifkan. Silakan hubungi support@beznproject.com untuk bantuan.';
     }
 
     /**

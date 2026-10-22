@@ -11,6 +11,15 @@ class SharedBookMember extends Model
 {
     use HasFactory, HasUuids;
 
+    public function uniqueIds(): array
+    {
+        return ['id'];
+    }
+
+    protected $keyType = 'string';
+
+    public $incrementing = false;
+
     protected $fillable = [
         'shared_book_id',
         'user_id',

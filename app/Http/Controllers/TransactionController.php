@@ -141,7 +141,12 @@ class TransactionController extends Controller
     {
         $this->authorizeOwner($request, $trx);
 
-        $this->transactions->update($trx, $this->validatePayload($request));
+        $data = $this->validatePayload($request);
+        if ($data['image_path'] === null) {
+            $data['image_path'] = $trx->image_path;
+        }
+
+        $this->transactions->update($trx, $data);
 
         return redirect()->route('transactions.index')
             ->with('success', 'Transaksi berhasil diperbarui.');
@@ -198,6 +203,7 @@ class TransactionController extends Controller
             'to_asset_id' => ['nullable', 'uuid'],
             'description' => ['nullable', 'string', 'max:255'],
             'notes'       => ['nullable', 'string', 'max:2000'],
+            'image'       => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
 
         $validated = $request->validate($rules, [
@@ -213,6 +219,13 @@ class TransactionController extends Controller
             return ['rows' => $validated['rows']];
         }
 
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('receipts', 'public');
+        } elseif ($request->filled('image_path')) {
+            $imagePath = $request->input('image_path');
+        }
+
         return [
             'type'        => $validated['type'],
             'date'        => $validated['date'],
@@ -222,6 +235,7 @@ class TransactionController extends Controller
             'to_asset_id' => $validated['to_asset_id'] ?? null,
             'description' => $validated['description'] ?? null,
             'notes'       => $validated['notes'] ?? null,
+            'image_path'  => $imagePath,
         ];
     }
 

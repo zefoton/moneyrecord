@@ -18,7 +18,7 @@ class UserFactory extends Factory
     {
         return [
             'nama_lengkap' => fake()->name(),
-            'username' => fake()->unique()->userName(),
+            'username' => strtolower(preg_replace('/[^a-z0-9_.-]/', '', fake()->unique()->userName()) ?: 'user' . fake()->unique()->numerify('####')),
             'email' => fake()->unique()->safeEmail(),
             'no_tlpn' => fake()->numerify('08##########'),
             'password' => static::$password ??= bcrypt('password'),

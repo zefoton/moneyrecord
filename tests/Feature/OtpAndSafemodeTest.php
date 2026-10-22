@@ -179,4 +179,35 @@ class OtpAndSafemodeTest extends TestCase
         $this->actingAs($user)->get('/'.$sess.'/dashboard')->assertOk();
         $this->actingAs($user)->get('/'.$sess.'/transaksi')->assertOk();
     }
+
+    public function test_register_username_validation_rules(): void
+    {
+        $base = [
+            'nama_lengkap' => 'Budi Santoso',
+            'email' => 'budirules@moneyrecord.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'agree_terms' => '1',
+        ];
+
+        // Rejects uppercase
+        $this->post('/register', array_merge($base, ['username' => 'BudiSantoso']))
+            ->assertSessionHasErrors('username');
+
+        // Rejects spaces
+        $this->post('/register', array_merge($base, ['username' => 'budi santoso']))
+            ->assertSessionHasErrors('username');
+
+        // Rejects forbidden symbols
+        $this->post('/register', array_merge($base, ['username' => 'budi@santoso']))
+            ->assertSessionHasErrors('username');
+
+        $this->post('/register', array_merge($base, ['username' => 'budi#123']))
+            ->assertSessionHasErrors('username');
+
+        // Accepts lowercase + digits + _ - .
+        $this->post('/register', array_merge($base, ['username' => 'budi_santoso-99.ok']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('register.otp'));
+    }
 }

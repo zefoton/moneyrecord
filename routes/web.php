@@ -3,6 +3,7 @@
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
+use App\Http\Controllers\Admin\AdminLogsController;
 use App\Http\Controllers\Admin\ArticleController as AdminArticleController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
@@ -226,6 +227,7 @@ Route::middleware(['auth', EnforceSessionSlug::class])->group(function () {
 // `role:` is the single gate: role:admin = staff, role:superadmin = owner.
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->group(function () {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
+        Route::get('logs', [AdminLogsController::class, 'index'])->name('logs.index');
 
         Route::get('artikel', [AdminArticleController::class, 'index'])->name('articles.index');
         Route::get('artikel/tambah', [AdminArticleController::class, 'create'])->name('articles.create');
@@ -269,6 +271,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
             ->name('users.reset-password')->middleware('throttle:30,1');
         Route::post('pengguna/{user}/impersonate', [AdminUserController::class, 'impersonate'])
             ->name('users.impersonate')->middleware('throttle:30,1');
+        Route::get('pengguna/{user}/transaksi', [AdminUserController::class, 'userTransactions'])
+            ->name('users.transactions');
         Route::delete('pengguna/{user}', [AdminUserController::class, 'destroy'])
             ->name('users.destroy')->middleware('throttle:30,1');
 

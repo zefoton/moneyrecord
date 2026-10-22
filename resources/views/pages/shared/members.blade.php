@@ -23,15 +23,19 @@
             @csrf
             <div class="field mb-3">
                 <label class="label" for="add_username">Username Pengguna <span class="text-expense">*</span></label>
-                <div class="flex gap-2">
-                    <input type="text" id="add_username" name="username" class="input flex-1"
-                           placeholder="Ketik username (contoh: budi, testuser, admin)" required>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah
-                    </button>
+                <div class="user-search-wrap">
+                    <div class="flex gap-2">
+                        <input type="text" id="add_username" name="username" class="input flex-1"
+                               placeholder="Ketik username untuk mencari (contoh: budi, testuser, admin)"
+                               autocomplete="off" required>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah
+                        </button>
+                    </div>
+                    <div id="user-search-dropdown" class="user-search-dropdown" hidden></div>
                 </div>
                 <p class="text-xs text-muted mt-2">
-                    Pastikan pengguna sudah memiliki akun di sistem.
+                    Ketik username untuk mencari akun pengguna di sistem secara otomatis.
                 </p>
             </div>
         </form>
@@ -114,3 +118,85 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('add_username');
+    const dropdown = document.getElementById('user-search-dropdown');
+    if (!input || !dropdown) return;
+
+    let timeout = null;
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function hideDropdown() {
+        dropdown.hidden = true;
+        dropdown.innerHTML = '';
+    }
+
+    input.addEventListener('input', function () {
+        clearTimeout(timeout);
+        const query = input.value.trim();
+        if (query.length < 1) {
+            hideDropdown();
+            return;
+        }
+
+        timeout = setTimeout(function () {
+            fetch('{{ route('shared.search-users') }}?q=' + encodeURIComponent(query), {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(res => res.json())
+            .then(users => {
+                if (!Array.isArray(users) || users.length === 0) {
+                    dropdown.innerHTML = '<div class="user-search-empty"><i class="fa-solid fa-circle-question mr-1" aria-hidden="true"></i> Pengguna tidak ditemukan</div>';
+                    dropdown.hidden = false;
+                    return;
+                }
+
+                dropdown.innerHTML = users.map(u => `
+                    <div class="user-search-item" data-username="${escapeHtml(u.username)}">
+                        <div>
+                            <div class="font-semibold fs-100">${escapeHtml(u.nama_lengkap || u.username)}</div>
+                            <div class="text-xs text-muted">@${escapeHtml(u.username)}</div>
+                        </div>
+                        <span class="badge badge-neutral text-xs">Pilih</span>
+                    </div>
+                `).join('');
+                dropdown.hidden = false;
+            })
+            .catch(() => hideDropdown());
+        }, 200);
+    });
+
+    dropdown.addEventListener('click', function (e) {
+        const item = e.target.closest('.user-search-item');
+        if (item && item.dataset.username) {
+            input.value = item.dataset.username;
+            hideDropdown();
+            input.focus();
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+            hideDropdown();
+        }
+    });
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            hideDropdown();
+        }
+    });
+});
+</script>
+@endpush

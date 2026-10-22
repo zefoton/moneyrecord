@@ -9,61 +9,70 @@
         <div class="alert alert-success">{{ session('status') }}</div>
     @endif
 
-    {{-- ---------- Rentang & Pengaturan ---------- --}}
-    <div class="grid-2 items-start mb-4">
-        <form method="GET" action="{{ route('admin.analitik.index') }}" class="card">
-            @if (request()->filled('chart'))
-                <input type="hidden" name="chart" value="{{ $chartType }}">
-            @endif
-            <div class="card-head"><h2 class="font-semibold">Rentang Waktu</h2></div>
-            <div class="card-body">
-                <div class="field">
-                    <label class="label" for="analytics_days">Tampilkan data</label>
-                    <select id="analytics_days" name="days" class="select" data-on-change="submit">
-                        @foreach ([7, 14, 30, 60, 90] as $option)
-                            <option value="{{ $option }}" @selected($days === $option)>
-                                {{ $option }} hari terakhir
-                            </option>
-                        @endforeach
-                    </select>
-                    <p class="field-hint">Ringkasan pengunjung, tren, halaman, perangkat, geografi dan jam sibuk mengikuti rentang ini.</p>
-                </div>
-            </div>
-        </form>
+    {{-- ---------- Toolbar: Filter Rentang & Pilihan Grafik ---------- --}}
+    <div class="card card-pad mb-4">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+            <form method="GET" action="{{ route('admin.analitik.index') }}" class="flex items-center gap-2 flex-wrap">
+                @if (request()->filled('chart'))
+                    <input type="hidden" name="chart" value="{{ $chartType }}">
+                @endif
+                <label class="label mb-0" for="analytics_days"><i class="fa-solid fa-calendar-days text-muted mr-1"></i> Rentang:</label>
+                <select id="analytics_days" name="days" class="select" data-on-change="submit">
+                    @foreach ([7, 14, 30, 60, 90] as $option)
+                        <option value="{{ $option }}" @selected($days === $option)>
+                            {{ $option }} hari terakhir
+                        </option>
+                    @endforeach
+                </select>
+            </form>
 
-        <form method="POST" action="{{ route('admin.analitik.settings') }}" class="card">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs text-muted">Tipe Grafik:</span>
+                @include('partials.chart-type-switch', ['chart' => $chartType])
+            </div>
+        </div>
+    </div>
+
+    {{-- ---------- Pengaturan Pelacakan (Collapsible) ---------- --}}
+    <details class="card mb-4">
+        <summary class="card-head cursor-pointer flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-sliders text-accent" aria-hidden="true"></i>
+                <h2 class="font-semibold fs-100">Pengaturan Pelacakan Server-Side</h2>
+            </div>
+            <span class="text-xs text-muted"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i> Buka / Tutup</span>
+        </summary>
+        <form method="POST" action="{{ route('admin.analitik.settings') }}" class="card-body">
             @csrf
             @method('PUT')
-            <div class="card-head"><h2 class="font-semibold">Pengaturan Pelacakan</h2></div>
-            <div class="card-body">
-                <label class="check-line" for="visits_enabled">
-                    <input type="checkbox" id="visits_enabled" name="visits_enabled" value="1"
-                           @checked($trackingEnabled)>
-                    <span>Aktifkan pencatatan kunjungan (server-side)</span>
-                </label>
-                <p class="field-hint">Satu baris per tampilan halaman HTML GET publik &amp; terautentikasi — tanpa JavaScript di sisi pengunjung.</p>
+            <label class="check-line" for="visits_enabled">
+                <input type="checkbox" id="visits_enabled" name="visits_enabled" value="1"
+                       @checked($trackingEnabled)>
+                <span>Aktifkan pencatatan kunjungan (server-side)</span>
+            </label>
+            <p class="field-hint">Satu baris per tampilan halaman HTML GET publik &amp; terautentikasi — tanpa JavaScript di sisi pengunjung.</p>
 
-                <label class="check-line" for="visits_geo">
-                    <input type="checkbox" id="visits_geo" name="visits_geo" value="1"
-                           @checked($geoEnabled)>
-                    <span>Resolusi negara per pengunjung</span>
-                </label>
-                <p class="field-hint">Memanggil ip-api.com sekali per alamat dalam 14 hari. Biarkan mati bila tidak butuh geografi.</p>
+            <label class="check-line mt-3" for="visits_geo">
+                <input type="checkbox" id="visits_geo" name="visits_geo" value="1"
+                       @checked($geoEnabled)>
+                <span>Resolusi negara per pengunjung</span>
+            </label>
+            <p class="field-hint">Memanggil ip-api.com sekali per alamat dalam 14 hari. Biarkan mati bila tidak butuh geografi.</p>
 
-                <div class="field">
-                    <label class="label" for="visits_exclude">Kecualikan alamat IP (satu per baris, dukung CIDR)</label>
-                    <textarea id="visits_exclude" name="visits_exclude" class="input textarea" rows="4"
-                              placeholder="192.168.1.5&#10;10.0.0.0/8">{{ $excludeIps }}</textarea>
-                    <p class="field-hint">Kunjungan dari alamat ini tidak dicatat sama sekali (1.10.9).</p>
-                </div>
+            <div class="field mt-3">
+                <label class="label" for="visits_exclude">Kecualikan alamat IP (satu per baris, dukung CIDR)</label>
+                <textarea id="visits_exclude" name="visits_exclude" class="input textarea" rows="3"
+                          placeholder="192.168.1.5&#10;10.0.0.0/8">{{ $excludeIps }}</textarea>
+                <p class="field-hint">Kunjungan dari alamat ini tidak dicatat sama sekali (1.10.9).</p>
             </div>
-            <div class="modal-foot">
-                <button type="submit" class="btn btn-primary">
+
+            <div class="modal-foot pt-2">
+                <button type="submit" class="btn btn-primary btn-sm">
                     <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Simpan Pengaturan
                 </button>
             </div>
         </form>
-    </div>
+    </details>
 
     {{-- ---------- BAGIAN 5: Ringkasan Pengunjung ---------- --}}
     <div class="admin-kpi mb-4">
@@ -116,7 +125,7 @@
                 </div>
             </div>
 
-            <p class="sys-subhead text-muted mt-4 mb-2">Registrasi akun per hari — {{ $days }} hari terakhir</p>
+            <p class="sys-subhead text-muted mt-4 mb-2">Registrasi akun per hari &mdash; {{ $days }} hari terakhir</p>
             @include('partials.chart', ['rows' => $userStats['registrations'], 'type' => $chartType === 'pie' ? 'pie' : $chartType])
         </div>
     </div>
@@ -151,10 +160,7 @@
     <div class="grid-2 items-start mb-4">
         <div class="card">
             <div class="card-head">
-                <div>
-                    <h2 class="font-semibold">Tren Kunjungan Harian</h2>
-                </div>
-                @include('partials.chart-type-switch', ['chart' => $chartType])
+                <h2 class="font-semibold">Tren Kunjungan Harian</h2>
             </div>
             <div class="card-body">
                 @include('partials.chart', ['rows' => $trend, 'type' => $chartType === 'pie' ? 'pie' : $chartType])

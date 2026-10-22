@@ -44,9 +44,16 @@
             </div>
             <span class="text-xs text-muted">{{ $aset->count() }} aset tersimpan</span>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-open-modal="asset-create">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Aset
-        </button>
+        <div class="flex items-center gap-2">
+            @if ($aset->count() >= 2)
+                <button type="button" class="btn btn-secondary btn-sm" data-open-modal="asset-quick-transfer">
+                    <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Transfer Saldo
+                </button>
+            @endif
+            <button type="button" class="btn btn-primary btn-sm" data-open-modal="asset-create">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Aset
+            </button>
+        </div>
     </div>
 
     @if ($aset->isEmpty())
@@ -267,6 +274,67 @@
                 <div class="modal-foot">
                     <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
                     <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- ---------- quick transfer modal ---------- --}}
+    <div class="modal-backdrop" id="asset-quick-transfer" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="asset-transfer-title">
+            <div class="modal-head">
+                <h2 class="font-semibold" id="asset-transfer-title">Transfer Saldo Antar Aset</h2>
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('transactions.store') }}">
+                @csrf
+                <input type="hidden" name="type" value="transfer">
+                <div class="modal-body">
+                    <div class="grid-2 mb-3">
+                        <div class="field m-0">
+                            <label class="label" for="qt-asset-from">Dari Aset (Asal) <span class="req">*</span></label>
+                            <select id="qt-asset-from" name="asset_id" class="select" required>
+                                <option value="">— Pilih aset asal —</option>
+                                @foreach ($aset as $a)
+                                    <option value="{{ $a->id }}">{{ $a->name }} ({{ \App\Support\Money::rupiah($a->balance) }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field m-0">
+                            <label class="label" for="qt-asset-to">Ke Aset (Tujuan) <span class="req">*</span></label>
+                            <select id="qt-asset-to" name="to_asset_id" class="select" required>
+                                <option value="">— Pilih aset tujuan —</option>
+                                @foreach ($aset as $a)
+                                    <option value="{{ $a->id }}">{{ $a->name }} ({{ \App\Support\Money::rupiah($a->balance) }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid-2 mb-3">
+                        <div class="field m-0">
+                            <label class="label" for="qt-amount">Nominal Transfer <span class="req">*</span></label>
+                            <div class="input-group">
+                                <span class="input-affix input-affix-start">{{ \App\Support\Money::symbol() }}</span>
+                                <input type="text" inputmode="numeric" id="qt-amount" name="amount" class="input" placeholder="0" required>
+                            </div>
+                        </div>
+                        <div class="field m-0">
+                            <label class="label" for="qt-date">Tanggal <span class="req">*</span></label>
+                            <input type="date" id="qt-date" name="date" class="input" value="{{ now()->format('Y-m-d') }}" required>
+                        </div>
+                    </div>
+                    <div class="field m-0">
+                        <label class="label" for="qt-desc">Keterangan (Opsional)</label>
+                        <input type="text" id="qt-desc" name="description" class="input" placeholder="Transfer saldo antar dompet" value="Transfer saldo">
+                    </div>
+                </div>
+                <div class="modal-foot">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Transfer Sekarang
+                    </button>
                 </div>
             </form>
         </div>

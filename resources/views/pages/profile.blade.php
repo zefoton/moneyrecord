@@ -106,8 +106,9 @@
                 <div class="field">
                     <label class="label" for="username">Username <span class="req">*</span></label>
                     <input type="text" id="username" name="username" class="input" required
-                           maxlength="50" pattern="[a-zA-Z0-9_.\-]{3,50}"
+                           maxlength="50" pattern="[a-z0-9_.\-]{3,50}"
                            value="{{ old('username', $user->username) }}">
+                    <p class="field-hint">Hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.</p>
                     @error('username')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
 

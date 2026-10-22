@@ -49,7 +49,17 @@ class ThrottleAuth
             }
         }
 
-        $response = $next($request);
+        try {
+            $response = $next($request);
+        } catch (\Throwable $e) {
+            if ($request->attributes->get(self::FAILED_FLAG, false)) {
+                foreach ($keys as $key) {
+                    RateLimiter::hit($key, $decaySeconds);
+                }
+            }
+
+            throw $e;
+        }
 
         // Count ONLY real failures. The controller marks the request; we never
         // infer it from a status code, because a successful login redirects

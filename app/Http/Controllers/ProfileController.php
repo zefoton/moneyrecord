@@ -34,12 +34,12 @@ class ProfileController extends Controller
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'min:3', 'max:50'],
             'email'        => ['required', 'email:rfc,dns', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
-            'username'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
+            'username'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9_.-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
             'no_tlpn'      => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
         ], [
             'email.unique'   => 'Email ini sudah dipakai akun lain.',
             'username.unique' => 'Username ini sudah dipakai akun lain.',
-            'username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, dan strip.',
+            'username.regex' => 'Username hanya boleh huruf kecil (a-z), angka (0-9), serta simbol titik (.), garis bawah (_), dan strip (-). Tanpa spasi atau huruf besar.',
         ], [
             'nama_lengkap' => 'nama lengkap',
             'no_tlpn' => 'nomor telepon',

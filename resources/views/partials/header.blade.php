@@ -28,9 +28,9 @@
             <i class="fa-solid fa-wand-magic-sparkles text-brand" aria-hidden="true"></i>
         </button>
 
-        <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-cta">
+        <a href="{{ route('transactions.create') }}" class="btn btn-primary btn-cta" title="Tambah Transaksi" aria-label="Tambah Transaksi">
             <i class="fa-solid fa-plus" aria-hidden="true"></i>
-            <span>Tambah Transaksi</span>
+            <span class="btn-cta-text">Tambah Transaksi</span>
         </a>
 
         {{-- User menu: theme (terang/gelap) + logout, asks from the owner's

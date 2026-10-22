@@ -19,7 +19,8 @@
 
     <form method="POST"
           action="{{ $editing ? route('transactions.update', $transaction) : route('transactions.store') }}"
-          id="trx-form">
+          id="trx-form"
+          enctype="multipart/form-data">
         @csrf
         @if ($editing) @method('PUT') @endif
 

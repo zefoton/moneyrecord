@@ -62,6 +62,19 @@ Promotion ke superadmin hanya lewat perintah:
 docker compose exec php php artisan moneyrecord:make-superadmin email@contoh.id --password='rahasia123'
 ```
 
+### Ketentuan Format Username
+
+Username akun memiliki aturan validasi ketat demi konsistensi dan keamanan:
+- **Panjang:** 3 hingga 50 karakter.
+- **Karakter yang Diizinkan:**
+  - Huruf kecil (`a-z`) — huruf besar/kapital **tidak diizinkan**.
+  - Angka (`0-9`).
+  - Simbol titik (`.`), garis bawah (`_`), dan tanda strip/minus (`-`).
+- **Karakter yang Dilarang:**
+  - **Spasi** tidak diperbolehkan.
+  - Karakter spesial lainnya (seperti `@`, `#`, `$`, `%`, `!`, dsb.) dilarang.
+- **Keunikan:** Username harus unik di seluruh sistem.
+
 ### Panel admin
 
 | Halaman | Isi |

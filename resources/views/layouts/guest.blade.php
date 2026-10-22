@@ -39,11 +39,13 @@
                 @yield('content')
             </div>
 
-            <p class="guest-foot">
-                <a href="{{ route('help.index') }}">Bantuan</a> ·
-                <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> ·
-                <a href="{{ route('legal.privacy') }}">Privasi</a>
-            </p>
+            @unless (app()->isDownForMaintenance())
+                <p class="guest-foot">
+                    <a href="{{ route('help.index') }}">Bantuan</a> ·
+                    <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> ·
+                    <a href="{{ route('legal.privacy') }}">Privasi</a>
+                </p>
+            @endunless
         </main>
     </div>
 

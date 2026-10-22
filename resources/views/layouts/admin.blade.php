@@ -58,6 +58,10 @@
                class="admin-link {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
                 <i class="fa-solid fa-users" aria-hidden="true"></i> Kelola Akun
             </a>
+            <a href="{{ route('admin.logs.index') }}"
+               class="admin-link {{ request()->routeIs('admin.logs.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Log Audit &amp; Keamanan
+            </a>
 
             <p class="admin-nav-title">Konten</p>
             <a href="{{ route('admin.articles.index') }}"

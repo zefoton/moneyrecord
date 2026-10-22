@@ -29,7 +29,7 @@ return [
     | Turnstile / WAF is the first line of defence; this is the second.
     |
     */
-    'login_max_attempts' => 15,
+    'login_max_attempts' => 5,
     'login_decay_minutes' => 5,
 
     /*

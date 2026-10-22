@@ -116,7 +116,7 @@ class SharedBookController extends Controller
     public function searchUsers(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
-        if (strlen($q) < 2) {
+        if (strlen($q) < 1) {
             return response()->json([]);
         }
 
@@ -239,6 +239,7 @@ class SharedBookController extends Controller
             'chartArusKas' => $chartArusKas,
             'perKategori' => $perKategori,
             'transaksiTerbaru' => $transaksiTerbaru,
+            'categories' => $book->categories()->orderBy('name')->get(),
             'chartType' => $request->query('chart', 'bar'),
         ]);
     }
@@ -291,40 +292,75 @@ class SharedBookController extends Controller
             abort(403);
         }
 
+        // Clean amount if user typed Rp 50.000 or 50,000
+        if ($request->has('amount')) {
+            $rawAmount = (string) $request->input('amount');
+            $cleanAmount = preg_replace('/[^\d.,]/', '', $rawAmount);
+            if (str_contains($cleanAmount, '.') && str_contains($cleanAmount, ',')) {
+                $cleanAmount = str_replace('.', '', $cleanAmount);
+                $cleanAmount = str_replace(',', '.', $cleanAmount);
+            } elseif (str_contains($cleanAmount, '.') && !str_contains($cleanAmount, ',')) {
+                if (preg_match('/\.\d{3}$/', $cleanAmount)) {
+                    $cleanAmount = str_replace('.', '', $cleanAmount);
+                }
+            } elseif (str_contains($cleanAmount, ',')) {
+                $cleanAmount = str_replace(',', '.', $cleanAmount);
+            }
+            $request->merge(['amount' => $cleanAmount]);
+        }
+
         $data = $request->validate([
             'type' => ['required', 'in:income,expense'],
             'amount' => ['required', 'numeric', 'min:1'],
             'date' => ['required', 'date'],
             'asset_id' => ['required', 'uuid'],
-            'category_id' => ['nullable', 'uuid'],
+            'category_id' => ['nullable', 'string'],
             'description' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $asset = $book->assets()->findOrFail($data['asset_id']);
+        $asset = $book->assets()->find($data['asset_id']);
+        if (!$asset) {
+            $asset = $book->assets()->first();
+            if (!$asset) {
+                $asset = Asset::create([
+                    'user_id' => $book->owner_id,
+                    'shared_book_id' => $book->id,
+                    'name' => 'Kas Bersama',
+                    'type' => 'cash',
+                    'balance' => 0,
+                    'display_order' => 1,
+                ]);
+            }
+        }
+
         $categoryId = null;
         if (!empty($data['category_id'])) {
-            $categoryId = $book->categories()->findOrFail($data['category_id'])->id;
+            $cat = $book->categories()->find($data['category_id'])
+                ?? Category::where('id', $data['category_id'])->where('user_id', $user->id)->first();
+            $categoryId = $cat?->id;
         }
 
-        $trx = Transaction::create([
-            'user_id' => $user->id,
-            'shared_book_id' => $book->id,
-            'type' => $data['type'],
-            'amount' => $data['amount'],
-            'date' => $data['date'],
-            'asset_id' => $asset->id,
-            'category_id' => $categoryId,
-            'description' => $data['description'] ?? null,
-            'notes' => $data['notes'] ?? null,
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $data, $asset, $categoryId) {
+            Transaction::create([
+                'user_id' => $user->id,
+                'shared_book_id' => $book->id,
+                'type' => $data['type'],
+                'amount' => $data['amount'],
+                'date' => $data['date'],
+                'asset_id' => $asset->id,
+                'category_id' => $categoryId,
+                'description' => $data['description'] ?? null,
+                'notes' => $data['notes'] ?? null,
+            ]);
 
-        // Adjust asset balance
-        if ($data['type'] === 'income') {
-            $asset->increment('balance', $data['amount']);
-        } else {
-            $asset->decrement('balance', $data['amount']);
-        }
+            // Adjust asset balance
+            if ($data['type'] === 'income') {
+                $asset->increment('balance', $data['amount']);
+            } else {
+                $asset->decrement('balance', $data['amount']);
+            }
+        });
 
         return back()->with('success', 'Transaksi bersama berhasil dicatat!');
     }
