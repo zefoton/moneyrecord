@@ -18,7 +18,8 @@ class MakeSuperAdmin extends Command
     protected $signature = 'moneyrecord:make-superadmin
         {email : Email of the account}
         {--password= : Set a new password (otherwise it is left unchanged)}
-        {--name= : Full name, if the account has to be created}';
+        {--name= : Full name, if the account has to be created}
+        {--username= : Specific username, if creating a new account}';
 
     protected $description = 'Create or promote a superadmin (owner) account';
 
@@ -35,7 +36,7 @@ class MakeSuperAdmin extends Command
         $user = User::where('email', $email)->first();
 
         if ($user === null) {
-            $username = $this->uniqueUsername($email);
+            $username = $this->option('username') ?: $this->uniqueUsername($email);
             $password = $this->option('password');
 
             if (blank($password)) {
@@ -49,6 +50,8 @@ class MakeSuperAdmin extends Command
             $user->username = $username;
             $user->nama_lengkap = $this->option('name') ?: explode('@', $email)[0];
             $user->password = $password;
+            $user->email_verified_at = now();
+            $user->onboarding_completed_at = now();
         } elseif (filled($this->option('password'))) {
             $user->password = $this->option('password');
             $this->components->info('Password diperbarui.');
