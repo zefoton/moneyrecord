@@ -6,21 +6,21 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
 
 if [[ -f .env ]]; then
-    set -a; source .env; set +a
+    set -a; eval "$(tr -d '\r' < .env)"; set +a
 fi
 
 PG_USER="${DB_USERNAME:-moneyrecord_usr}"
-PG_PASS="${DB_PASSWORD:-MrSecure_PgPass_2026!}"
+PG_PASS="${DB_PASSWORD:-MrDevSecretPass2026!}"
 
 if docker ps --format '{{.Names}}' | grep -q '^moneyrecord2_php$'; then
     # Ensure test database exists in postgres container
-    docker exec -i -e PGPASSWORD="$PG_PASS" moneyrecord2_postgres psql -U "$PG_USER" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='moneyrecord_test'" 2>/dev/null | grep -q 1 || \
-    docker exec -i -e PGPASSWORD="$PG_PASS" moneyrecord2_postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE moneyrecord_test;" >/dev/null 2>&1 || true
+    docker exec -e PGPASSWORD="$PG_PASS" moneyrecord2_postgres psql -U "$PG_USER" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='moneyrecord_test'" 2>/dev/null | grep -q 1 || \
+    docker exec -e PGPASSWORD="$PG_PASS" moneyrecord2_postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE moneyrecord_test;" >/dev/null 2>&1 || true
 
     # Clear cached config before testing
-    docker exec -i moneyrecord2_php php artisan config:clear >/dev/null 2>&1 || true
+    docker compose exec -T php php artisan config:clear >/dev/null 2>&1 || true
 
-    exec docker exec -i \
+    exec docker compose exec -T \
         -e APP_ENV=testing \
         -e APP_DEBUG=true \
         -e DB_CONNECTION=pgsql \
@@ -34,7 +34,7 @@ if docker ps --format '{{.Names}}' | grep -q '^moneyrecord2_php$'; then
         -e QUEUE_CONNECTION=sync \
         -e TURNSTILE_SECRET_KEY= \
         -e TURNSTILE_SITE_KEY= \
-        moneyrecord2_php php artisan test "$@"
+        php php artisan test "$@"
 fi
 
 # Fallback if executing outside container

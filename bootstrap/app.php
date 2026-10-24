@@ -72,6 +72,12 @@ return Application::configure(basePath: dirname(__DIR__))
             TrackVisits::class,
         ]);
 
+        // Kecualikan endpoint mobile API dari proteksi CSRF web cookies
+        $middleware->validateCsrfTokens(except: [
+            'api/mobile-v1/*',
+            'api/*',
+        ]);
+
         $middleware->alias([
             'throttle.auth' => ThrottleAuth::class,
             'role' => EnsureUserHasRole::class,

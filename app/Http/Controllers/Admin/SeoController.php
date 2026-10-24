@@ -42,6 +42,8 @@ class SeoController extends Controller
             'seo_keywords'     => ['nullable', 'string', 'max:500'],
             'seo_og_image'     => ['nullable', 'url', 'max:500'],
             'seo_favicon'      => ['nullable', 'url', 'max:500'],
+            'seo_favicon_file' => ['nullable', 'image', 'mimes:png,ico,svg,webp', 'max:2048'],
+            'seo_logo_file'    => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:4096'],
             'seo_robots_allow' => ['nullable', 'boolean'],
             'seo_organization_name' => ['nullable', 'string', 'max:120'],
             'seo_organization_url'  => ['nullable', 'url', 'max:255'],
@@ -58,6 +60,16 @@ class SeoController extends Controller
         ]);
 
         $old = Seo::config();
+
+        if ($request->hasFile('seo_logo_file')) {
+            $logoPath = $request->file('seo_logo_file')->store('branding', 'public');
+            $data['seo_organization_logo'] = asset('storage/' . $logoPath);
+        }
+
+        if ($request->hasFile('seo_favicon_file')) {
+            $favPath = $request->file('seo_favicon_file')->store('branding', 'public');
+            $data['seo_favicon'] = asset('storage/' . $favPath);
+        }
 
         Setting::set('seo.title', (string) $data['seo_title'], 'seo');
         Setting::set('seo.description', (string) $data['seo_description'], 'seo');

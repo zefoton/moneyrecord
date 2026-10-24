@@ -33,6 +33,9 @@
             <a href="#fitur" class="btn btn-ghost btn-sm">Fitur</a>
             <a href="#cara-kerja" class="btn btn-ghost btn-sm">Cara Kerja</a>
             <a href="{{ route('help.index') }}" class="btn btn-ghost btn-sm">Bantuan</a>
+            <a href="{{ route('download') }}" class="btn btn-ghost btn-sm text-brand font-medium">
+                <i class="fa-brands fa-android"></i> Download Aplikasi
+            </a>
             <button type="button" class="btn btn-ghost btn-icon btn-sm" data-theme-toggle aria-label="Ganti tema terang/gelap" title="Ganti tema">
                 <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
             </button>
@@ -41,6 +44,9 @@
         </nav>
 
         <div class="lp-links lp-nav-links-mobile">
+            <a href="{{ route('download') }}" class="btn btn-ghost btn-sm text-brand" title="Download Aplikasi" aria-label="Download Aplikasi">
+                <i class="fa-brands fa-android"></i> App
+            </a>
             <button type="button" class="btn btn-ghost btn-icon btn-sm" data-theme-toggle aria-label="Ganti tema terang/gelap">
                 <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
             </button>
@@ -73,7 +79,11 @@
                     <i class="fa-solid fa-rocket" aria-hidden="true"></i>
                     Mulai Gratis Sekarang
                 </a>
-                <a href="{{ route('help.index') }}" class="btn btn-secondary btn-lg">
+                <a href="{{ route('download') }}" class="btn btn-secondary btn-lg">
+                    <i class="fa-brands fa-android text-brand" aria-hidden="true"></i>
+                    Download Aplikasi Android
+                </a>
+                <a href="{{ route('help.index') }}" class="btn btn-ghost btn-lg">
                     Lihat Panduan
                 </a>
             </div>

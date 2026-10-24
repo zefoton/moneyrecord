@@ -68,6 +68,31 @@ class DonationController extends Controller
      */
     private function validatePayload(Request $request): array
     {
+        $rawPlatforms = $request->input('platforms', []);
+        if (is_array($rawPlatforms) && !empty($rawPlatforms)) {
+            $normalized = [];
+            $currentRow = [];
+            foreach ($rawPlatforms as $item) {
+                if (is_array($item)) {
+                    if (isset($item['platform'], $item['url'])) {
+                        $normalized[] = $item;
+                    } else {
+                        if (isset($item['platform'])) $currentRow['platform'] = $item['platform'];
+                        if (isset($item['url'])) $currentRow['url'] = $item['url'];
+                        if (isset($item['label'])) $currentRow['label'] = $item['label'];
+
+                        if (isset($currentRow['platform'], $currentRow['url'])) {
+                            $normalized[] = $currentRow;
+                            $currentRow = [];
+                        }
+                    }
+                }
+            }
+            if (!empty($normalized)) {
+                $request->merge(['platforms' => $normalized]);
+            }
+        }
+
         $data = $request->validate([
             'title'          => ['required', 'string', 'max:120'],
             'description'    => ['required', 'string', 'max:300'],
