@@ -73,14 +73,14 @@
 
                 <template id="platform-row-template">
                     <div class="platform-row">
-                        <select name="platforms[][platform]" class="select">
+                        <select name="platforms[__INDEX__][platform]" class="select">
                             @foreach ($platforms as $key => $meta)
                                 <option value="{{ $key }}">{{ $meta['label'] }}</option>
                             @endforeach
                         </select>
-                        <input name="platforms[][url]" type="url" class="input" placeholder="https://trakteer.id/…"
+                        <input name="platforms[__INDEX__][url]" type="url" class="input" placeholder="https://trakteer.id/…"
                                aria-label="URL platform">
-                        <input name="platforms[][label]" type="text" class="input" maxlength="80"
+                        <input name="platforms[__INDEX__][label]" type="text" class="input" maxlength="80"
                                placeholder="Label singkat" aria-label="Label">
                         <button type="button" class="btn btn-ghost btn-icon js-remove-platform" aria-label="Hapus baris">
                             <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
@@ -135,7 +135,12 @@ document.addEventListener('DOMContentLoaded', function () {
     add.addEventListener('click', function () {
         var template = document.getElementById('platform-row-template');
         if (!template || rows.querySelectorAll('.platform-row').length >= 12) return;
-        rows.appendChild(template.content.firstElementChild.cloneNode(true));
+        var clone = template.content.firstElementChild.cloneNode(true);
+        var uniqueIdx = Date.now();
+        clone.querySelectorAll('[name*="__INDEX__"]').forEach(function (el) {
+            el.name = el.name.replace('__INDEX__', uniqueIdx);
+        });
+        rows.appendChild(clone);
     });
 });
 </script>

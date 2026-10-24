@@ -175,6 +175,8 @@ class BackupService
 
             $tables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name")->fetchAll(\PDO::FETCH_COLUMN);
 
+            // First pass: CREATE TABLE and TRUNCATE all tables upfront so CASCADE deletes don't wipe data later
+            $tablesMeta = [];
             foreach ($tables as $table) {
                 $quotedTable = '"'.str_replace('"', '""', $table).'"';
 
@@ -202,6 +204,19 @@ class BackupService
 
                 gzwrite($out, "CREATE TABLE IF NOT EXISTS {$quotedTable} (\n  ".implode(",\n  ", $colDefs)."\n);\n");
                 gzwrite($out, "TRUNCATE TABLE {$quotedTable} CASCADE;\n");
+
+                $tablesMeta[$table] = [
+                    'quotedTable' => $quotedTable,
+                    'colNames' => $colNames,
+                    'colsMeta' => $colsMeta,
+                ];
+            }
+
+            // Second pass: INSERT all data
+            foreach ($tablesMeta as $table => $meta) {
+                $quotedTable = $meta['quotedTable'];
+                $colNames = $meta['colNames'];
+                $colsMeta = $meta['colsMeta'];
 
                 $stmt = $pdo->query("SELECT * FROM {$quotedTable}");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {

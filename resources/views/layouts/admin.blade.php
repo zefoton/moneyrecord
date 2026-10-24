@@ -103,6 +103,10 @@
             </a>
 
             <p class="admin-nav-title">Sistem</p>
+            <a href="{{ route('admin.mobile.index') }}"
+               class="admin-link {{ request()->routeIs('admin.mobile.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Aplikasi Mobile
+            </a>
             @auth
                 @if (auth()->user()->hasRole(\App\Models\UserRole::SuperAdmin))
                 <a href="{{ route('admin.sistem.index') }}"

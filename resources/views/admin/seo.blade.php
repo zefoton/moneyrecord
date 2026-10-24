@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="grid-2 items-start">
-        <form method="POST" action="{{ route('admin.seo.store') }}" class="card max-860" data-seo-form>
+        <form method="POST" action="{{ route('admin.seo.store') }}" enctype="multipart/form-data" class="card max-860" data-seo-form>
             @csrf
             @method('PUT')
 
@@ -46,10 +46,11 @@
                         @enderror
                     </div>
                     <div class="field m-0">
-                        <label class="label" for="seo_favicon">Favicon kustom (opsional)</label>
+                        <label class="label" for="seo_favicon">Favicon (URL atau Upload File)</label>
                         <input type="url" id="seo_favicon" name="seo_favicon" class="input" maxlength="500"
                                value="{{ old('seo_favicon', $config['favicon']) }}"
                                placeholder="https://domainmu.id/favicon.png">
+                        <input type="file" name="seo_favicon_file" accept="image/png,image/x-icon,image/svg+xml" class="input mt-2 text-xs">
                         @error('seo_favicon')
                             <p class="field-error">{{ $message }}</p>
                         @enderror
@@ -57,7 +58,7 @@
                 </div>
 
                 <div class="field">
-                    <label class="label" for="seo_organization_name">Nama organisasi</label>
+                    <label class="label" for="seo_organization_name">Nama organisasi / Aplikasi</label>
                     <input type="text" id="seo_organization_name" name="seo_organization_name" class="input" maxlength="120"
                            value="{{ old('seo_organization_name', $config['organization_name']) }}"
                            placeholder="PT Nama Anda">
@@ -74,10 +75,11 @@
                         @enderror
                     </div>
                     <div class="field m-0">
-                        <label class="label" for="seo_organization_logo">Logo organisasi</label>
+                        <label class="label" for="seo_organization_logo">Logo Aplikasi (URL atau Upload PNG)</label>
                         <input type="url" id="seo_organization_logo" name="seo_organization_logo" class="input" maxlength="500"
                                value="{{ old('seo_organization_logo', $config['organization_logo']) }}"
                                placeholder="https://domainmu.id/logo.png">
+                        <input type="file" name="seo_logo_file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="input mt-2 text-xs">
                         @error('seo_organization_logo')
                             <p class="field-error">{{ $message }}</p>
                         @enderror

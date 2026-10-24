@@ -33,6 +33,10 @@ use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\SafemodeController;
 use App\Http\Middleware\EnforceSessionSlug;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\Admin\MobileAppSettingController;
+use App\Http\Controllers\Api\MobileApiController;
+use App\Http\Controllers\DownloadController;
+use App\Http\Middleware\AuthenticateMobileApi;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,6 +45,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 Route::get('/', LandingController::class)->name('landing');
+Route::get('/download', [DownloadController::class, 'index'])->name('download');
+Route::get('/download/apk', [DownloadController::class, 'downloadApk'])->name('download.apk');
 
 // Uptime/probe endpoint. Replaces Laravel's built-in health page, which ships
 // a Tailwind-CDN template (fonts.bunny + @tailwindcss/browser + inline style)
@@ -340,6 +346,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
             Route::post('pemeliharaan', [AdminSystemController::class, 'maintenance'])
                 ->name('maintenance')->middleware('throttle:30,1');
         });
+
+        // ---- Pengaturan Aplikasi Mobile (Android) ----
+        Route::prefix('mobile')->name('mobile.')->group(function () {
+            Route::get('/', [MobileAppSettingController::class, 'index'])->name('index');
+            Route::put('/', [MobileAppSettingController::class, 'update'])->name('update')->middleware('throttle:30,1');
+        });
     });
 
 // ---- Impersonation exit (Modul 2) ----
@@ -354,4 +366,56 @@ Route::middleware('auth')->group(function () {
     Route::post('/api/ai/chat', [AiController::class, 'chat'])->name('api.ai.chat');
     Route::post('/api/ai/reset', [AiController::class, 'reset'])->name('api.ai.reset');
     Route::post('/api/ai/scan-struk', [AiController::class, 'scanReceipt'])->name('api.ai.scan');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Mobile Android REST API (/api/mobile-v1)
+|--------------------------------------------------------------------------
+| Endpoint khusus aplikasi mobile Android Money Record.
+| Dilindungi autentikasi JWT, role guard (user biasa saja), dan force update check.
+*/
+Route::prefix('api/mobile-v1')->name('api.mobile.')->group(function () {
+    // Status & handshake (cek force update / min version)
+    Route::get('/status', [MobileApiController::class, 'status'])->name('status');
+
+    // Register akun baru via mobile
+    Route::post('/auth/register', [MobileApiController::class, 'register'])
+        ->middleware('throttle:15,1')->name('auth.register');
+
+    // Login (user & admin disamarkan)
+    Route::post('/auth/login', [MobileApiController::class, 'login'])
+        ->middleware('throttle:15,1')->name('auth.login');
+
+    // Endpoint terproteksi JWT & role:user
+    Route::middleware(AuthenticateMobileApi::class)->group(function () {
+        Route::get('/auth/me', [MobileApiController::class, 'me'])->name('auth.me');
+        Route::get('/dashboard', [MobileApiController::class, 'dashboard'])->name('dashboard');
+        Route::get('/analysis', [MobileApiController::class, 'analysis'])->name('analysis');
+        Route::get('/transactions', [MobileApiController::class, 'transactions'])->name('transactions.index');
+        Route::post('/transactions', [MobileApiController::class, 'storeTransaction'])->name('transactions.store');
+        Route::put('/transactions/{transaction}', [MobileApiController::class, 'updateTransaction'])->name('transactions.update');
+        Route::delete('/transactions/{transaction}', [MobileApiController::class, 'destroyTransaction'])->name('transactions.destroy');
+        Route::get('/assets', [MobileApiController::class, 'assets'])->name('assets.index');
+        Route::post('/assets', [MobileApiController::class, 'storeAsset'])->name('assets.store');
+        Route::put('/assets/{asset}', [MobileApiController::class, 'updateAsset'])->name('assets.update');
+        Route::delete('/assets/{asset}', [MobileApiController::class, 'destroyAsset'])->name('assets.destroy');
+        Route::get('/categories', [MobileApiController::class, 'categories'])->name('categories.index');
+        Route::post('/categories', [MobileApiController::class, 'storeCategory'])->name('categories.store');
+        Route::put('/categories/{category}', [MobileApiController::class, 'updateCategory'])->name('categories.update');
+        Route::delete('/categories/{category}', [MobileApiController::class, 'destroyCategory'])->name('categories.destroy');
+        Route::get('/debts', [MobileApiController::class, 'debts'])->name('debts.index');
+        Route::post('/debts', [MobileApiController::class, 'storeDebt'])->name('debts.store');
+        Route::post('/debts/{debt}/pay', [MobileApiController::class, 'payDebt'])->name('debts.pay');
+
+        Route::get('/shared-books', [MobileApiController::class, 'sharedBooks'])->name('shared-books.index');
+        Route::post('/shared-books', [MobileApiController::class, 'storeSharedBook'])->name('shared-books.store');
+        Route::get('/shared-books/{book}', [MobileApiController::class, 'showSharedBook'])->name('shared-books.show');
+        Route::post('/shared-books/{book}/transactions', [MobileApiController::class, 'storeSharedBookTransaction'])->name('shared-books.transactions.store');
+
+        Route::get('/ai/status', [MobileApiController::class, 'aiStatus'])->name('ai.status');
+        Route::get('/ai/messages', [MobileApiController::class, 'aiMessages'])->name('ai.messages');
+        Route::post('/ai/chat', [MobileApiController::class, 'aiChat'])->name('ai.chat');
+        Route::post('/ai/clear', [MobileApiController::class, 'aiClear'])->name('ai.clear');
+    });
 });

@@ -1,0 +1,1218 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AiChat;
+use App\Models\AiProvider;
+use App\Models\Asset;
+use App\Models\Category;
+use App\Models\Contact;
+use App\Models\Debt;
+use App\Models\DebtPayment;
+use App\Models\Setting;
+use App\Models\SharedBook;
+use App\Models\SharedBookMember;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Models\UserRole;
+use App\Services\AiClient;
+use App\Services\BalanceService;
+use App\Services\DebtService;
+use App\Services\FinancialContext;
+use App\Services\JwtService;
+use App\Services\MarkdownSanitizer;
+use App\Services\TransactionService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class MobileApiController extends Controller
+{
+    public function __construct(
+        private readonly JwtService $jwt,
+        private readonly BalanceService $balanceService,
+        private readonly TransactionService $transactionService,
+        private readonly DebtService $debtService,
+        private readonly AiClient $aiClient,
+        private readonly FinancialContext $aiContext,
+        private readonly MarkdownSanitizer $sanitizer,
+    ) {}
+
+    /**
+     * Registrasi pengguna baru khusus mobile app.
+     * Mewajibkan persetujuan terhadap Syarat & Ketentuan serta Kebijakan Privasi.
+     */
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name'                  => ['required', 'string', 'max:100'],
+            'username'              => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9._-]+$/', 'unique:users,username'],
+            'email'                 => ['required', 'string', 'email', 'max:120', 'unique:users,email'],
+            'password'              => ['required', 'string', 'min:8', 'confirmed'],
+            'terms_and_conditions'  => ['accepted'],
+        ], [
+            'terms_and_conditions.accepted' => 'Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi untuk mendaftar.',
+            'username.regex' => 'Username hanya boleh huruf kecil, angka, titik, strip, dan garis bawah tanpa spasi.',
+        ]);
+
+        $user = User::create([
+            'nama_lengkap'            => $validated['name'],
+            'username'                => $validated['username'],
+            'email'                   => $validated['email'],
+            'password'                => Hash::make($validated['password']),
+            'role'                    => 'user',
+            'onboarding_completed_at' => now(), // Selesai setup default
+        ]);
+
+        // Buat akun kas utama default untuk pengguna baru
+        Asset::create([
+            'user_id' => $user->id,
+            'name'    => 'Kas Utama',
+            'type'    => 'cash',
+            'balance' => 0,
+        ]);
+
+        $token = $this->jwt->generateToken($user, 30);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Registrasi akun berhasil.',
+            'token'   => $token,
+            'user'    => [
+                'id'       => $user->id,
+                'name'     => $user->nama_lengkap,
+                'username' => $user->username,
+                'email'    => $user->email,
+                'role'     => 'user',
+            ],
+        ], 201);
+    }
+
+    /**
+     * Endpoint status & konfigurasi awal app mobile.
+     * Mengembalikan info API version, logo URL, force update status, dan URL Play Store.
+     */
+    public function status(Request $request): JsonResponse
+    {
+        $seoConfig = \App\Support\Seo::config();
+        $logoUrl = $seoConfig['organization_logo'] ?: asset('logo/logo-512.png');
+
+        return response()->json([
+            'status'        => 'ok',
+            'api_version'   => 'mobile-v1',
+            'server_time'   => now()->toIso8601String(),
+            'app_name'      => config('app.name', 'Money Record'),
+            'logo_url'      => $logoUrl,
+            'favicon_url'   => $seoConfig['favicon'] ?: asset('logo/logo-192.png'),
+            'terms_url'     => route('legal.terms'),
+            'privacy_url'   => route('legal.privacy'),
+            'min_version'   => Setting::get('mobile.min_version', '1.0.0'),
+            'force_update'  => Setting::get('mobile.force_update', false),
+            'update_message'=> Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
+            'playstore_url' => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile'),
+        ]);
+    }
+
+    /**
+     * Login khusus mobile app.
+     * Mengizinkan user biasa maupun admin masuk ke aplikasi mobile.
+     */
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'login'    => ['required', 'string'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $loginInput = trim($validated['login']);
+
+        // Cari user berdasarkan username atau email
+        $user = User::query()
+            ->where('username', $loginInput)
+            ->orWhere('email', $loginInput)
+            ->first();
+
+        if (!$user || !Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Username/email atau kata sandi tidak cocok.',
+            ], 422);
+        }
+
+        // Cek Status Pemblokiran
+        if ($user->isBlocked()) {
+            return response()->json([
+                'status'  => 'forbidden',
+                'message' => 'Akun Anda sedang ditangguhkan. Silakan hubungi admin.',
+            ], 403);
+        }
+
+        // Generate JWT Token (30 hari)
+        $token = $this->jwt->generateToken($user, 30);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Login berhasil.',
+            'token'   => $token,
+            'user'    => [
+                'id'           => $user->id,
+                'name'         => $user->nama_lengkap ?? $user->name,
+                'username'     => $user->username,
+                'email'        => $user->email,
+                'role'         => 'user', // Disamarkan sebagai user biasa di mobile
+            ],
+        ]);
+    }
+
+    /**
+     * Profil User yang sedang login
+     */
+    public function me(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json([
+            'status' => 'success',
+            'user'   => [
+                'id'       => $user->id,
+                'name'     => $user->nama_lengkap ?? $user->name,
+                'username' => $user->username,
+                'email'    => $user->email,
+                'phone'    => $user->no_tlpn ?? '',
+                'role'     => 'user',
+            ],
+        ]);
+    }
+
+    /**
+     * Data Dasbor Lengkap
+     */
+    public function dashboard(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        // 1. Total Saldo dari seluruh aset milik user
+        $assets = Asset::query()
+            ->where('user_id', $user->id)
+            ->orderBy('name')
+            ->get();
+
+        $totalBalance = $assets->sum('balance');
+
+        // 2. Transaksi bulan ini (Pemasukan & Pengeluaran)
+        $startOfMonth = now()->startOfMonth()->toDateString();
+        $endOfMonth   = now()->endOfMonth()->toDateString();
+
+        $monthlyIncome = Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('type', 'income')
+            ->whereBetween('date', [$startOfMonth, $endOfMonth])
+            ->sum('amount');
+
+        $monthlyExpense = Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('type', 'expense')
+            ->whereBetween('date', [$startOfMonth, $endOfMonth])
+            ->sum('amount');
+
+        $netCashflow = $monthlyIncome - $monthlyExpense;
+
+        // 3. 10 Transaksi terbaru
+        $recentTransactions = Transaction::query()
+            ->with(['asset:id,name', 'category:id,name,icon'])
+            ->where('user_id', $user->id)
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get()
+            ->map(fn ($trx) => [
+                'id'            => $trx->id,
+                'type'          => $trx->type,
+                'amount'        => (float) $trx->amount,
+                'date'          => $trx->date,
+                'description'   => $trx->description ?? '',
+                'asset_name'    => $trx->asset?->name ?? 'Aset Dihapus',
+                'category_name' => $trx->category?->name ?? 'Tanpa Kategori',
+            ]);
+
+        // 4. Hutang Piutang aktif (type: 'piutang' & 'hutang', kolom: amount - paid_amount)
+        $totalPiutang = Debt::query()
+            ->where('user_id', $user->id)
+            ->where('type', 'piutang')
+            ->whereNotIn('status', ['paid', 'cancelled'])
+            ->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as total')
+            ->value('total');
+
+        $totalHutang = Debt::query()
+            ->where('user_id', $user->id)
+            ->where('type', 'hutang')
+            ->whereNotIn('status', ['paid', 'cancelled'])
+            ->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as total')
+            ->value('total');
+
+        return response()->json([
+            'status'              => 'success',
+            'total_balance'       => (float) $totalBalance,
+            'monthly_income'      => (float) $monthlyIncome,
+            'monthly_expense'     => (float) $monthlyExpense,
+            'net_cashflow'        => (float) $netCashflow,
+            'total_piutang'       => (float) $totalPiutang,
+            'total_hutang'        => (float) $totalHutang,
+            'assets'              => $assets->map(fn ($a) => [
+                'id'      => $a->id,
+                'name'    => $a->name,
+                'type'    => $a->type,
+                'balance' => (float) $a->balance,
+            ]),
+            'recent_transactions' => $recentTransactions,
+        ]);
+    }
+
+    /**
+     * Daftar Riwayat Transaksi (Support filter & pagination)
+     */
+    public function transactions(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $query = Transaction::query()
+            ->with(['asset:id,name', 'category:id,name,icon'])
+            ->where('user_id', $user->id);
+
+        if ($request->filled('type') && in_array($request->type, ['income', 'expense', 'transfer'])) {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->filled('asset_id')) {
+            $query->where('asset_id', $request->asset_id);
+        }
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->filled('q')) {
+            $q = trim($request->input('q'));
+            $query->where(function ($sub) use ($q) {
+                $sub->where('description', 'ilike', "%{$q}%")
+                    ->orWhereHas('category', fn ($c) => $c->where('name', 'ilike', "%{$q}%"))
+                    ->orWhereHas('asset', fn ($a) => $a->where('name', 'ilike', "%{$q}%"));
+            });
+        }
+
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $query->whereBetween('date', [$request->start_date, $request->end_date]);
+        }
+
+        $limit = (int) $request->input('limit', 25);
+        $transactions = $query->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->paginate($limit);
+
+        $items = collect($transactions->items())->map(fn ($trx) => [
+            'id'            => $trx->id,
+            'type'          => $trx->type,
+            'amount'        => (float) $trx->amount,
+            'date'          => $trx->date,
+            'description'   => $trx->description ?? '',
+            'asset_id'      => $trx->asset_id,
+            'category_id'   => $trx->category_id,
+            'asset_name'    => $trx->asset?->name ?? 'Aset Dihapus',
+            'category_name' => $trx->category?->name ?? 'Tanpa Kategori',
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $items,
+            'meta'   => [
+                'current_page' => $transactions->currentPage(),
+                'last_page'    => $transactions->lastPage(),
+                'total'        => $transactions->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * Tambah Transaksi Baru (Support single atau batch rows[])
+     */
+    public function storeTransaction(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        // 1. Dukungan Batch Transaction (Multiple Rows sekaligus)
+        if ($request->has('rows') && is_array($request->input('rows'))) {
+            $validated = $request->validate([
+                'rows'               => ['required', 'array', 'min:1'],
+                'rows.*.type'        => ['required', 'in:income,expense'],
+                'rows.*.amount'      => ['required', 'numeric', 'min:1'],
+                'rows.*.asset_id'    => ['required', 'string'],
+                'rows.*.category_id' => ['required', 'string'],
+                'rows.*.date'        => ['required', 'date'],
+                'rows.*.description' => ['nullable', 'string', 'max:255'],
+            ]);
+
+            $created = [];
+            \Illuminate\Support\Facades\DB::transaction(function () use ($user, $validated, &$created) {
+                foreach ($validated['rows'] as $row) {
+                    $asset = Asset::query()->where('user_id', $user->id)->where('id', $row['asset_id'])->firstOrFail();
+                    $category = Category::query()->where('user_id', $user->id)->where('id', $row['category_id'])->firstOrFail();
+
+                    $trx = $this->transactionService->create($user, [
+                        'type'        => $row['type'],
+                        'amount'      => (float) $row['amount'],
+                        'asset_id'    => $asset->id,
+                        'category_id' => $category->id,
+                        'date'        => $row['date'],
+                        'description' => $row['description'] ?? '',
+                    ]);
+                    $created[] = $trx;
+                }
+            });
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => count($created) . ' transaksi berhasil dicatat.',
+                'data'    => $created,
+            ], 201);
+        }
+
+        // 2. Single Transaction (Backward compatible)
+        $validated = $request->validate([
+            'type'        => ['required', 'in:income,expense'],
+            'amount'      => ['required', 'numeric', 'min:1'],
+            'asset_id'    => ['required', 'string'],
+            'category_id' => ['required', 'string'],
+            'date'        => ['required', 'date'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $asset = Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->firstOrFail();
+        $category = Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->firstOrFail();
+
+        $trx = $this->transactionService->create($user, [
+            'type'        => $validated['type'],
+            'amount'      => (float) $validated['amount'],
+            'asset_id'    => $asset->id,
+            'category_id' => $category->id,
+            'date'        => $validated['date'],
+            'description' => $validated['description'] ?? '',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Transaksi berhasil dicatat.',
+            'data'    => $trx,
+        ], 201);
+    }
+
+    /**
+     * Perbarui Transaksi
+     */
+    public function updateTransaction(Request $request, Transaction $transaction): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($transaction->user_id === $user->id, 404);
+
+        $validated = $request->validate([
+            'type'        => ['required', 'in:income,expense,transfer'],
+            'amount'      => ['required', 'numeric', 'min:1'],
+            'asset_id'    => ['required', 'string'],
+            'category_id' => ['nullable', 'string'],
+            'to_asset_id' => ['nullable', 'string'],
+            'date'        => ['required', 'date'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $asset = Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->firstOrFail();
+        if (!empty($validated['category_id'])) {
+            Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->firstOrFail();
+        }
+
+        $updated = $this->transactionService->update($transaction, [
+            'type'        => $validated['type'],
+            'amount'      => (float) $validated['amount'],
+            'asset_id'    => $asset->id,
+            'category_id' => $validated['category_id'] ?? null,
+            'to_asset_id' => $validated['to_asset_id'] ?? null,
+            'date'        => $validated['date'],
+            'description' => $validated['description'] ?? '',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Transaksi berhasil diperbarui.',
+            'data'    => [
+                'id'            => $updated->id,
+                'type'          => $updated->type,
+                'amount'        => (float) $updated->amount,
+                'date'          => $updated->date,
+                'description'   => $updated->description ?? '',
+                'asset_id'      => $updated->asset_id,
+                'category_id'   => $updated->category_id,
+                'asset_name'    => $updated->asset?->name ?? '-',
+                'category_name' => $updated->category?->name ?? 'Tanpa Kategori',
+            ],
+        ]);
+    }
+
+    /**
+     * Hapus Transaksi (Membalik efek saldo secara atomik)
+     */
+    public function destroyTransaction(Request $request, Transaction $transaction): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($transaction->user_id === $user->id, 404);
+
+        $this->transactionService->delete($transaction);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Transaksi berhasil dihapus.',
+        ]);
+    }
+
+    /**
+     * Daftar Aset & Rekening
+     */
+    public function assets(Request $request): JsonResponse
+    {
+        $assets = Asset::query()
+            ->where('user_id', $request->user()->id)
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($a) => [
+                'id'            => $a->id,
+                'name'          => $a->name,
+                'type'          => $a->type,
+                'balance'       => (float) $a->balance,
+                'display_order' => $a->display_order,
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $assets,
+        ]);
+    }
+
+    /**
+     * Tambah Aset / Dompet Baru
+     */
+    public function storeAsset(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name'    => ['required', 'string', 'max:100'],
+            'type'    => ['required', 'in:cash,bank,investment,other,ewallet'],
+            'balance' => ['nullable', 'numeric'],
+        ]);
+
+        $type = $validated['type'] === 'ewallet' ? 'other' : $validated['type'];
+
+        $asset = Asset::create([
+            'user_id'       => $user->id,
+            'name'          => $validated['name'],
+            'type'          => $type,
+            'balance'       => \App\Support\Money::parse($validated['balance'] ?? 0),
+            'display_order' => (int) Asset::query()->where('user_id', $user->id)->max('display_order') + 1,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Aset "'.$asset->name.'" berhasil ditambahkan.',
+            'data'    => [
+                'id'            => $asset->id,
+                'name'          => $asset->name,
+                'type'          => $asset->type,
+                'balance'       => (float) $asset->balance,
+                'display_order' => $asset->display_order,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Perbarui Aset / Dompet
+     */
+    public function updateAsset(Request $request, Asset $asset): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($asset->user_id === $user->id, 404);
+
+        $validated = $request->validate([
+            'name'    => ['required', 'string', 'max:100'],
+            'type'    => ['required', 'in:cash,bank,investment,other,ewallet'],
+            'balance' => ['nullable', 'numeric'],
+        ]);
+
+        $type = $validated['type'] === 'ewallet' ? 'other' : $validated['type'];
+        $updateData = [
+            'name' => $validated['name'],
+            'type' => $type,
+        ];
+
+        if (array_key_exists('balance', $validated) && $validated['balance'] !== null) {
+            $updateData['balance'] = \App\Support\Money::parse($validated['balance']);
+        }
+
+        $asset->update($updateData);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Aset "'.$asset->name.'" berhasil diperbarui.',
+            'data'    => [
+                'id'            => $asset->id,
+                'name'          => $asset->name,
+                'type'          => $asset->type,
+                'balance'       => (float) $asset->balance,
+                'display_order' => $asset->display_order,
+            ],
+        ]);
+    }
+
+    /**
+     * Hapus Aset / Dompet (Hanya bila saldo sudah 0)
+     */
+    public function destroyAsset(Request $request, Asset $asset): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($asset->user_id === $user->id, 404);
+
+        if ((float) $asset->balance !== 0.0) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Aset "'.$asset->name.'" masih memiliki saldo. Pindahkan atau nolkan saldonya terlebih dahulu.',
+            ], 422);
+        }
+
+        $asset->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Aset berhasil dihapus.',
+        ]);
+    }
+
+    /**
+     * Daftar Kategori (Income / Expense)
+     */
+    public function categories(Request $request): JsonResponse
+    {
+        $categories = Category::query()
+            ->where('user_id', $request->user()->id)
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $categories,
+        ]);
+    }
+
+    /**
+     * Tambah Kategori Baru
+     */
+    public function storeCategory(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name'  => ['required', 'string', 'max:100'],
+            'type'  => ['required', 'in:income,expense'],
+            'icon'  => ['nullable', 'string', 'max:40'],
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+
+        $exists = Category::query()
+            ->where('user_id', $user->id)
+            ->where('name', $validated['name'])
+            ->where('type', $validated['type'])
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Kategori dengan nama tersebut sudah ada untuk jenis ini.',
+            ], 422);
+        }
+
+        $palette = \App\Support\CategoryTemplates::paletteAt($validated['type'], (new Category)->nextDisplayOrder($user->id, $validated['type']));
+
+        $category = Category::create([
+            'user_id'       => $user->id,
+            'name'          => $validated['name'],
+            'type'          => $validated['type'],
+            'icon'          => $validated['icon'] ?? $palette['icon'],
+            'color'         => $validated['color'] ?? $palette['color'],
+            'display_order' => (new Category)->nextDisplayOrder($user->id, $validated['type']),
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Kategori "'.$category->name.'" berhasil ditambahkan.',
+            'data'    => $category,
+        ], 201);
+    }
+
+    /**
+     * Perbarui Kategori
+     */
+    public function updateCategory(Request $request, Category $category): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($category->user_id === $user->id, 404);
+
+        $validated = $request->validate([
+            'name'  => ['required', 'string', 'max:100'],
+            'type'  => ['required', 'in:income,expense'],
+            'icon'  => ['nullable', 'string', 'max:40'],
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+
+        $category->update([
+            'name'  => $validated['name'],
+            'type'  => $validated['type'],
+            'icon'  => $validated['icon'] ?? $category->icon,
+            'color' => $validated['color'] ?? $category->color,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Kategori berhasil diperbarui.',
+            'data'    => $category,
+        ]);
+    }
+
+    /**
+     * Hapus Kategori
+     */
+    public function destroyCategory(Request $request, Category $category): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($category->user_id === $user->id, 404);
+
+        $category->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Kategori berhasil dihapus.',
+        ]);
+    }
+
+    /**
+     * Daftar Hutang & Piutang (dengan ringkasan total sisa)
+     */
+    public function debts(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $rows = Debt::query()
+            ->ownedBy($user->id)
+            ->with(['asset:id,name', 'contact:id,name', 'payments'])
+            ->orderByRaw(
+                "CASE status WHEN 'unpaid' THEN 1 WHEN 'partial' THEN 2 "
+                ."WHEN 'paid' THEN 3 ELSE 4 END"
+            )
+            ->orderByRaw('due_date IS NULL')
+            ->orderBy('due_date')
+            ->get()
+            ->map(fn ($d) => [
+                'id'           => $d->id,
+                'name'         => $d->name,
+                'type'         => $d->type,
+                'amount'       => (float) $d->amount,
+                'paid_amount'  => (float) $d->paid_amount,
+                'remaining'    => (float) max(0, $d->amount - $d->paid_amount),
+                'status'       => $d->status,
+                'due_date'     => $d->due_date ? $d->due_date->toDateString() : null,
+                'is_overdue'   => $d->isOverdue(),
+                'contact_name' => $d->contact?->name ?? 'Tanpa Kontak',
+                'asset_name'   => $d->asset?->name ?? '-',
+                'notes'        => $d->notes ?? '',
+            ]);
+
+        $outstanding = Debt::query()->ownedBy($user->id)->outstanding();
+        $sisaPerJenis = (clone $outstanding)
+            ->selectRaw('type, COALESCE(SUM(amount - paid_amount), 0) as sisa')
+            ->groupBy('type')
+            ->pluck('sisa', 'type');
+
+        return response()->json([
+            'status'        => 'success',
+            'data'          => $rows,
+            'total_piutang' => (float) ($sisaPerJenis[Debt::TYPE_PIUTANG] ?? 0),
+            'total_hutang'  => (float) ($sisaPerJenis[Debt::TYPE_HUTANG] ?? 0),
+        ]);
+    }
+
+    /**
+     * Tambah Catatan Hutang / Piutang Baru
+     */
+    public function storeDebt(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'type'         => ['required', 'in:piutang,hutang'],
+            'name'         => ['required', 'string', 'max:100'],
+            'amount'       => ['required', 'numeric', 'min:1'],
+            'asset_id'     => ['required', 'string'],
+            'contact_name' => ['nullable', 'string', 'max:100'],
+            'due_date'     => ['nullable', 'date'],
+            'notes'        => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $contactId = null;
+        if (!empty($validated['contact_name'])) {
+            $contact = Contact::firstOrCreate([
+                'user_id' => $user->id,
+                'name'    => trim($validated['contact_name']),
+            ]);
+            $contactId = $contact->id;
+        }
+
+        $debt = $this->debtService->create($user, [
+            'type'       => $validated['type'],
+            'name'       => $validated['name'],
+            'amount'     => (float) $validated['amount'],
+            'asset_id'   => $validated['asset_id'],
+            'contact_id' => $contactId,
+            'due_date'   => $validated['due_date'] ?? null,
+            'notes'      => $validated['notes'] ?? '',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Catatan hutang/piutang berhasil disimpan.',
+            'data'    => $debt,
+        ], 201);
+    }
+
+    /**
+     * Bayar / Cicil Hutang atau Terima Piutang
+     */
+    public function payDebt(Request $request, Debt $debt): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($debt->user_id === $user->id, 404);
+
+        $validated = $request->validate([
+            'amount'   => ['required', 'numeric', 'min:1'],
+            'asset_id' => ['required', 'string'],
+            'date'     => ['required', 'date'],
+            'notes'    => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $payment = $this->debtService->recordPayment($debt, [
+            'amount'   => (float) $validated['amount'],
+            'asset_id' => $validated['asset_id'],
+            'date'     => $validated['date'],
+            'notes'    => $validated['notes'] ?? '',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Pembayaran hutang/piutang berhasil dicatat.',
+            'data'    => $payment,
+        ]);
+    }
+
+    /**
+     * Daftar Buku Kas Bersama (Catat Bersama)
+     */
+    public function sharedBooks(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $books = $user->allSharedBooks()
+            ->withCount(['members', 'transactions'])
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn ($b) => [
+                'id'                 => $b->id,
+                'name'               => $b->name,
+                'description'        => $b->description ?? '',
+                'currency'           => $b->currency ?? 'IDR',
+                'is_owner'           => $b->owner_id === $user->id,
+                'members_count'      => $b->members_count,
+                'transactions_count' => $b->transactions_count,
+                'created_at'         => $b->created_at?->toDateString(),
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $books,
+        ]);
+    }
+
+    /**
+     * Buat Buku Kas Bersama Baru
+     */
+    public function storeSharedBook(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name'        => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $book = SharedBook::create([
+            'name'        => $validated['name'],
+            'description' => $validated['description'] ?? '',
+            'owner_id'    => $user->id,
+            'currency'    => 'IDR',
+        ]);
+
+        SharedBookMember::firstOrCreate([
+            'shared_book_id' => $book->id,
+            'user_id'        => $user->id,
+            'role'           => 'owner',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Buku kas bersama berhasil dibuat.',
+            'data'    => $book,
+        ], 201);
+    }
+
+    /**
+     * Detail Buku Kas Bersama & Anggota
+     */
+    public function showSharedBook(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        $book->load(['members.user:id,nama_lengkap,username,email']);
+
+        $recentTransactions = Transaction::query()
+            ->where('shared_book_id', $book->id)
+            ->with(['asset:id,name', 'category:id,name', 'user:id,nama_lengkap,username'])
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->limit(25)
+            ->get()
+            ->map(fn ($t) => [
+                'id'            => $t->id,
+                'type'          => $t->type,
+                'amount'        => (float) $t->amount,
+                'date'          => $t->date,
+                'description'   => $t->description ?? '',
+                'creator_name'  => $t->user?->nama_lengkap ?? $t->user?->username ?? 'Anggota',
+                'category_name' => $t->category?->name ?? 'Tanpa Kategori',
+                'asset_name'    => $t->asset?->name ?? '-',
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'id'                  => $book->id,
+                'name'                => $book->name,
+                'description'         => $book->description ?? '',
+                'is_owner'            => $book->owner_id === $user->id,
+                'members'             => $book->members->map(fn ($m) => [
+                    'user_id'  => $m->user_id,
+                    'name'     => $m->user?->nama_lengkap ?? $m->user?->username ?? 'Member',
+                    'username' => $m->user?->username,
+                    'role'     => $m->role,
+                ]),
+                'recent_transactions' => $recentTransactions,
+            ],
+        ]);
+    }
+
+    /**
+     * Catat Transaksi di Buku Kas Bersama
+     */
+    public function storeSharedBookTransaction(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        $validated = $request->validate([
+            'type'        => ['required', 'in:income,expense'],
+            'amount'      => ['required', 'numeric', 'min:1'],
+            'asset_id'    => ['required', 'string'],
+            'category_id' => ['required', 'string'],
+            'date'        => ['required', 'date'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $asset = Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->firstOrFail();
+        $category = Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->firstOrFail();
+
+        $trx = $this->balanceService->recordTransaction($user, [
+            'type'           => $validated['type'],
+            'amount'         => (int) $validated['amount'],
+            'asset_id'       => $asset->id,
+            'category_id'    => $category->id,
+            'date'           => $validated['date'],
+            'description'    => $validated['description'] ?? '',
+            'shared_book_id' => $book->id,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Transaksi buku kas bersama berhasil dicatat.',
+            'data'    => $trx,
+        ], 201);
+    }
+
+    /**
+     * Cek Status Asisten AI (sinkron dari Pengaturan AI Web)
+     */
+    public function aiStatus(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $setting = $user->aiSetting;
+
+        $isConfigured = $setting !== null
+            && $setting->enabled
+            && !empty($setting->model)
+            && (!\App\Models\AiProvider::tryFrom((string) $setting->provider)?->requiresApiKey() || !empty($setting->api_key));
+
+        return response()->json([
+            'status'        => 'success',
+            'enabled'       => $isConfigured,
+            'provider'      => $setting?->provider ?? 'openai',
+            'model'         => $setting?->model ?? '',
+            'guide_message' => $isConfigured
+                ? 'Asisten AI siap membantu analisis keuangan Anda.'
+                : 'Pengaturan AI belum diaktifkan di web. Silakan atur provider dan model AI di menu Pengaturan AI pada website Money Record.',
+        ]);
+    }
+
+    /**
+     * Riwayat Percakapan AI
+     */
+    public function aiMessages(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $messages = $user->aiChats()
+            ->latest('created_at')
+            ->limit(30)
+            ->get()
+            ->reverse()
+            ->values()
+            ->map(fn ($m) => [
+                'id'         => $m->id,
+                'role'       => $m->role,
+                'content'    => strip_tags((string) $m->content),
+                'created_at' => $m->created_at?->toIso8601String(),
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $messages,
+        ]);
+    }
+
+    /**
+     * Kirim Pesan ke Asisten AI
+     */
+    public function aiChat(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $setting = $user->aiSetting;
+
+        if ($setting === null || ! $setting->enabled) {
+            return response()->json([
+                'status'  => 'disabled',
+                'message' => 'Asisten AI belum diaktifkan di website. Silakan atur dan hubungkan API key di menu Pengaturan AI pada website Money Record.',
+            ], 403);
+        }
+
+        $provider = \App\Models\AiProvider::tryFrom((string) $setting->provider) ?? \App\Models\AiProvider::OpenAI;
+        if ($provider->requiresApiKey() && blank($setting->api_key)) {
+            return response()->json([
+                'status'  => 'missing_key',
+                'message' => 'API Key AI belum diisi di website. Buka Pengaturan AI di website Money Record dan masukkan API key Anda.',
+            ], 403);
+        }
+
+        if (blank($setting->model)) {
+            return response()->json([
+                'status'  => 'model_unavailable',
+                'message' => 'Model AI belum dipilih di website. Buka Pengaturan AI di website dan pilih model yang ingin digunakan.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'min:1', 'max:3000'],
+        ]);
+
+        // Build messages dengan snapshot data keuangan real user
+        $history = $user->aiChats()
+            ->latest('created_at')
+            ->limit(8)
+            ->get()
+            ->reverse();
+
+        $messages = [[
+            'role'    => 'system',
+            'content' => "Kamu adalah asisten keuangan pribadi di aplikasi Money Record untuk {$user->nama_lengkap}. Jawab dalam Bahasa Indonesia yang ramah, ringkas, terstruktur, dan jelas berdasarkan data keuangan real pengguna:\n" . $this->aiContext->snapshot($user),
+        ]];
+
+        foreach ($history as $turn) {
+            $content = strip_tags((string) $turn->content);
+            if ($content !== '') {
+                $messages[] = [
+                    'role'    => $turn->role === 'assistant' ? 'assistant' : 'user',
+                    'content' => $content,
+                ];
+            }
+        }
+
+        $messages[] = ['role' => 'user', 'content' => $validated['message']];
+
+        $result = $this->aiClient->chat($setting, $messages);
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $result['message'] ?? 'Gagal menghubungi penyedia AI.',
+            ], 502);
+        }
+
+        AiChat::create([
+            'user_id' => $user->id,
+            'role'    => 'user',
+            'content' => $validated['message'],
+            'model'   => $setting->model,
+        ]);
+
+        $reply = strip_tags($result['content']);
+
+        AiChat::create([
+            'user_id' => $user->id,
+            'role'    => 'assistant',
+            'content' => $reply,
+            'model'   => $setting->model,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => $reply,
+        ]);
+    }
+
+    /**
+     * Bersihkan Riwayat Chat AI
+     */
+    public function aiClear(Request $request): JsonResponse
+    {
+        $request->user()->aiChats()->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Riwayat percakapan AI berhasil dibersihkan.',
+        ]);
+    }
+
+    /**
+     * Analisis Finansial Lengkap (Metrik, Breakdown Kategori, Tren Bulanan, Skor Kesehatan)
+     */
+    public function analysis(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $from = $request->filled('start_date')
+            ? \Carbon\CarbonImmutable::parse($request->input('start_date'))->startOfDay()
+            : now()->startOfMonth()->toImmutable();
+        $to = $request->filled('end_date')
+            ? \Carbon\CarbonImmutable::parse($request->input('end_date'))->endOfDay()
+            : now()->endOfMonth()->toImmutable();
+
+        $aset = $user->selectedAssets();
+
+        $ringkasan = \App\Support\Statistik::ringkasan($user, $from, $to, $aset);
+        $perKategoriExpense = \App\Support\Statistik::perKategori($user, $from, $to, $aset, Transaction::TYPE_EXPENSE);
+        $perKategoriIncome = \App\Support\Statistik::perKategori($user, $from, $to, $aset, Transaction::TYPE_INCOME);
+
+        $jumlahHari = max(1, (int) $from->startOfDay()->diffInDays($to->startOfDay()) + 1);
+        $rataPerHari = $jumlahHari > 0 ? $ringkasan['expense'] / $jumlahHari : 0.0;
+
+        $skor = \App\Support\Statistik::skorKesehatan(
+            $ringkasan['income'],
+            $ringkasan['expense'],
+            max(0.0, $ringkasan['net'])
+        );
+
+        // Tren 6 bulan terakhir
+        $now = \Carbon\CarbonImmutable::now();
+        $start6MonthsAgo = $now->subMonths(5)->startOfMonth();
+
+        $historyTransactions = Transaction::query()
+            ->ownedBy($user->id)
+            ->where('date', '>=', $start6MonthsAgo->toDateString())
+            ->whereIn('type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
+            ->get(['date', 'type', 'amount']);
+
+        $monthlyTrends = [];
+        for ($m = 5; $m >= 0; $m--) {
+            $monthCursor = $now->subMonths($m);
+            $ym = $monthCursor->format('Y-m');
+            $monthlyTrends[$ym] = [
+                'month'   => $monthCursor->translatedFormat('M Y'),
+                'income'  => 0.0,
+                'expense' => 0.0,
+                'net'     => 0.0,
+            ];
+        }
+
+        foreach ($historyTransactions as $ht) {
+            $ym = substr((string) $ht->date, 0, 7);
+            if (isset($monthlyTrends[$ym])) {
+                if ($ht->type === Transaction::TYPE_INCOME) {
+                    $monthlyTrends[$ym]['income'] += (float) $ht->amount;
+                } else {
+                    $monthlyTrends[$ym]['expense'] += (float) $ht->amount;
+                }
+            }
+        }
+
+        foreach ($monthlyTrends as $ym => $val) {
+            $monthlyTrends[$ym]['net'] = $val['income'] - $val['expense'];
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'period' => [
+                    'start' => $from->toDateString(),
+                    'end'   => $to->toDateString(),
+                    'days'  => $jumlahHari,
+                ],
+                'summary' => [
+                    'income'        => (float) $ringkasan['income'],
+                    'expense'       => (float) $ringkasan['expense'],
+                    'net'           => (float) $ringkasan['net'],
+                    'avg_daily_exp' => (float) $rataPerHari,
+                    'health_score'  => $skor,
+                ],
+                'expense_by_category' => collect($perKategoriExpense)->map(fn ($k) => [
+                    'category_id' => $k['id'] ?? '',
+                    'name'        => $k['nama'] ?? 'Lainnya',
+                    'icon'        => $k['icon'] ?? 'tag',
+                    'color'       => $k['warna'] ?? '#f97316',
+                    'amount'      => (float) ($k['total'] ?? 0),
+                    'percentage'  => (float) ($k['persen'] ?? 0),
+                    'count'       => (int) ($k['jumlah'] ?? 0),
+                ])->values(),
+                'income_by_category' => collect($perKategoriIncome)->map(fn ($k) => [
+                    'category_id' => $k['id'] ?? '',
+                    'name'        => $k['nama'] ?? 'Lainnya',
+                    'icon'        => $k['icon'] ?? 'tag',
+                    'color'       => $k['warna'] ?? '#10b981',
+                    'amount'      => (float) ($k['total'] ?? 0),
+                    'percentage'  => (float) ($k['persen'] ?? 0),
+                    'count'       => (int) ($k['jumlah'] ?? 0),
+                ])->values(),
+                'monthly_trends' => array_values($monthlyTrends),
+            ],
+        ]);
+    }
+}
