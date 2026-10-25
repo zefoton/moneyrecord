@@ -96,6 +96,30 @@ class MobileAppSettingController extends Controller
 
     public function uploadApk(Request $request): RedirectResponse
     {
+        $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($contentLength > 0 && empty($_POST) && empty($_FILES)) {
+            $postLimit = ini_get('post_max_size');
+            return back()->with('error', "Ukuran berkas melampaui batas PHP post_max_size ({$postLimit}). Harap periksa limit server atau gunakan tombol Pindai Berkas APK di Server.")->withInput();
+        }
+
+        if ($request->hasFile('apk_file')) {
+            $uploaded = $request->file('apk_file');
+            if (!$uploaded->isValid()) {
+                $errCode = $uploaded->getError();
+                $uploadLimit = ini_get('upload_max_filesize');
+                $reason = match ($errCode) {
+                    UPLOAD_ERR_INI_SIZE   => "Ukuran berkas melebihi batas upload_max_filesize ({$uploadLimit}) di server PHP.",
+                    UPLOAD_ERR_FORM_SIZE  => "Ukuran berkas melebihi batas maksimum form.",
+                    UPLOAD_ERR_PARTIAL    => "Berkas hanya terunggah sebagian (koneksi terputus saat transfer).",
+                    UPLOAD_ERR_NO_FILE    => "Tidak ada berkas yang dipilih.",
+                    UPLOAD_ERR_NO_TMP_DIR => "Folder temporary (/tmp) server tidak ditemukan.",
+                    UPLOAD_ERR_CANT_WRITE => "Gagal menulis berkas ke disk server (periksa permission atau sisa kuota disk).",
+                    default               => "Berkas APK gagal diproses oleh server (kode error PHP: {$errCode}).",
+                };
+                return back()->with('error', "Gagal mengunggah berkas APK: {$reason}")->withInput();
+            }
+        }
+
         $request->validate([
             'apk_file'        => ['required', 'file', 'max:256000'],
             'release_version' => ['nullable', 'string', 'max:50'],
@@ -104,6 +128,7 @@ class MobileAppSettingController extends Controller
             'apk_file.required' => 'Silakan pilih berkas APK terlebih dahulu.',
             'apk_file.file'     => 'Berkas harus berupa file biner APK yang valid.',
             'apk_file.max'      => 'Ukuran berkas APK maksimal adalah 250MB.',
+            'apk_file.uploaded' => 'Berkas APK gagal diunggah ke server. Pastikan batas unggahan server (Nginx client_max_body_size dan PHP upload_max_filesize) minimal 250MB.',
         ]);
 
         $file = $request->file('apk_file');
@@ -219,6 +244,57 @@ class MobileAppSettingController extends Controller
 
         return redirect()->route('admin.mobile.index')
             ->with('status', 'Berkas APK rilis berhasil dihapus dari daftar.');
+    }
+
+    public function scanLocalApks(): RedirectResponse
+    {
+        $scanDirs = [
+            public_path('downloads'),
+            storage_path('app/apk'),
+        ];
+
+        $found = 0;
+        foreach ($scanDirs as $dir) {
+            if (!is_dir($dir)) continue;
+            $files = glob($dir . '/*.apk') ?: [];
+            foreach ($files as $filePath) {
+                $filename = basename($filePath);
+                if ($filename === 'moneyrecord-latest.apk') continue;
+
+                $exists = MobileAppRelease::where('filename', $filename)->exists();
+                if (!$exists) {
+                    $sizeBytes = @filesize($filePath) ?: 0;
+                    $sizeFormatted = $this->formatBytes($sizeBytes);
+                    $version = '1.4.0';
+                    if (preg_match('/(\d+[\._]\d+[\._]\d+)/', $filename, $m)) {
+                        $version = str_replace('_', '.', $m[1]);
+                    }
+
+                    $storagePath = 'apk/' . $filename;
+                    $fullStoragePath = storage_path('app/' . $storagePath);
+                    if (!file_exists($fullStoragePath)) {
+                        @mkdir(dirname($fullStoragePath), 0755, true);
+                        @copy($filePath, $fullStoragePath);
+                    }
+
+                    MobileAppRelease::create([
+                        'version'       => $version,
+                        'filename'      => $filename,
+                        'original_name' => $filename,
+                        'size'          => $sizeFormatted,
+                        'size_bytes'    => $sizeBytes,
+                        'file_path'     => $storagePath,
+                        'is_active'     => false,
+                    ]);
+                    $found++;
+                }
+            }
+        }
+
+        return redirect()->route('admin.mobile.index')
+            ->with('status', $found > 0 
+                ? "Berhasil memindai dan mendaftarkan {$found} berkas APK lokal di server." 
+                : "Pemindaian selesai: Semua berkas APK lokal di server sudah terdaftar.");
     }
 
     private function formatBytes(int $bytes, int $precision = 2): string

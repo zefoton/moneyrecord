@@ -208,7 +208,7 @@
                 shut();
                 return;
             }
-            if (e.target.closest('.sidebar-link') && window.innerWidth < 1024) {
+            if (e.target.closest('.sidebar-link, .admin-link') && window.innerWidth < 1024) {
                 shut();
             }
         });

@@ -39,14 +39,14 @@
     @endif
 
     @if (session('error'))
-        <div class="alert alert-danger mb-4" role="alert" style="background:#451a1a;border:1px solid #ef4444;color:#fca5a5;padding:12px;border-radius:8px;">
+        <div class="alert alert-danger mb-4" role="alert" style="background:rgba(239, 68, 68, 0.12);border:1px solid #ef4444;color:#fca5a5;padding:12px;border-radius:8px;word-break:break-word;">
             <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
             <div>{{ session('error') }}</div>
         </div>
     @endif
 
     @if ($errors->any())
-        <div class="alert alert-danger mb-4" role="alert" style="background:#451a1a;border:1px solid #ef4444;color:#fca5a5;padding:12px;border-radius:8px;">
+        <div class="alert alert-danger mb-4" role="alert" style="background:rgba(239, 68, 68, 0.12);border:1px solid #ef4444;color:#fca5a5;padding:12px;border-radius:8px;word-break:break-word;">
             <div style="font-weight:600;margin-bottom:4px;">Gagal memproses permintaan:</div>
             <ul style="margin:0;padding-left:20px;font-size:12px;">
                 @foreach ($errors->all() as $err)
@@ -226,12 +226,20 @@
 
     {{-- Kartu Riwayat Versi Aplikasi yang Pernah Diunggah --}}
     <div class="card mb-4">
-        <div class="card-head flex items-center justify-between">
+        <div class="card-head flex items-center justify-between flex-wrap gap-2">
             <div class="flex items-center gap-2">
                 <i class="fa-solid fa-list-check text-accent" aria-hidden="true"></i>
                 <h2 class="font-semibold">Daftar Versi Rilis APK Tersimpan</h2>
             </div>
-            <span class="badge badge-subtle text-xs">Total: {{ $releases->count() }} Berkas</span>
+            <div class="flex items-center gap-2 flex-wrap">
+                <form action="{{ route('admin.mobile.scan-local-apk') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary btn-sm" title="Pindai file APK yang ada di folder public/downloads di server">
+                        <i class="fa-solid fa-arrows-rotate mr-1"></i> Pindai APK Server
+                    </button>
+                </form>
+                <span class="badge badge-subtle text-xs">Total: {{ $releases->count() }} Berkas</span>
+            </div>
         </div>
         <div class="card-body">
             <p class="sys-subhead text-muted mb-3">
@@ -240,7 +248,7 @@
 
             @if ($releases->isNotEmpty())
                 <div class="table-wrap">
-                    <table class="table">
+                    <table class="table responsive-card-table">
                         <thead>
                             <tr>
                                 <th>Nama Berkas</th>
@@ -254,21 +262,21 @@
                         <tbody>
                             @foreach ($releases as $rel)
                                 <tr>
-                                    <td>
-                                        <div class="font-semibold text-sm">{{ $rel->filename }}</div>
-                                        <div class="text-xs text-muted">{{ $rel->original_name }}</div>
+                                    <td data-label="Nama Berkas">
+                                        <div class="font-semibold text-sm text-right md:text-left">{{ $rel->filename }}</div>
+                                        <div class="text-xs text-muted text-right md:text-left">{{ $rel->original_name }}</div>
                                     </td>
-                                    <td>
+                                    <td data-label="Versi">
                                         <span class="badge badge-subtle font-mono">v{{ $rel->version }}</span>
                                     </td>
-                                    <td>
+                                    <td data-label="Ukuran">
                                         <span class="text-xs font-semibold">{{ $rel->size }}</span>
                                     </td>
-                                    <td>
+                                    <td data-label="Waktu">
                                         <div class="text-xs">{{ $rel->created_at->translatedFormat('d M Y, H:i') }}</div>
                                         <div class="text-xs text-muted">{{ $rel->created_at->diffForHumans() }}</div>
                                     </td>
-                                    <td>
+                                    <td data-label="Status">
                                         @if ($rel->is_active)
                                             <span class="badge badge-success">
                                                 <i class="fa-solid fa-circle-check mr-1"></i> Aktif Digunakan
@@ -277,7 +285,7 @@
                                             <span class="badge badge-muted">Arsip</span>
                                         @endif
                                     </td>
-                                    <td class="text-right">
+                                    <td data-label="Aksi" class="text-right">
                                         <div class="flex items-center justify-end gap-2">
                                             @if (! $rel->is_active)
                                                 <form action="{{ route('admin.mobile.apk.activate', $rel) }}" method="POST" class="inline">
