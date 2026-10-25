@@ -18,6 +18,22 @@ if [[ ! -f .env ]]; then
   exec "${APP_DIR}/start.sh"
 fi
 
+# Sinkronisasi konfigurasi Sentry ke .env jika belum ada
+if ! grep -q '^SENTRY_LARAVEL_DSN=' .env 2>/dev/null; then
+  cat >> .env << 'EOF'
+
+# Sentry Configuration
+SENTRY_LARAVEL_DSN=https://c4a0af7932204d43f5b4651abc58971a@o4512315858419712.ingest.us.sentry.io/4512316083470336
+SENTRY_TRACES_SAMPLE_RATE=1.0
+SENTRY_PROFILES_SAMPLE_RATE=1.0
+SENTRY_ENABLE_LOGS=true
+EOF
+fi
+
+if ! grep -q 'sentry_logs' .env 2>/dev/null; then
+  sed -i 's/^LOG_STACK=.*/LOG_STACK=single,sentry_logs/' .env 2>/dev/null || true
+fi
+
 set -a
 source .env
 set +a
@@ -56,6 +72,12 @@ docker exec -i moneyrecord2_php sh -c "chown :82 /var/www/html/.env 2>/dev/null 
 # 5. Update dependency Composer
 c_info "▸ Memperbarui dependency Composer..."
 docker exec -i moneyrecord2_php composer install --optimize-autoloader --no-interaction
+
+# Pastikan ekstensi excimer aktif untuk Sentry profiling
+if ! docker exec -i moneyrecord2_php php -m 2>/dev/null | grep -q 'excimer'; then
+  c_info "▸ Mengompilasi dan mengaktifkan ekstensi excimer..."
+  docker exec -i moneyrecord2_php sh -c "pecl install excimer >/dev/null 2>&1 && docker-php-ext-enable excimer >/dev/null 2>&1" || true
+fi
 
 # 6. Jalankan migrasi database baru
 c_info "▸ Menjalankan migrasi database..."

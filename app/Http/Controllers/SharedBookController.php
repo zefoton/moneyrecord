@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Asset;
 use App\Models\Category;
 use App\Models\SharedBook;
+use App\Models\SharedBookInvitation;
 use App\Models\SharedBookMember;
 use App\Models\Transaction;
 use App\Models\User;
@@ -31,8 +32,11 @@ class SharedBookController extends Controller
             ->withCount(['transactions', 'members'])
             ->get();
 
+        $pendingInvitations = $user->pendingSharedBookInvitations()->with(['book.owner', 'inviter'])->latest()->get();
+
         return view('pages.shared.index', [
             'books' => $books,
+            'pendingInvitations' => $pendingInvitations,
         ]);
     }
 
@@ -66,15 +70,17 @@ class SharedBookController extends Controller
             'role' => 'owner',
         ]);
 
-        // Parse and add members by username
+        // Kirim undangan ke anggota yang dicantumkan
         if (!empty($data['members'])) {
             $usernames = array_filter(array_map('trim', preg_split('/[\s,]+/', $data['members'])));
             $foundUsers = User::whereIn('username', $usernames)->where('id', '!=', $user->id)->get();
             foreach ($foundUsers as $memberUser) {
-                SharedBookMember::firstOrCreate([
+                SharedBookInvitation::create([
                     'shared_book_id' => $book->id,
-                    'user_id' => $memberUser->id,
-                    'role' => 'member',
+                    'inviter_id'     => $user->id,
+                    'invitee_id'     => $memberUser->id,
+                    'status'         => 'pending',
+                    'role'           => 'member',
                 ]);
             }
         }
@@ -475,9 +481,12 @@ class SharedBookController extends Controller
 
         $members = $book->members()->withPivot('role', 'created_at')->get();
 
+        $pendingInvitations = $book->invitations()->where('status', 'pending')->with('invitee')->latest()->get();
+
         return view('pages.shared.members', [
             'book' => $book,
             'members' => $members,
+            'pendingInvitations' => $pendingInvitations,
             'isOwner' => $book->owner_id === $user->id,
         ]);
     }

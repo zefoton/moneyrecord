@@ -263,6 +263,120 @@
         </div>
     </div>
 
+        {{-- ---------- Sesi Transisi Mobile-ke-Web (Token /mrmobsess) ---------- --}}
+    <div class="card mb-4">
+        <div class="card-head flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-mobile-screen-button text-accent" aria-hidden="true"></i>
+                <h2 class="font-semibold">Transisi Sesi Mobile ke Web (Token Sesi)</h2>
+            </div>
+            <span class="badge badge-subtle text-xs">
+                <i class="fa-solid fa-clock-rotate-left mr-1"></i> 24 Jam: +{{ number_format($mobileSessions['recent_24h']) }} Sesi
+            </span>
+        </div>
+        <div class="card-body">
+            <p class="sys-subhead text-muted mb-4">
+                Pelacakan pengguna yang berpindah dari aplikasi mobile Android Money Record ke portal web menggunakan token sesi sementara <code>/mrmobsess_{token}</code> (berlaku 4 jam) tanpa harus login berulang.
+            </p>
+
+            <div class="admin-kpi mb-4">
+                <div class="stat stat-brand">
+                    <div class="stat-label">Total Sesi Dibuat</div>
+                    <p class="stat-value">{{ number_format($mobileSessions['total_sessions']) }}</p>
+                    <p class="stat-meta">Semua permintaan token</p>
+                </div>
+                <div class="stat stat-accent">
+                    <div class="stat-label">Pengguna Unik Mobile</div>
+                    <p class="stat-value">{{ number_format($mobileSessions['unique_users']) }}</p>
+                    <p class="stat-meta">Akun berbeda via mobile bridge</p>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Sesi Berhasil Digunakan</div>
+                    <p class="stat-value">{{ number_format($mobileSessions['used_sessions']) }}</p>
+                    <p class="stat-meta">Telah dibuka di browser</p>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Sesi Aktif Saat Ini</div>
+                    <p class="stat-value">{{ number_format($mobileSessions['active_sessions']) }}</p>
+                    <p class="stat-meta">Masih berlaku (4 jam)</p>
+                </div>
+            </div>
+
+            @if ($mobileSessions['recent_list']->isNotEmpty())
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Pengguna</th>
+                                <th>Target Rute</th>
+                                <th>Token</th>
+                                <th>Akses / Hits</th>
+                                <th>Waktu Dibuka</th>
+                                <th>Status Sesi</th>
+                                <th>IP &amp; Perangkat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($mobileSessions['recent_list'] as $s)
+                                <tr>
+                                    <td>
+                                        <div class="flex items-center gap-2">
+                                            <div class="avatar avatar-sm">
+                                                <span>{{ strtoupper(substr($s->user?->nama_lengkap ?? $s->user?->name ?? 'U', 0, 1)) }}</span>
+                                            </div>
+                                            <div>
+                                                <div class="font-medium fs-90">{{ $s->user?->nama_lengkap ?? $s->user?->name ?? 'Pengguna' }}</div>
+                                                <div class="text-xs text-muted">{{ $s->user?->email ?? '-' }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <code class="text-xs">{{ $s->target_path }}</code>
+                                    </td>
+                                    <td>
+                                        <span class="text-xs font-mono text-muted" title="{{ $s->token }}">
+                                            {{ substr($s->token, 0, 18) }}...
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge {{ $s->hits > 0 ? 'badge-success' : 'badge-subtle' }}">
+                                            {{ $s->hits }}x dibuka
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if ($s->used_at)
+                                            <div class="fs-90">{{ $s->used_at->translatedFormat('d M Y, H:i') }}</div>
+                                            <div class="text-xs text-muted">{{ $s->used_at->diffForHumans() }}</div>
+                                        @else
+                                            <span class="text-xs text-muted">Belum dibuka</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if ($s->isExpired())
+                                            <span class="badge badge-muted">Kedaluwarsa</span>
+                                        @elseif ($s->used_at)
+                                            <span class="badge badge-success">Aktif / Digunakan</span>
+                                        @else
+                                            <span class="badge badge-warning">Menunggu Akses</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <div class="text-xs">{{ $s->ip_address ?: '-' }}</div>
+                                        <div class="text-xs text-muted truncate max-w-xs" title="{{ $s->user_agent }}">
+                                            {{ $s->user_agent ? Str::limit($s->user_agent, 28) : '-' }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="text-muted sys-subhead">Belum ada aktivitas transisi sesi mobile ke web yang tercatat.</p>
+            @endif
+        </div>
+    </div>
+
     {{-- ---------- BAGIAN 5: Laporan UTM (first-touch) ---------- --}}
     <div class="card mb-4">
         <div class="card-head"><h2 class="font-semibold">Sumber Kunjungan (UTM)</h2></div>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,8 +8,8 @@
     <title>@yield('title', 'Setup Akun') — Money Record</title>
     <meta name="robots" content="noindex">
     @include('partials.theme-head')
-    <meta name="theme-color" content="#000000">
-    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="color-scheme" content="light">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
 

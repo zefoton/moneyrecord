@@ -35,6 +35,7 @@ use App\Http\Middleware\EnforceSessionSlug;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\Admin\MobileAppSettingController;
 use App\Http\Controllers\Api\MobileApiController;
+use App\Http\Controllers\MobileWebSessionController;
 use App\Http\Controllers\DownloadController;
 use App\Http\Middleware\AuthenticateMobileApi;
 use Illuminate\Support\Facades\Route;
@@ -111,7 +112,7 @@ Route::get('/changelog', [LandingController::class, 'changelog'])->name('changel
 |
 | RequiresOnboarding redirects an incomplete regular account here. Admins and
 | the superadmin owner never reach these routes. Every screen is reachable
-| directly — each one checks its own prerequisites and bounces backwards — so
+| directly â€” each one checks its own prerequisites and bounces backwards â€” so
 | the wizard survives a refresh or a hand-typed URL.
 |
 */
@@ -203,6 +204,8 @@ Route::middleware(['auth', EnforceSessionSlug::class])->group(function () {
     Route::get('/catat-bersama/{book}/anggota', [SharedBookController::class, 'members'])->name('shared.members');
     Route::post('/catat-bersama/{book}/anggota', [SharedBookController::class, 'addMember'])->name('shared.members.store');
     Route::delete('/catat-bersama/{book}/anggota/{member}', [SharedBookController::class, 'removeMember'])->name('shared.members.destroy');
+    Route::post('/catat-bersama/undangan/{invitation}/setujui', [SharedBookController::class, 'acceptInvitation'])->name('shared.invitation.accept');
+    Route::post('/catat-bersama/undangan/{invitation}/tolak', [SharedBookController::class, 'rejectInvitation'])->name('shared.invitation.reject');
 
     // ---- Profile & settings ----
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile');
@@ -298,7 +301,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
             ->name('seo.store')->middleware('throttle:60,1');
 
         // ---- BAGIAN 5 + Modul 5 (FASE 8/9): Analitik pengunjung & statistik ----
-        // Aggregates over visits/attributions — readable by any admin. The
+        // Aggregates over visits/attributions â€” readable by any admin. The
         // tracking toggle below is the master kill-switch (1.10.9).
         Route::prefix('analitik')->name('analitik.')->group(function () {
             Route::get('/', [AdminAnalyticsController::class, 'index'])->name('index');
@@ -308,7 +311,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
         // ---- Modul 6: System & Developer Tools (superadmin-only) ----
         // Log files and queue payloads contain sensitive context, so the whole
-        // Modul sits behind role:superadmin — a staff admin sees the metrics on
+        // Modul sits behind role:superadmin â€” a staff admin sees the metrics on
         // the panel dashboard but never the raw internals.
         Route::prefix('sistem')->name('sistem.')->middleware('role:superadmin')->group(function () {
             Route::get('/', [AdminSystemController::class, 'index'])->name('index');
@@ -351,6 +354,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
         Route::prefix('mobile')->name('mobile.')->group(function () {
             Route::get('/', [MobileAppSettingController::class, 'index'])->name('index');
             Route::put('/', [MobileAppSettingController::class, 'update'])->name('update')->middleware('throttle:30,1');
+            Route::post('upload-apk', [MobileAppSettingController::class, 'uploadApk'])->name('upload-apk')->middleware('throttle:30,1');
+            Route::post('apk/{release}/aktifkan', [MobileAppSettingController::class, 'activateRelease'])->name('apk.activate')->middleware('throttle:30,1');
+            Route::get('apk/{release}/download', [MobileAppSettingController::class, 'downloadRelease'])->name('apk.download');
+            Route::delete('apk/{release}', [MobileAppSettingController::class, 'destroyRelease'])->name('apk.destroy')->middleware('throttle:30,1');
         });
     });
 
@@ -375,7 +382,10 @@ Route::middleware('auth')->group(function () {
 | Endpoint khusus aplikasi mobile Android Money Record.
 | Dilindungi autentikasi JWT, role guard (user biasa saja), dan force update check.
 */
-Route::prefix('api/mobile-v1')->name('api.mobile.')->group(function () {
+// ---- Discovery / Handshake Endpoint ----
+Route::match(['GET', 'OPTIONS'], '/api/mobile', [MobileApiController::class, 'discovery'])->name('api.mobile.discovery');
+
+$mobileRoutes = function () {
     // Status & handshake (cek force update / min version)
     Route::get('/status', [MobileApiController::class, 'status'])->name('status');
 
@@ -390,6 +400,7 @@ Route::prefix('api/mobile-v1')->name('api.mobile.')->group(function () {
     // Endpoint terproteksi JWT & role:user
     Route::middleware(AuthenticateMobileApi::class)->group(function () {
         Route::get('/auth/me', [MobileApiController::class, 'me'])->name('auth.me');
+        Route::post('/auth/web-session', [MobileApiController::class, 'createWebSession'])->name('auth.web-session');
         Route::get('/dashboard', [MobileApiController::class, 'dashboard'])->name('dashboard');
         Route::get('/analysis', [MobileApiController::class, 'analysis'])->name('analysis');
         Route::get('/transactions', [MobileApiController::class, 'transactions'])->name('transactions.index');
@@ -408,14 +419,33 @@ Route::prefix('api/mobile-v1')->name('api.mobile.')->group(function () {
         Route::post('/debts', [MobileApiController::class, 'storeDebt'])->name('debts.store');
         Route::post('/debts/{debt}/pay', [MobileApiController::class, 'payDebt'])->name('debts.pay');
 
+        Route::get('/users/search', [MobileApiController::class, 'searchUsers'])->name('users.search');
         Route::get('/shared-books', [MobileApiController::class, 'sharedBooks'])->name('shared-books.index');
         Route::post('/shared-books', [MobileApiController::class, 'storeSharedBook'])->name('shared-books.store');
         Route::get('/shared-books/{book}', [MobileApiController::class, 'showSharedBook'])->name('shared-books.show');
+        Route::get('/shared-books/{book}/transactions', [MobileApiController::class, 'sharedBookTransactions'])->name('shared-books.transactions.index');
+        Route::get('/shared-books/{book}/analysis', [MobileApiController::class, 'sharedBookAnalysis'])->name('shared-books.analysis');
+        Route::post('/shared-books/{book}/members', [MobileApiController::class, 'addSharedBookMember'])->name('shared-books.members.store');
+        Route::delete('/shared-books/{book}/members/{memberUser}', [MobileApiController::class, 'removeSharedBookMember'])->name('shared-books.members.destroy');
         Route::post('/shared-books/{book}/transactions', [MobileApiController::class, 'storeSharedBookTransaction'])->name('shared-books.transactions.store');
+        Route::get('/invitations', [MobileApiController::class, 'invitations'])->name('invitations.index');
+        Route::get('/notifications', [MobileApiController::class, 'notifications'])->name('notifications.index');
+        Route::post('/notifications/read', [MobileApiController::class, 'markNotificationRead'])->name('notifications.read.mobile');
+        Route::post('/notifications/read-all', [MobileApiController::class, 'markAllNotificationsRead'])->name('notifications.read-all.mobile');
+        Route::post('/invitations/{invitation}/accept', [MobileApiController::class, 'acceptInvitation'])->name('invitations.accept');
+        Route::post('/invitations/{invitation}/reject', [MobileApiController::class, 'rejectInvitation'])->name('invitations.reject');
 
         Route::get('/ai/status', [MobileApiController::class, 'aiStatus'])->name('ai.status');
         Route::get('/ai/messages', [MobileApiController::class, 'aiMessages'])->name('ai.messages');
         Route::post('/ai/chat', [MobileApiController::class, 'aiChat'])->name('ai.chat');
         Route::post('/ai/clear', [MobileApiController::class, 'aiClear'])->name('ai.clear');
     });
-});
+};
+
+Route::prefix('api/mobile/v1')->as('api.mobile.')->group($mobileRoutes);
+Route::prefix('api/mobile-v1')->group($mobileRoutes);
+
+// ---- Mobile-to-Web Session Bridge (/mrmobsess_{token}/{path?}) ----
+Route::get('/mrmobsess_{token}/{path?}', [App\Http\Controllers\MobileWebSessionController::class, 'consumeSession'])
+    ->where('path', '.*')
+    ->name('mobile.web-session.consume');

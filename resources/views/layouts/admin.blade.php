@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,12 +8,12 @@
 
     <title>@yield('title', 'Admin') · {{ config('app.name', 'Money Record') }}</title>
     @include('partials.theme-head')
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#ffffff">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
     {{-- Loaded right after app.css: every layout opts into the dark theme by
-         setting data-theme="dark" on <html>, and this file remaps the tokens
+         setting data-theme="light" on <html>, and this file remaps the tokens
          plus corrects the few components app.css hardcodes. Never "fix" a dark
          bug in app.css — add an override here instead. --}}
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
@@ -172,3 +172,4 @@
 @stack('scripts')
 </body>
 </html>
+

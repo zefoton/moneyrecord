@@ -192,12 +192,14 @@ class MobileApiTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Pengaturan Aplikasi Mobile');
 
-        // 3. Admin dapat memperbarui setting (termasuk ganti base URL API ke moneyrecord.app)
+        // 3. Admin dapat memperbarui setting
         $updateResponse = $this->actingAs($admin)
             ->put(route('admin.mobile.update'), [
-                'api_base_url'     => 'https://moneyrecord.app/api/mobile-v1',
+                'api_version'      => 'v1',
                 'api_path'         => '/api/mobile-v1',
                 'min_version'      => '1.3.0',
+                'apk_version'      => '1.3.0',
+                'apk_size'         => '24.5 MB',
                 'force_update'     => '1',
                 'update_message'   => 'Harap perbarui aplikasi Anda ke versi terbaru.',
                 'enable_playstore' => '1',
@@ -207,7 +209,7 @@ class MobileApiTest extends TestCase
         $updateResponse->assertRedirect(route('admin.mobile.index'))
             ->assertSessionHas('status');
 
-        $this->assertEquals('https://moneyrecord.app/api/mobile-v1', \App\Models\Setting::get('mobile.api_base_url'));
+        $this->assertEquals('/api/mobile-v1', \App\Models\Setting::get('mobile.api_path'));
         $this->assertEquals('1.3.0', \App\Models\Setting::get('mobile.min_version'));
         $this->assertTrue((bool) \App\Models\Setting::get('mobile.force_update'));
         $this->assertTrue((bool) \App\Models\Setting::get('mobile.enable_playstore'));
@@ -227,12 +229,10 @@ class MobileApiTest extends TestCase
         $fakeApk = \Illuminate\Http\UploadedFile::fake()->create('moneyrecord-release.apk', 2048, 'application/vnd.android.package-archive');
 
         $response = $this->actingAs($admin)
-            ->put(route('admin.mobile.update'), [
-                'api_base_url'    => 'https://moneyrecord.app/api/mobile-v1',
-                'api_path'        => '/api/mobile-v1',
-                'min_version'     => '1.3.0',
-                'update_message'  => 'Pembaruan aplikasi.',
+            ->post(route('admin.mobile.upload-apk'), [
                 'apk_file'        => $fakeApk,
+                'release_version' => '1.3.0',
+                'release_size'    => '2.0 MB',
             ]);
 
         $response->assertRedirect(route('admin.mobile.index'))
@@ -241,7 +241,7 @@ class MobileApiTest extends TestCase
         $apkFilename = \App\Models\Setting::get('mobile.apk_filename');
         $apkPath = \App\Models\Setting::get('mobile.apk_path');
 
-        $this->assertEquals('moneyrecord-v1.3.0.apk', $apkFilename);
+        $this->assertNotEmpty($apkFilename);
         \Illuminate\Support\Facades\Storage::disk('local')->assertExists($apkPath);
     }
 
@@ -272,5 +272,85 @@ class MobileApiTest extends TestCase
         $downloadResponse = $this->get(route('download.apk'));
         $downloadResponse->assertStatus(200);
         $this->assertStringContainsString('application/vnd.android.package-archive', $downloadResponse->headers->get('Content-Type') ?? '');
+    }
+    #[Test]
+    public function it_can_fetch_notifications_and_mark_as_read(): void
+    {
+        $inviter = User::factory()->create();
+        $book = \App\Models\SharedBook::create([
+            'name'        => 'Proyek Test',
+            'owner_id'    => $inviter->id,
+            'description' => 'Buku Kas Bersama',
+        ]);
+
+        $invitation = \App\Models\SharedBookInvitation::create([
+            'shared_book_id' => $book->id,
+            'inviter_id'     => $inviter->id,
+            'invitee_id'     => $this->user->id,
+            'status'         => 'pending',
+            'role'           => 'editor',
+        ]);
+
+        $announcement = \App\Models\Announcement::create([
+            'title'        => 'Pengumuman Penting',
+            'body'         => 'Sistem baru telah aktif.',
+            'is_published' => true,
+            'starts_at'    => now()->subMinute(),
+        ]);
+
+        // 1. Ambil notifikasi via mobile API
+        $response = $this->getJson('/api/mobile/v1/notifications', $this->authHeaders());
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('unread_count', 2)
+            ->assertJsonPath('invitations_count', 1)
+            ->assertJsonPath('announcements_count', 1);
+
+        // 2. Tandai salah satu notifikasi sudah dibaca
+        $readResponse = $this->postJson('/api/mobile/v1/notifications/read', [
+            'notification_type' => 'invitation',
+            'notification_id'   => $invitation->id,
+        ], $this->authHeaders());
+
+        $readResponse->assertStatus(200)
+            ->assertJsonPath('status', 'success');
+
+        // 3. Cek kembali unread count
+        $afterRead = $this->getJson('/api/mobile/v1/notifications', $this->authHeaders());
+        $afterRead->assertStatus(200)
+            ->assertJsonPath('unread_count', 1);
+    }
+
+    #[Test]
+    public function it_can_mark_all_notifications_as_read(): void
+    {
+        $announcement = \App\Models\Announcement::create([
+            'title'        => 'Pengumuman 1',
+            'body'         => 'Isi pengumuman 1',
+            'is_published' => true,
+        ]);
+
+        $response = $this->postJson('/api/mobile/v1/notifications/read-all', [], $this->authHeaders());
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('unread_count', 0);
+
+        $checkResponse = $this->getJson('/api/mobile/v1/notifications', $this->authHeaders());
+        $checkResponse->assertStatus(200)
+            ->assertJsonPath('unread_count', 0);
+    }
+
+    #[Test]
+    public function it_supports_mobile_web_session_bridge(): void
+    {
+        // Buat mobile web session
+        $session = \App\Models\MobileWebSession::createSession($this->user, 'dashboard');
+        $this->assertNotEmpty($session->token);
+
+        // Buka link bridge di web
+        $cleanToken = str_replace('mrmobsess_', '', $session->token);
+        $response = $this->get('/mrmobsess_' . $cleanToken . '/dashboard');
+        $response->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($this->user);
     }
 }

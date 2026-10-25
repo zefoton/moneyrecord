@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserAttribution;
 use App\Models\Visit;
+use App\Models\MobileWebSession;
 use App\Services\AdminAudit;
 use App\Services\SecurityLogger;
 use App\Services\VisitService;
@@ -48,6 +49,7 @@ class AnalyticsController extends Controller
             'trackingEnabled' => boolval(Setting::get('visits.enabled', true)),
             'geoEnabled'      => boolval(Setting::get('visits.geo_enabled', false)),
             'excludeIps'      => (string) Setting::get('visits.exclude_ips', ''),
+            'mobileSessions'  => $this->mobileSessionStats(),
         ]);
     }
 
@@ -438,6 +440,40 @@ class AnalyticsController extends Controller
             'debts'        => $debts,
             'payments'     => $payments,
             'sizeMB'       => $sizeMB,
+        ];
+    }
+
+    /**
+     * Statistik & audit akses sesi aplikasi mobile ke portal web via token.
+     * @return array<string, mixed>
+     */
+    private function mobileSessionStats(): array
+    {
+        $totalSessions = MobileWebSession::count();
+        $uniqueUsers   = MobileWebSession::distinct('user_id')->count('user_id');
+        $usedSessions  = MobileWebSession::whereNotNull('used_at')->count();
+        $activeSessions = MobileWebSession::where('expires_at', '>', now())->count();
+        $recent24h     = MobileWebSession::where('created_at', '>=', now()->subDay())->count();
+
+        $recentList = MobileWebSession::with('user')
+            ->latest('created_at')
+            ->limit(15)
+            ->get();
+
+        $topPaths = MobileWebSession::select('target_path', DB::raw('count(*) as count'))
+            ->groupBy('target_path')
+            ->orderByDesc('count')
+            ->limit(6)
+            ->get();
+
+        return [
+            'total_sessions'  => $totalSessions,
+            'unique_users'    => $uniqueUsers,
+            'used_sessions'   => $usedSessions,
+            'active_sessions' => $activeSessions,
+            'recent_24h'      => $recent24h,
+            'recent_list'     => $recentList,
+            'top_paths'       => $topPaths,
         ];
     }
 }

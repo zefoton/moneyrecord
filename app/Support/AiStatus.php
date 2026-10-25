@@ -21,7 +21,7 @@ final class AiStatus
             return self::disabled();
         }
 
-        $provider = AiProvider::tryFrom((string) $setting->provider) ?? AiProvider::OpenAi;
+        $provider = AiProvider::tryFrom((string) $setting->provider) ?? AiProvider::OpenAI;
 
         if ($provider->requiresApiKey() && blank($setting->api_key)) {
             return self::state(
@@ -61,7 +61,7 @@ final class AiStatus
             return false;
         }
 
-        $provider = AiProvider::tryFrom((string) $setting->provider) ?? AiProvider::OpenAi;
+        $provider = AiProvider::tryFrom((string) $setting->provider) ?? AiProvider::OpenAI;
 
         return ! $provider->requiresApiKey() || filled($setting->api_key);
     }
