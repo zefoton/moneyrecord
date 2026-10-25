@@ -203,7 +203,7 @@ class MobileApiTest extends TestCase
                 'force_update'     => '1',
                 'update_message'   => 'Harap perbarui aplikasi Anda ke versi terbaru.',
                 'enable_playstore' => '1',
-                'playstore_url'    => 'https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile',
+                'playstore_url'    => 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile',
             ]);
 
         $updateResponse->assertRedirect(route('admin.mobile.index'))
@@ -213,7 +213,7 @@ class MobileApiTest extends TestCase
         $this->assertEquals('1.3.0', \App\Models\Setting::get('mobile.min_version'));
         $this->assertTrue((bool) \App\Models\Setting::get('mobile.force_update'));
         $this->assertTrue((bool) \App\Models\Setting::get('mobile.enable_playstore'));
-        $this->assertEquals('https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile', \App\Models\Setting::get('mobile.playstore_url'));
+        $this->assertEquals('https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile', \App\Models\Setting::get('mobile.playstore_url'));
     }
 
     #[Test]
@@ -262,7 +262,7 @@ class MobileApiTest extends TestCase
 
         // 2. Jika enable_playstore aktif, tombol Play Store muncul
         \App\Models\Setting::set('mobile.enable_playstore', true, 'mobile');
-        \App\Models\Setting::set('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile', 'mobile');
+        \App\Models\Setting::set('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile', 'mobile');
 
         $pageResponseWithPlaystore = $this->get(route('download'));
         $pageResponseWithPlaystore->assertStatus(200)

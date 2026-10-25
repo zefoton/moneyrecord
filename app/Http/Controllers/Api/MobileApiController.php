@@ -167,7 +167,7 @@ class MobileApiController extends Controller
             'min_version'   => Setting::get('mobile.min_version', '1.0.0'),
             'force_update'  => Setting::get('mobile.force_update', false),
             'update_message'=> Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
-            'playstore_url' => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile'),
+            'playstore_url' => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile'),
         ]);
     }
 
