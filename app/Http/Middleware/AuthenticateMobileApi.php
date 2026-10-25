@@ -43,7 +43,7 @@ class AuthenticateMobileApi
             return response()->json([
                 'status'        => 'force_update',
                 'message'       => Setting::get('mobile.update_message', 'Versi aplikasi Anda sudah usang. Silakan perbarui aplikasi dari Google Play Store untuk melanjutkan.'),
-                'playstore_url' => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile'),
+                'playstore_url' => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile'),
                 'min_version'   => $minVersion,
             ], 426); // 426 Upgrade Required
         }

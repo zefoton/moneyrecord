@@ -150,7 +150,7 @@
                     <div id="playstore-url-box" class="mt-2 {{ old('enable_playstore', $config['enable_playstore']) ? '' : 'hidden' }}">
                         <input type="url" id="playstore-url-input" name="playstore_url" class="input"
                                value="{{ old('playstore_url', $config['playstore_url']) }}"
-                               placeholder="https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile">
+                               placeholder="https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile">
                         <p class="field-hint">Tautan resmi Google Play Store.</p>
                     </div>
                 </div>
