@@ -355,6 +355,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
             Route::get('/', [MobileAppSettingController::class, 'index'])->name('index');
             Route::put('/', [MobileAppSettingController::class, 'update'])->name('update')->middleware('throttle:30,1');
             Route::post('upload-apk', [MobileAppSettingController::class, 'uploadApk'])->name('upload-apk')->middleware('throttle:30,1');
+            Route::post('scan-local-apk', [MobileAppSettingController::class, 'scanLocalApks'])->name('scan-local-apk')->middleware('throttle:30,1');
             Route::post('apk/{release}/aktifkan', [MobileAppSettingController::class, 'activateRelease'])->name('apk.activate')->middleware('throttle:30,1');
             Route::get('apk/{release}/download', [MobileAppSettingController::class, 'downloadRelease'])->name('apk.download');
             Route::delete('apk/{release}', [MobileAppSettingController::class, 'destroyRelease'])->name('apk.destroy')->middleware('throttle:30,1');

@@ -144,14 +144,14 @@
                 </button>
                 <h1 class="admin-title truncate">@yield('page-title', 'Ringkasan')</h1>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-shrink-0">
                 <button type="button" class="btn btn-ghost btn-icon theme-toggle-btn" data-theme-toggle
                         aria-label="Ganti tema terang/gelap" title="Ganti tema terang/gelap">
                     <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
                 </button>
-                <span class="badge {{ auth()->user()->roleEnum()->badgeClass() }}">
+                <span class="badge {{ auth()->user()->roleEnum()->badgeClass() }} admin-role-badge">
                     <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-                    {{ auth()->user()->roleEnum()->label() }}
+                    <span class="admin-role-label">{{ auth()->user()->roleEnum()->label() }}</span>
                 </span>
                 <span class="admin-avatar">{{ \Illuminate\Support\Str::of(auth()->user()->nama_lengkap)->substr(0,1)->upper() }}</span>
             </div>

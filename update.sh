@@ -73,6 +73,9 @@ docker exec -i moneyrecord2_php sh -c "chown :82 /var/www/html/.env 2>/dev/null 
 c_info "▸ Memperbarui dependency Composer..."
 docker exec -i moneyrecord2_php composer install --optimize-autoloader --no-interaction
 
+# Pastikan konfigurasi upload PHP 250MB dan ekstensi Sentry aktif
+docker exec -i moneyrecord2_php sh -c "cp /var/www/html/docker/php/php.ini /usr/local/etc/php/conf.d/99-app.ini 2>/dev/null || true"
+
 # Pastikan ekstensi excimer aktif untuk Sentry profiling
 if ! docker exec -i moneyrecord2_php php -m 2>/dev/null | grep -q 'excimer'; then
   c_info "▸ Mengompilasi dan mengaktifkan ekstensi excimer..."

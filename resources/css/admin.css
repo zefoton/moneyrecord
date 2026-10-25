@@ -359,3 +359,214 @@
     white-space: pre-wrap; word-break: break-all;
     max-height: 46vh; overflow: auto;
 }
+
+/* ==========================================================================
+   Admin Mobile-Friendly Enhancements (Smartphones & Tablets)
+   ========================================================================== */
+
+@media (max-width: 900px) {
+    .sys-log-layout { grid-template-columns: 1fr; }
+    .sys-schedule-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+    .admin-main {
+        margin-inline-start: 0;
+        width: 100%;
+        max-width: 100vw;
+        overflow-x: hidden;
+    }
+    .admin-topbar {
+        padding: 0 12px;
+        min-height: 52px;
+        gap: 8px;
+    }
+    .admin-title {
+        font-size: 15px;
+        line-height: 1.25;
+    }
+    .admin-role-label {
+        display: none;
+    }
+    .admin-role-badge {
+        padding: 4px 6px;
+    }
+    .admin-avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 12px;
+    }
+    .admin-body {
+        padding: 12px;
+        max-width: 100vw;
+        overflow-x: hidden;
+    }
+    
+    /* Layout Grids: Auto-stack to 1 column on mobile devices */
+    .grid-2,
+    .grid-3,
+    .grid-4,
+    .grid-2-equal {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+
+    /* KPI Metrics Cards: Compact 2-column on mobile */
+    .admin-kpi {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 8px !important;
+        margin-bottom: 12px !important;
+    }
+    .admin-kpi .stat {
+        padding: 10px 12px !important;
+        border-radius: var(--radius);
+    }
+    .admin-kpi .stat-label {
+        font-size: 0.7rem !important;
+        letter-spacing: normal;
+        margin-bottom: 2px;
+    }
+    .admin-kpi .stat-value {
+        font-size: 1.15rem !important;
+        line-height: 1.2;
+        margin-bottom: 2px;
+    }
+    .admin-kpi .stat-meta {
+        font-size: 0.68rem !important;
+        line-height: 1.25;
+        word-break: break-all;
+    }
+
+    /* Cards & Panels */
+    .card {
+        border-radius: 10px;
+        margin-bottom: 12px;
+    }
+    .card-head {
+        padding: 12px 14px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .card-head h2,
+    .card-head h3 {
+        font-size: 0.92rem;
+    }
+    .card-body {
+        padding: 12px 14px;
+    }
+
+    /* Forms, Fields & Touch Friendly Inputs */
+    .field {
+        margin-bottom: 12px;
+    }
+    .label {
+        font-size: 13px;
+        margin-bottom: 4px;
+    }
+    .field-hint {
+        font-size: 11px;
+        margin-top: 4px;
+        line-height: 1.35;
+    }
+    .input,
+    select.input,
+    textarea.input {
+        font-size: 15px !important;
+        padding: 10px 12px;
+        border-radius: 8px;
+    }
+    input[type="file"].input {
+        padding: 8px;
+        font-size: 12px !important;
+    }
+    .check-line {
+        font-size: 13px;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    .check-line input[type="checkbox"] {
+        margin-top: 2px;
+    }
+
+    /* Buttons */
+    .btn {
+        padding: 8px 14px;
+        font-size: 13px;
+    }
+    .btn-sm {
+        padding: 5px 8px;
+        font-size: 12px;
+    }
+
+    /* Responsive Mobile Card Table */
+    .table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+    }
+    .responsive-card-table thead {
+        display: none;
+    }
+    .responsive-card-table,
+    .responsive-card-table tbody,
+    .responsive-card-table tr,
+    .responsive-card-table td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .responsive-card-table tr {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        margin-bottom: 10px;
+        padding: 10px 12px;
+    }
+    .responsive-card-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px dashed var(--border);
+        text-align: right;
+    }
+    .responsive-card-table td:last-child {
+        border-bottom: none;
+        padding-top: 10px;
+        justify-content: flex-end;
+    }
+    .responsive-card-table td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        font-size: 11px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        text-align: left;
+        margin-right: 12px;
+        flex-shrink: 0;
+    }
+
+    /* Alert Boxes */
+    .alert {
+        padding: 10px 12px;
+        font-size: 13px;
+        word-break: break-word;
+    }
+}
+
+@media (max-width: 420px) {
+    .admin-kpi {
+        grid-template-columns: 1fr !important;
+    }
+    .admin-topbar {
+        padding: 0 8px;
+    }
+    .admin-title {
+        font-size: 14px;
+    }
+    .admin-avatar {
+        display: none;
+    }
+}
