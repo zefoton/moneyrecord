@@ -1065,7 +1065,7 @@ class MobileApiController extends Controller
         $user = $request->user();
         abort_unless($book->isMember($user), 403);
 
-        $book->load(['members.user:id,nama_lengkap,username,email']);
+        $book->load(['members:id,nama_lengkap,username,email']);
 
         $recentTransactions = Transaction::query()
             ->where('shared_book_id', $book->id)
@@ -1107,10 +1107,10 @@ class MobileApiController extends Controller
                 'is_owner'            => $book->owner_id === $user->id,
                 'total_saldo'         => $totalSaldo,
                 'members'             => $book->members->map(fn ($m) => [
-                    'user_id'  => $m->id ?? $m->user_id,
-                    'name'     => $m->nama_lengkap ?? $m->user?->nama_lengkap ?? $m->username ?? 'Member',
-                    'username' => $m->username ?? $m->user?->username,
-                    'role'     => $m->pivot?->role ?? $m->role ?? 'member',
+                    'user_id'  => $m->id,
+                    'name'     => $m->nama_lengkap ?? $m->username ?? 'Member',
+                    'username' => $m->username ?? '',
+                    'role'     => $m->pivot?->role ?? 'member',
                 ]),
                 'pending_invitations' => SharedBookInvitation::where('shared_book_id', $book->id)
                     ->where('status', 'pending')
