@@ -47,6 +47,19 @@ class MobileWebSession extends Model
         return $this->expires_at->isPast();
     }
 
+    public static function createSession(User $user, ?string $targetPath = null, int $hours = 4): self
+    {
+        $rawToken = bin2hex(random_bytes(24));
+        $fullToken = 'mrmobsess_' . $rawToken;
+
+        return self::create([
+            'user_id'     => $user->id,
+            'token'       => $fullToken,
+            'target_path' => $targetPath ?: 'dashboard',
+            'expires_at'  => now()->addHours($hours),
+        ]);
+    }
+
     public function isValid(): bool
     {
         return ! $this->isExpired();

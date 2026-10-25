@@ -246,6 +246,29 @@ class MobileApiController extends Controller
     /**
      * Data Dasbor Lengkap
      */
+    public function createWebSession(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'target_path' => ['nullable', 'string', 'max:500'],
+            'hours'       => ['nullable', 'integer', 'min:1', 'max:72'],
+        ]);
+
+        $user = $request->user();
+        $targetPath = $validated['target_path'] ?? 'dashboard';
+        $hours = (int) ($validated['hours'] ?? 4);
+
+        $session = MobileWebSession::createSession($user, $targetPath, $hours);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'token'      => $session->token,
+                'target_url' => url('/' . $session->token . '/' . ltrim($targetPath, '/')),
+                'expires_at' => $session->expires_at->toIso8601String(),
+            ],
+        ]);
+    }
+
     public function dashboard(Request $request): JsonResponse
     {
         /** @var User $user */

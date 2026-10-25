@@ -442,7 +442,7 @@ $mobileRoutes = function () {
     });
 };
 
-Route::prefix('api/mobile/v1')->group($mobileRoutes);
+Route::prefix('api/mobile/v1')->as('api.mobile.')->group($mobileRoutes);
 Route::prefix('api/mobile-v1')->group($mobileRoutes);
 
 // ---- Mobile-to-Web Session Bridge (/mrmobsess_{token}/{path?}) ----

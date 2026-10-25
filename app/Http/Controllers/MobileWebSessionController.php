@@ -16,8 +16,15 @@ class MobileWebSessionController extends Controller
     {
         $fullToken = str_starts_with($token, 'mrmobsess_') ? $token : 'mrmobsess_' . $token;
 
+        $rawToken = str_replace('mrmobsess_', '', $token);
+        $fullToken = 'mrmobsess_' . $rawToken;
+
         $session = MobileWebSession::with('user')
-            ->where('token', $fullToken)
+            ->where(function ($q) use ($fullToken, $rawToken, $token) {
+                $q->where('token', $fullToken)
+                  ->orWhere('token', $rawToken)
+                  ->orWhere('token', $token);
+            })
             ->first();
 
         // Jika token tidak ada atau sudah kedaluwarsa, arahkan ke login
