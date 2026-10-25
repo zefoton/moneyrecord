@@ -30,6 +30,12 @@
 
         {{-- Notification Bell: Undangan Catat Bersama & Pengumuman Admin --}}
         @php
+            $readNotifKeys = auth()->check()
+                ? \App\Models\UserNotificationRead::where('user_id', auth()->id())
+                    ->get()
+                    ->mapWithKeys(fn ($r) => ["{$r->notification_type}_{$r->notification_id}" => true])
+                    ->all()
+                : [];
             $pendingNotifs = auth()->check() ? auth()->user()->pendingSharedBookInvitations()->with(['book', 'inviter'])->latest()->get() : collect();
             $activeAnnouncements = \App\Models\Announcement::query()
                 ->where('is_published', true)
@@ -41,14 +47,18 @@
             $invitationCount = $pendingNotifs->count();
             $announcementCount = $activeAnnouncements->count();
             $totalNotifCount = $invitationCount + $announcementCount;
+
+            $unreadInvitationsCount = $pendingNotifs->filter(fn ($i) => !isset($readNotifKeys["invitation_{$i->id}"]))->count();
+            $unreadAnnouncementsCount = $activeAnnouncements->filter(fn ($a) => !isset($readNotifKeys["announcement_{$a->id}"]))->count();
+            $unreadTotalCount = $unreadInvitationsCount + $unreadAnnouncementsCount;
         @endphp
         <div class="user-menu notif-menu" id="notif-menu">
             <button type="button" class="btn btn-secondary btn-icon notif-trigger" data-user-menu-toggle
                     aria-label="Pusat Notifikasi" title="Pusat Notifikasi" aria-expanded="false" aria-controls="notif-panel">
                 <i class="fa-solid fa-bell text-muted" aria-hidden="true"></i>
-                @if($totalNotifCount > 0)
-                    <span class="notif-counter-badge" aria-label="{{ $totalNotifCount }} notifikasi belum dibaca">
-                        {{ $totalNotifCount > 9 ? '9+' : $totalNotifCount }}
+                @if($unreadTotalCount > 0)
+                    <span class="notif-counter-badge" aria-label="{{ $unreadTotalCount }} notifikasi belum dibaca">
+                        {{ $unreadTotalCount > 9 ? '9+' : $unreadTotalCount }}
                     </span>
                 @endif
             </button>
@@ -58,12 +68,17 @@
                     <div class="notif-header-title">
                         <i class="fa-solid fa-bell text-brand" aria-hidden="true"></i>
                         <span>Notifikasi</span>
-                        @if($totalNotifCount > 0)
-                            <span class="badge badge-brand notif-count-pill">{{ $totalNotifCount }} Baru</span>
+                        @if($unreadTotalCount > 0)
+                            <span class="badge badge-brand notif-count-pill">{{ $unreadTotalCount }} Baru</span>
                         @endif
                     </div>
-                    @if($invitationCount > 0)
-                        <a href="{{ route('shared.index') }}" class="text-xs text-brand hover:underline font-medium">Buku Kas</a>
+                    @if($unreadTotalCount > 0)
+                        <form method="POST" action="{{ route('notifications.read-all') }}" class="m-0">
+                            @csrf
+                            <button type="submit" class="text-xs text-brand hover:underline font-semibold bg-transparent border-0 p-0 cursor-pointer flex items-center gap-1" title="Tandai semua sudah dibaca">
+                                <i class="fa-solid fa-check-double text-xs"></i> Tandai semua dibaca
+                            </button>
+                        </form>
                     @endif
                 </div>
 
@@ -76,14 +91,29 @@
                         </div>
                         <div class="notif-items-list">
                             @foreach($pendingNotifs as $inv)
-                                <div class="notif-item">
+                                @php
+                                    $isInvRead = isset($readNotifKeys["invitation_{$inv->id}"]);
+                                @endphp
+                                <div class="notif-item {{ $isInvRead ? 'opacity-70 bg-surface/50' : '' }}">
                                     <div class="notif-item-icon">
                                         <i class="fa-solid fa-users"></i>
                                     </div>
                                     <div class="notif-item-content">
                                         <div class="notif-item-head">
                                             <span class="notif-item-title truncate">{{ $inv->book?->name ?? 'Catat Bersama' }}</span>
-                                            <span class="notif-item-time">{{ $inv->created_at ? $inv->created_at->diffForHumans(null, true) : 'Baru' }}</span>
+                                            <div class="flex items-center gap-2">
+                                                @if(!$isInvRead)
+                                                    <form method="POST" action="{{ route('notifications.read', ['type' => 'invitation', 'id' => $inv->id]) }}" class="m-0">
+                                                        @csrf
+                                                        <button type="submit" class="text-xs text-muted hover:text-brand bg-transparent border-0 p-0 cursor-pointer flex items-center gap-1 font-medium" title="Tandai sudah dibaca">
+                                                            <i class="fa-solid fa-check text-xs"></i> Tandai dibaca
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <span class="text-xs text-muted font-normal flex items-center gap-1"><i class="fa-solid fa-check text-brand text-xs"></i> Dibaca</span>
+                                                @endif
+                                                <span class="notif-item-time">{{ $inv->created_at ? $inv->created_at->diffForHumans(null, true) : 'Baru' }}</span>
+                                            </div>
                                         </div>
                                         <p class="notif-item-desc">
                                             Diundang oleh <strong>{{ $inv->inviter?->nama_lengkap ?? $inv->inviter?->username }}</strong> sebagai <em>{{ $inv->role === 'editor' ? 'Editor' : 'Viewer' }}</em>
@@ -116,14 +146,29 @@
                         </div>
                         <div class="notif-items-list">
                             @foreach($activeAnnouncements as $ann)
-                                <div class="notif-item">
+                                @php
+                                    $isAnnRead = isset($readNotifKeys["announcement_{$ann->id}"]);
+                                @endphp
+                                <div class="notif-item {{ $isAnnRead ? 'opacity-70 bg-surface/50' : '' }}">
                                     <div class="notif-item-icon announcement-icon">
                                         <i class="fa-solid fa-bullhorn"></i>
                                     </div>
                                     <div class="notif-item-content">
                                         <div class="notif-item-head">
                                             <span class="notif-item-title truncate">{{ $ann->title }}</span>
-                                            <span class="notif-item-time">{{ $ann->created_at ? $ann->created_at->diffForHumans(null, true) : 'Baru' }}</span>
+                                            <div class="flex items-center gap-2">
+                                                @if(!$isAnnRead)
+                                                    <form method="POST" action="{{ route('notifications.read', ['type' => 'announcement', 'id' => $ann->id]) }}" class="m-0">
+                                                        @csrf
+                                                        <button type="submit" class="text-xs text-muted hover:text-brand bg-transparent border-0 p-0 cursor-pointer flex items-center gap-1 font-medium" title="Tandai sudah dibaca">
+                                                            <i class="fa-solid fa-check text-xs"></i> Tandai dibaca
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <span class="text-xs text-muted font-normal flex items-center gap-1"><i class="fa-solid fa-check text-brand text-xs"></i> Dibaca</span>
+                                                @endif
+                                                <span class="notif-item-time">{{ $ann->created_at ? $ann->created_at->diffForHumans(null, true) : 'Baru' }}</span>
+                                            </div>
                                         </div>
                                         <p class="notif-item-desc">{{ $ann->body }}</p>
                                     </div>

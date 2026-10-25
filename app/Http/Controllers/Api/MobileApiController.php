@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AiChat;
 use App\Models\Announcement;
+use App\Models\UserNotificationRead;
 use App\Models\MobileWebSession;
 use App\Models\AiProvider;
 use App\Models\Asset;
@@ -1701,22 +1702,30 @@ class MobileApiController extends Controller
         ]);
     }
 
-    /**
+        /**
      * Mengambil daftar notifikasi terpadu (Undangan Catat Bersama & Pengumuman Admin).
      */
     public function notifications(Request $request): JsonResponse
     {
         $user = $request->user();
 
+        // Riwayat notifikasi yang telah dibaca user
+        $readNotifs = UserNotificationRead::where('user_id', $user->id)
+            ->get()
+            ->mapWithKeys(fn ($r) => ["{$r->notification_type}_{$r->notification_id}" => true])
+            ->all();
+
         // 1. Undangan Catat Bersama yang tertunda
         $invitations = $user->pendingSharedBookInvitations()
             ->with(['book.owner', 'inviter'])
             ->latest()
             ->get()
-            ->map(function ($inv) {
+            ->map(function ($inv) use ($readNotifs) {
+                $isRead = isset($readNotifs["invitation_{$inv->id}"]);
                 return [
                     'id'               => $inv->id,
                     'type'             => 'invitation',
+                    'is_read'          => $isRead,
                     'book_id'          => $inv->shared_book_id,
                     'book_name'        => $inv->book?->name ?? 'Catat Bersama',
                     'book_description' => $inv->book?->description ?? '',
@@ -1736,10 +1745,12 @@ class MobileApiController extends Controller
             ->latest('starts_at')
             ->take(15)
             ->get()
-            ->map(function ($ann) {
+            ->map(function ($ann) use ($readNotifs) {
+                $isRead = isset($readNotifs["announcement_{$ann->id}"]);
                 return [
                     'id'               => $ann->id,
                     'type'             => 'announcement',
+                    'is_read'          => $isRead,
                     'title'            => $ann->title,
                     'body'             => $ann->body,
                     'created_at'       => $ann->created_at?->toIso8601String(),
@@ -1747,7 +1758,9 @@ class MobileApiController extends Controller
                 ];
             })->values();
 
-        $unreadCount = $invitations->count() + $announcements->count();
+        $unreadInvitations = $invitations->where('is_read', false)->count();
+        $unreadAnnouncements = $announcements->where('is_read', false)->count();
+        $unreadCount = $unreadInvitations + $unreadAnnouncements;
 
         return response()->json([
             'status'              => 'success',
@@ -1756,6 +1769,69 @@ class MobileApiController extends Controller
             'announcements_count' => $announcements->count(),
             'invitations'         => $invitations,
             'announcements'       => $announcements,
+        ]);
+    }
+
+    /**
+     * Tandai notifikasi tertentu sebagai sudah dibaca.
+     */
+    public function markNotificationRead(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'notification_type' => ['required', 'string', 'in:invitation,announcement'],
+            'notification_id'   => ['required', 'string'],
+        ]);
+
+        $user = $request->user();
+
+        UserNotificationRead::firstOrCreate([
+            'user_id'           => $user->id,
+            'notification_type' => $validated['notification_type'],
+            'notification_id'   => $validated['notification_id'],
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Notifikasi berhasil ditandai sudah dibaca.',
+        ]);
+    }
+
+    /**
+     * Tandai SEMUA notifikasi aktif sebagai sudah dibaca.
+     */
+    public function markAllNotificationsRead(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        // 1. Undangan aktif
+        $pendingInvitationIds = $user->pendingSharedBookInvitations()->pluck('id');
+        foreach ($pendingInvitationIds as $invId) {
+            UserNotificationRead::firstOrCreate([
+                'user_id'           => $user->id,
+                'notification_type' => 'invitation',
+                'notification_id'   => (string) $invId,
+            ]);
+        }
+
+        // 2. Pengumuman aktif
+        $announcementIds = Announcement::query()
+            ->where('is_published', true)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
+            ->pluck('id');
+
+        foreach ($announcementIds as $annId) {
+            UserNotificationRead::firstOrCreate([
+                'user_id'           => $user->id,
+                'notification_type' => 'announcement',
+                'notification_id'   => (string) $annId,
+            ]);
+        }
+
+        return response()->json([
+            'status'       => 'success',
+            'message'      => 'Semua notifikasi berhasil ditandai sudah dibaca.',
+            'unread_count' => 0,
         ]);
     }
 }

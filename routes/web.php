@@ -430,6 +430,8 @@ $mobileRoutes = function () {
         Route::post('/shared-books/{book}/transactions', [MobileApiController::class, 'storeSharedBookTransaction'])->name('shared-books.transactions.store');
         Route::get('/invitations', [MobileApiController::class, 'invitations'])->name('invitations.index');
         Route::get('/notifications', [MobileApiController::class, 'notifications'])->name('notifications.index');
+        Route::post('/notifications/read', [MobileApiController::class, 'markNotificationRead'])->name('notifications.read.mobile');
+        Route::post('/notifications/read-all', [MobileApiController::class, 'markAllNotificationsRead'])->name('notifications.read-all.mobile');
         Route::post('/invitations/{invitation}/accept', [MobileApiController::class, 'acceptInvitation'])->name('invitations.accept');
         Route::post('/invitations/{invitation}/reject', [MobileApiController::class, 'rejectInvitation'])->name('invitations.reject');
 
