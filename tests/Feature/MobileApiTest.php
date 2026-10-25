@@ -341,6 +341,30 @@ class MobileApiTest extends TestCase
     }
 
     #[Test]
+    public function it_can_show_shared_book_detail(): void
+    {
+        $book = \App\Models\SharedBook::create([
+            'owner_id'    => $this->user->id,
+            'name'        => 'Kas Bersama Tim',
+            'description' => 'Untuk operasional',
+        ]);
+
+        $member = \App\Models\User::factory()->create();
+        \App\Models\SharedBookMember::create([
+            'shared_book_id' => $book->id,
+            'user_id'        => $member->id,
+            'role'           => 'member',
+        ]);
+
+        $response = $this->getJson('/api/mobile/v1/shared-books/' . $book->id, $this->authHeaders());
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.name', 'Kas Bersama Tim');
+
+        $this->assertCount(1, $response->json('data.members'));
+    }
+
+    #[Test]
     public function it_supports_mobile_web_session_bridge(): void
     {
         // Buat mobile web session
