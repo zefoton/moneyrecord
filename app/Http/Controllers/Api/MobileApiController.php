@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiChat;
+use App\Models\Announcement;
+use App\Models\MobileWebSession;
 use App\Models\AiProvider;
 use App\Models\Asset;
 use App\Models\Category;
@@ -12,6 +14,7 @@ use App\Models\Debt;
 use App\Models\DebtPayment;
 use App\Models\Setting;
 use App\Models\SharedBook;
+use App\Models\SharedBookInvitation;
 use App\Models\SharedBookMember;
 use App\Models\Transaction;
 use App\Models\User;
@@ -94,6 +97,58 @@ class MobileApiController extends Controller
      * Endpoint status & konfigurasi awal app mobile.
      * Mengembalikan info API version, logo URL, force update status, dan URL Play Store.
      */
+    /**
+     * Endpoint Discovery / Handshake Konfigurasi Mobile (/api/mobile).
+     * Melayani auto-discovery base URL, versi API aktif, dan kebijakan pembaruan aplikasi.
+     */
+    public function discovery(Request $request): JsonResponse
+    {
+        $apiVersion = Setting::get('mobile.api_version', 'v1');
+        $configuredBaseUrl = Setting::get('mobile.api_base_url');
+
+                // Jika request dari local 127.0.0.1 / localhost atau setting belum diset eksplisit, sesuaikan dengan host request saat ini
+        $isLocal = in_array($request->getHost(), ['127.0.0.1', 'localhost', '::1']);
+        if ($isLocal || empty($configuredBaseUrl)) {
+            $configuredBaseUrl = $request->getSchemeAndHttpHost() . '/api/mobile/' . $apiVersion;
+        }
+
+        $seoConfig = \App\Support\Seo::config();
+        $logoUrl = $seoConfig['organization_logo'] ?: asset('logo/logo-512.png');
+        $apkPath = Setting::get('mobile.apk_path');
+        $apkDownloadUrl = $apkPath ? url('/download/apk') : null;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'status'             => 'ok',
+                'api_version'        => $apiVersion,
+                'base_url'           => $configuredBaseUrl,
+                'api_path'           => Setting::get('mobile.api_path', '/api/mobile/' . $apiVersion),
+                'web_url'            => config('app.url'),
+                'server_time'        => now()->toIso8601String(),
+                'app_name'           => config('app.name', 'Money Record'),
+                'logo_url'           => $logoUrl,
+                'favicon_url'        => $seoConfig['favicon'] ?: asset('logo/logo-192.png'),
+                'min_app_version'    => Setting::get('mobile.min_version', '1.3.0'),
+                'latest_app_version' => Setting::get('mobile.apk_version', '1.3.0'),
+                'apk_download_url'   => $apkDownloadUrl,
+                'apk_size'           => Setting::get('mobile.apk_size', '24.5 MB'),
+                'force_update'       => (bool) Setting::get('mobile.force_update', false),
+                'update_message'     => Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
+                'maintenance'        => [
+                    'active'  => (bool) Setting::get('mobile.maintenance_mode', false),
+                    'message' => 'Layanan aplikasi mobile sedang dalam pemeliharaan berkala.',
+                ],
+                'terms_url'          => route('legal.terms'),
+                'privacy_url'        => route('legal.privacy'),
+                'endpoints'          => [
+                    'discovery' => url('/api/mobile'),
+                    'v1'        => url('/api/mobile/v1'),
+                ],
+            ],
+        ]);
+    }
+
     public function status(Request $request): JsonResponse
     {
         $seoConfig = \App\Support\Seo::config();
@@ -847,15 +902,76 @@ class MobileApiController extends Controller
     }
 
     /**
-     * Buat Buku Kas Bersama Baru
+     * Cari Pengguna untuk Diundang ke Buku Kas Bersama
+     */
+    public function searchUsers(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (strlen($q) < 1) {
+            return response()->json(['status' => 'success', 'data' => []]);
+        }
+
+        $user = $request->user();
+        $users = User::query()
+            ->where('id', '!=', $user->id)
+            ->where(function ($query) use ($q) {
+                $query->where('username', 'like', "%{$q}%")
+                    ->orWhere('nama_lengkap', 'like', "%{$q}%")
+                    ->orWhere('email', 'like', "%{$q}%");
+            })
+            ->limit(15)
+            ->get(['id', 'username', 'nama_lengkap', 'email'])
+            ->map(fn ($u) => [
+                'id'       => $u->id,
+                'username' => $u->username,
+                'name'     => $u->nama_lengkap ?? $u->username,
+                'email'    => $u->email,
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $users,
+        ]);
+    }
+
+    /**
+     * Buat Buku Kas Bersama Baru (Wajib minimal 1 anggota tambahan yang diundang)
      */
     public function storeSharedBook(Request $request): JsonResponse
     {
         $user = $request->user();
         $validated = $request->validate([
-            'name'        => ['required', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:255'],
+            'name'             => ['required', 'string', 'max:100'],
+            'description'      => ['nullable', 'string', 'max:255'],
+            'member_usernames' => ['nullable', 'array'],
+            'member_usernames.*' => ['string'],
+            'members'          => ['nullable'], // Support string comma-separated or array
         ]);
+
+        // Kumpulkan list username anggota yang diundang
+        $usernames = [];
+        if (!empty($validated['member_usernames']) && is_array($validated['member_usernames'])) {
+            $usernames = $validated['member_usernames'];
+        } elseif (!empty($request->input('members'))) {
+            $raw = $request->input('members');
+            if (is_array($raw)) {
+                $usernames = $raw;
+            } else {
+                $usernames = array_filter(array_map('trim', preg_split('/[\s,]+/', (string) $raw)));
+            }
+        }
+
+        $invitedUsers = User::query()
+            ->whereIn('username', $usernames)
+            ->where('id', '!=', $user->id)
+            ->get();
+
+        if ($invitedUsers->isEmpty()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Catat Bersama wajib memiliki minimal 1 anggota tambahan yang diundang. Silakan cari dan tambahkan anggota.',
+            ], 422);
+        }
 
         $book = SharedBook::create([
             'name'        => $validated['name'],
@@ -864,15 +980,55 @@ class MobileApiController extends Controller
             'currency'    => 'IDR',
         ]);
 
+        // Tambah owner sebagai anggota
         SharedBookMember::firstOrCreate([
             'shared_book_id' => $book->id,
             'user_id'        => $user->id,
             'role'           => 'owner',
         ]);
 
+        // Kirim undangan ke anggota yang diundang (memerlukan persetujuan)
+        foreach ($invitedUsers as $memberUser) {
+            SharedBookInvitation::firstOrCreate([
+                'shared_book_id' => $book->id,
+                'invitee_id'     => $memberUser->id,
+            ], [
+                'inviter_id'     => $user->id,
+                'status'         => 'pending',
+                'role'           => 'member',
+            ]);
+        }
+
+        // Buat Aset Kas Bersama Default
+        Asset::create([
+            'user_id'        => $user->id,
+            'shared_book_id' => $book->id,
+            'name'           => 'Kas Bersama',
+            'type'           => 'cash',
+            'balance'        => 0,
+            'display_order'  => 1,
+        ]);
+
+        // Buat Kategori Bersama Default
+        $defaultCategories = [
+            ['name' => 'Kas / Iuran Anggota', 'type' => 'income'],
+            ['name' => 'Operasional & Konsumsi', 'type' => 'expense'],
+            ['name' => 'Belanja Bersama', 'type' => 'expense'],
+            ['name' => 'Transportasi & Logistik', 'type' => 'expense'],
+        ];
+        foreach ($defaultCategories as $i => $cat) {
+            Category::create([
+                'user_id'        => $user->id,
+                'shared_book_id' => $book->id,
+                'name'           => $cat['name'],
+                'type'           => $cat['type'],
+                'display_order'  => $i + 1,
+            ]);
+        }
+
         return response()->json([
             'status'  => 'success',
-            'message' => 'Buku kas bersama berhasil dibuat.',
+            'message' => 'Catat Bersama berhasil dibuat bersama ' . $invitedUsers->count() . ' anggota.',
             'data'    => $book,
         ], 201);
     }
@@ -905,6 +1061,19 @@ class MobileApiController extends Controller
                 'asset_name'    => $t->asset?->name ?? '-',
             ]);
 
+        // Ambil aset dan kategori buku bersama (atau aset user jika belum ada)
+        $assets = $book->assets()->get(['id', 'name', 'type', 'balance']);
+        if ($assets->isEmpty()) {
+            $assets = Asset::query()->where('user_id', $user->id)->get(['id', 'name', 'type', 'balance']);
+        }
+
+        $categories = $book->categories()->get(['id', 'name', 'type', 'icon']);
+        if ($categories->isEmpty()) {
+            $categories = Category::query()->where('user_id', $user->id)->get(['id', 'name', 'type', 'icon']);
+        }
+
+        $totalSaldo = (float) $book->assets()->sum('balance');
+
         return response()->json([
             'status' => 'success',
             'data'   => [
@@ -912,13 +1081,310 @@ class MobileApiController extends Controller
                 'name'                => $book->name,
                 'description'         => $book->description ?? '',
                 'is_owner'            => $book->owner_id === $user->id,
+                'total_saldo'         => $totalSaldo,
                 'members'             => $book->members->map(fn ($m) => [
-                    'user_id'  => $m->user_id,
-                    'name'     => $m->user?->nama_lengkap ?? $m->user?->username ?? 'Member',
-                    'username' => $m->user?->username,
-                    'role'     => $m->role,
+                    'user_id'  => $m->id ?? $m->user_id,
+                    'name'     => $m->nama_lengkap ?? $m->user?->nama_lengkap ?? $m->username ?? 'Member',
+                    'username' => $m->username ?? $m->user?->username,
+                    'role'     => $m->pivot?->role ?? $m->role ?? 'member',
                 ]),
+                'pending_invitations' => SharedBookInvitation::where('shared_book_id', $book->id)
+                    ->where('status', 'pending')
+                    ->with('invitee:id,nama_lengkap,username')
+                    ->latest()
+                    ->get()
+                    ->map(fn ($inv) => [
+                        'id'         => $inv->id,
+                        'user_id'    => $inv->invitee_id,
+                        'name'       => $inv->invitee?->nama_lengkap ?? $inv->invitee?->username ?? 'User',
+                        'username'   => $inv->invitee?->username ?? '',
+                        'role'       => $inv->role ?? 'member',
+                        'created_at' => $inv->created_at?->toIso8601String(),
+                    ]),
+                'assets'              => $assets,
+                'categories'          => $categories,
                 'recent_transactions' => $recentTransactions,
+            ],
+        ]);
+    }
+
+    /**
+     * Tambah Anggota Baru ke Catat Bersama yang Sudah Ada
+     */
+    public function addSharedBookMember(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403, 'Anda bukan anggota dari Catatan Bersama ini.');
+
+        $validated = $request->validate([
+            'username' => ['required', 'string'],
+        ]);
+
+        $targetUser = User::where('username', trim($validated['username']))->first();
+        if (!$targetUser) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Pengguna dengan username "' . $validated['username'] . '" tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($book->isMember($targetUser)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Pengguna "' . $targetUser->username . '" sudah menjadi anggota.',
+            ], 422);
+        }
+
+        if ($targetUser->id === $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anda sudah menjadi anggota di buku kas ini.',
+            ], 422);
+        }
+
+        $existingInv = SharedBookInvitation::where('shared_book_id', $book->id)
+            ->where('invitee_id', $targetUser->id)
+            ->where('status', 'pending')
+            ->first();
+
+        if ($existingInv) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Undangan untuk "' . $targetUser->username . '" sudah pernah dikirim dan sedang menunggu persetujuan.',
+            ], 422);
+        }
+
+        $inv = SharedBookInvitation::create([
+            'shared_book_id' => $book->id,
+            'inviter_id'     => $user->id,
+            'invitee_id'     => $targetUser->id,
+            'status'         => 'pending',
+            'role'           => 'member',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Undangan berhasil dikirim ke @' . $targetUser->username . '. Menunggu persetujuan pengguna.',
+            'data'    => [
+                'invitation_id' => $inv->id,
+                'user_id'       => $targetUser->id,
+                'name'          => $targetUser->nama_lengkap ?? $targetUser->username,
+                'username'      => $targetUser->username,
+                'role'          => 'member',
+                'status'        => 'pending',
+            ],
+        ], 201);
+    }
+
+    /**
+     * Hapus / Keluarkan Anggota dari Catat Bersama
+     */
+    /**
+     * Daftar Undangan Masuk Catat Bersama untuk User yang Sedang Login
+     */
+    public function invitations(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $invitations = SharedBookInvitation::query()
+            ->where('invitee_id', $user->id)
+            ->where('status', 'pending')
+            ->with(['book:id,name,description,currency', 'inviter:id,nama_lengkap,username'])
+            ->latest()
+            ->get()
+            ->map(fn ($inv) => [
+                'id'               => $inv->id,
+                'book_id'          => $inv->shared_book_id,
+                'book_name'        => $inv->book?->name ?? 'Catat Bersama',
+                'book_description' => $inv->book?->description ?? '',
+                'inviter_name'     => $inv->inviter?->nama_lengkap ?? $inv->inviter?->username ?? 'Pengguna',
+                'inviter_username' => $inv->inviter?->username ?? '',
+                'role'             => $inv->role ?? 'member',
+                'status'           => $inv->status,
+                'created_at'       => $inv->created_at?->toIso8601String(),
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $invitations,
+        ]);
+    }
+
+    /**
+     * Terima Undangan Catat Bersama
+     */
+    public function acceptInvitation(Request $request, SharedBookInvitation $invitation): JsonResponse
+    {
+        $user = $request->user();
+        if ($invitation->invitee_id !== $user->id || $invitation->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Undangan tidak ditemukan atau sudah tidak berlaku.',
+            ], 404);
+        }
+
+        $invitation->update(['status' => 'accepted']);
+        $book = $invitation->book;
+
+        if ($book && !$book->hasMember($user)) {
+            SharedBookMember::firstOrCreate([
+                'shared_book_id' => $book->id,
+                'user_id'        => $user->id,
+                'role'           => $invitation->role ?? 'member',
+            ]);
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Undangan berhasil disetujui! Anda sekarang tergabung dalam Catat Bersama "' . ($book?->name ?? '') . '".',
+            'data'    => [
+                'book_id'   => $book?->id,
+                'book_name' => $book?->name,
+            ],
+        ]);
+    }
+
+    /**
+     * Tolak Undangan Catat Bersama
+     */
+    public function rejectInvitation(Request $request, SharedBookInvitation $invitation): JsonResponse
+    {
+        $user = $request->user();
+        if ($invitation->invitee_id !== $user->id || $invitation->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Undangan tidak ditemukan atau sudah tidak berlaku.',
+            ], 404);
+        }
+
+        $invitation->update(['status' => 'rejected']);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Undangan berhasil ditolak.',
+        ]);
+    }
+
+    public function removeSharedBookMember(Request $request, SharedBook $book, User $memberUser): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        if ($book->owner_id !== $user->id && $user->id !== $memberUser->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Hanya pemilik Catat Bersama yang dapat mengeluarkan anggota.',
+            ], 403);
+        }
+
+        if ($memberUser->id === $book->owner_id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Pemilik buku bersama tidak dapat dihapus.',
+            ], 422);
+        }
+
+        SharedBookMember::query()
+            ->where('shared_book_id', $book->id)
+            ->where('user_id', $memberUser->id)
+            ->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Anggota berhasil dikeluarkan dari Catatan Bersama.',
+        ]);
+    }
+
+    /**
+     * Riwayat Transaksi Lengkap Catat Bersama
+     */
+    public function sharedBookTransactions(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        $query = Transaction::query()
+            ->where('shared_book_id', $book->id)
+            ->with(['asset:id,name', 'category:id,name', 'user:id,nama_lengkap,username']);
+
+        if ($request->filled('type') && $request->type !== 'all') {
+            $query->where('type', $request->type);
+        }
+        if ($request->filled('start_date')) {
+            $query->where('date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->where('date', '<=', $request->end_date);
+        }
+        if ($request->filled('q')) {
+            $q = $request->q;
+            $query->where('description', 'like', "%{$q}%");
+        }
+
+        $list = $query->orderByDesc('date')->orderByDesc('created_at')->limit(100)->get()
+            ->map(fn ($t) => [
+                'id'            => $t->id,
+                'type'          => $t->type,
+                'amount'        => (float) $t->amount,
+                'date'          => $t->date,
+                'description'   => $t->description ?? '',
+                'creator_name'  => $t->user?->nama_lengkap ?? $t->user?->username ?? 'Anggota',
+                'category_name' => $t->category?->name ?? 'Tanpa Kategori',
+                'asset_name'    => $t->asset?->name ?? '-',
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $list,
+        ]);
+    }
+
+    /**
+     * Analisis Finansial Catat Bersama
+     */
+    public function sharedBookAnalysis(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        $startDate = $request->query('start_date', now()->startOfMonth()->toDateString());
+        $endDate = $request->query('end_date', now()->endOfMonth()->toDateString());
+
+        $trxQuery = $book->transactions()
+            ->whereBetween('date', [$startDate, $endDate]);
+
+        $income = (float) (clone $trxQuery)->where('type', 'income')->sum('amount');
+        $expense = (float) (clone $trxQuery)->where('type', 'expense')->sum('amount');
+        $net = $income - $expense;
+
+        // Breakdown Kategori Pengeluaran
+        $perKategori = $book->transactions()
+            ->whereBetween('transactions.date', [$startDate, $endDate])
+            ->where('transactions.type', 'expense')
+            ->whereNotNull('transactions.category_id')
+            ->join('categories', 'categories.id', '=', 'transactions.category_id')
+            ->selectRaw('categories.name as name, SUM(transactions.amount) as total')
+            ->groupBy('categories.name')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($c) => [
+                'name'  => $c->name,
+                'total' => (float) $c->total,
+            ]);
+
+        // Total Saldo Buku Kas Bersama
+        $assets = $book->assets()->get();
+        $totalSaldo = (float) $assets->sum('balance');
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'total_saldo'         => $totalSaldo,
+                'income'              => $income,
+                'expense'             => $expense,
+                'net'                 => $net,
+                'start_date'          => $startDate,
+                'end_date'            => $endDate,
+                'expense_by_category' => $perKategori,
             ],
         ]);
     }
@@ -935,23 +1401,43 @@ class MobileApiController extends Controller
             'type'        => ['required', 'in:income,expense'],
             'amount'      => ['required', 'numeric', 'min:1'],
             'asset_id'    => ['required', 'string'],
-            'category_id' => ['required', 'string'],
+            'category_id' => ['nullable', 'string'],
             'date'        => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $asset = Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->firstOrFail();
-        $category = Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->firstOrFail();
+        $asset = $book->assets()->find($validated['asset_id'])
+            ?? Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->first();
 
-        $trx = $this->balanceService->recordTransaction($user, [
+        if (!$asset) {
+            $asset = $book->assets()->first() ?? Asset::query()->where('user_id', $user->id)->first();
+        }
+
+        $categoryId = null;
+        if (!empty($validated['category_id'])) {
+            $cat = $book->categories()->find($validated['category_id'])
+                ?? Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->first();
+            $categoryId = $cat?->id;
+        }
+
+        $trx = Transaction::create([
+            'user_id'        => $user->id,
+            'shared_book_id' => $book->id,
             'type'           => $validated['type'],
             'amount'         => (int) $validated['amount'],
-            'asset_id'       => $asset->id,
-            'category_id'    => $category->id,
+            'asset_id'       => $asset?->id,
+            'category_id'    => $categoryId,
             'date'           => $validated['date'],
             'description'    => $validated['description'] ?? '',
-            'shared_book_id' => $book->id,
         ]);
+
+        if ($asset) {
+            if ($validated['type'] === 'income') {
+                $asset->increment('balance', (int) $validated['amount']);
+            } else {
+                $asset->decrement('balance', (int) $validated['amount']);
+            }
+        }
 
         return response()->json([
             'status'  => 'success',
@@ -967,23 +1453,22 @@ class MobileApiController extends Controller
     {
         $user = $request->user();
         $setting = $user->aiSetting;
-
-        $isConfigured = $setting !== null
-            && $setting->enabled
-            && !empty($setting->model)
-            && (!\App\Models\AiProvider::tryFrom((string) $setting->provider)?->requiresApiKey() || !empty($setting->api_key));
+        $eval = \App\Support\AiStatus::evaluate($setting);
 
         return response()->json([
             'status'        => 'success',
-            'enabled'       => $isConfigured,
+            'enabled'       => $eval['enabled'] && $eval['ready'],
+            'is_configured' => $eval['enabled'],
+            'ready'         => $eval['ready'],
+            'ai_status'     => $eval['status'],
+            'title'         => $eval['title'],
             'provider'      => $setting?->provider ?? 'openai',
-            'model'         => $setting?->model ?? '',
-            'guide_message' => $isConfigured
+            'model'         => $eval['model_label'],
+            'guide_message' => $eval['message'] ?: ($eval['ready']
                 ? 'Asisten AI siap membantu analisis keuangan Anda.'
-                : 'Pengaturan AI belum diaktifkan di web. Silakan atur provider dan model AI di menu Pengaturan AI pada website Money Record.',
+                : 'Pengaturan AI belum diaktifkan di web. Silakan atur provider dan model AI di menu Pengaturan AI pada website Money Record.'),
         ]);
     }
-
     /**
      * Riwayat Percakapan AI
      */
@@ -1213,6 +1698,64 @@ class MobileApiController extends Controller
                 ])->values(),
                 'monthly_trends' => array_values($monthlyTrends),
             ],
+        ]);
+    }
+
+    /**
+     * Mengambil daftar notifikasi terpadu (Undangan Catat Bersama & Pengumuman Admin).
+     */
+    public function notifications(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        // 1. Undangan Catat Bersama yang tertunda
+        $invitations = $user->pendingSharedBookInvitations()
+            ->with(['book.owner', 'inviter'])
+            ->latest()
+            ->get()
+            ->map(function ($inv) {
+                return [
+                    'id'               => $inv->id,
+                    'type'             => 'invitation',
+                    'book_id'          => $inv->shared_book_id,
+                    'book_name'        => $inv->book?->name ?? 'Catat Bersama',
+                    'book_description' => $inv->book?->description ?? '',
+                    'role'             => $inv->role,
+                    'inviter_name'     => $inv->inviter?->nama_lengkap ?? $inv->inviter?->username ?? 'Rekan',
+                    'inviter_username' => $inv->inviter?->username ?? '',
+                    'created_at'       => $inv->created_at?->toIso8601String(),
+                    'created_at_human' => $inv->created_at ? $inv->created_at->diffForHumans() : 'Baru saja',
+                ];
+            })->values();
+
+        // 2. Pengumuman resmi dari Admin yang aktif
+        $announcements = Announcement::query()
+            ->where('is_published', true)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
+            ->latest('starts_at')
+            ->take(15)
+            ->get()
+            ->map(function ($ann) {
+                return [
+                    'id'               => $ann->id,
+                    'type'             => 'announcement',
+                    'title'            => $ann->title,
+                    'body'             => $ann->body,
+                    'created_at'       => $ann->created_at?->toIso8601String(),
+                    'created_at_human' => $ann->created_at ? $ann->created_at->diffForHumans() : 'Baru saja',
+                ];
+            })->values();
+
+        $unreadCount = $invitations->count() + $announcements->count();
+
+        return response()->json([
+            'status'              => 'success',
+            'unread_count'        => $unreadCount,
+            'invitations_count'   => $invitations->count(),
+            'announcements_count' => $announcements->count(),
+            'invitations'         => $invitations,
+            'announcements'       => $announcements,
         ]);
     }
 }

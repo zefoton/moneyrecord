@@ -16,6 +16,50 @@
     </button>
 </div>
 
+@if(isset($pendingInvitations) && $pendingInvitations->isNotEmpty())
+    <div class="card card-pad mb-4" style="border-color: rgba(249, 115, 22, 0.4); background: rgba(249, 115, 22, 0.05);">
+        <div class="flex items-center gap-2 mb-3">
+            <span class="stat-icon stat-icon-sm stat-icon-brand"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i></span>
+            <div>
+                <h2 class="font-semibold text-sm m-0">Undangan Bergabung Catat Bersama</h2>
+                <p class="text-xs text-muted m-0">Pengguna lain mengundang Anda untuk bergabung ke buku kas bersama berikut:</p>
+            </div>
+        </div>
+        <div class="grid-2 gap-3">
+            @foreach($pendingInvitations as $inv)
+                <div class="card card-pad border border-border flex flex-col justify-between" style="background: var(--surface);">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-base text-brand">{{ $inv->book?->name ?? 'Catat Bersama' }}</span>
+                            <span class="badge badge-neutral text-xs">Undangan</span>
+                        </div>
+                        @if($inv->book?->description)
+                            <p class="text-xs text-muted mb-2">{{ $inv->book->description }}</p>
+                        @endif
+                        <p class="text-xs text-muted mb-3">
+                            Diundang oleh <strong class="text-foreground">{{ $inv->inviter?->nama_lengkap ?? $inv->inviter?->username }}</strong> (@<span>{{ $inv->inviter?->username }}</span>)
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <form method="POST" action="{{ route('shared.invitation.accept', $inv->id) }}" class="flex-1 m-0">
+                            @csrf
+                            <button type="submit" class="btn btn-primary btn-sm w-full py-1.5 text-xs justify-center">
+                                <i class="fa-solid fa-check mr-1"></i> Setujui & Gabung
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('shared.invitation.reject', $inv->id) }}" class="flex-1 m-0">
+                            @csrf
+                            <button type="submit" class="btn btn-ghost btn-sm w-full py-1.5 text-xs text-expense justify-center hover:bg-danger/10">
+                                <i class="fa-solid fa-xmark mr-1"></i> Tolak
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
+
 @if ($books->isEmpty())
     <div class="card card-pad">
         <div class="empty">

@@ -111,7 +111,7 @@ class AiSetting extends Model
 
     public function isReady(): bool
     {
-        $provider = AiProvider::tryFrom((string) $this->provider) ?? AiProvider::OpenAi;
+        $provider = AiProvider::tryFrom((string) $this->provider) ?? AiProvider::OpenAI;
 
         return $this->enabled
             && (! $provider->requiresApiKey() || filled($this->api_key))

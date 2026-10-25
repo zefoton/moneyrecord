@@ -94,7 +94,7 @@ class User extends Authenticatable
 
     /**
      * The owner account. It is the only one that may never be deleted,
-     * suspended, or demoted — losing it would lock everyone out of the panel.
+     * suspended, or demoted â€” losing it would lock everyone out of the panel.
      */
     public function isOwner(): bool
     {
@@ -127,7 +127,7 @@ class User extends Authenticatable
         return $this->banned_at !== null;
     }
 
-    /** Suspended or banned — the superset any guard must check. */
+    /** Suspended or banned â€” the superset any guard must check. */
     public function isBlocked(): bool
     {
         return $this->isBanned() || $this->isSuspended();
@@ -167,7 +167,7 @@ class User extends Authenticatable
             return false;
         }
 
-        // No expiry at all — the suspension is indefinite and stays until an
+        // No expiry at all â€” the suspension is indefinite and stays until an
         // admin lifts it.
         if ($this->suspended_until === null) {
             return false;
@@ -260,6 +260,16 @@ class User extends Authenticatable
     public function feedbackReports()
     {
         return $this->hasMany(FeedbackReport::class)->latest('created_at');
+    }
+
+    public function sharedBookInvitations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SharedBookInvitation::class, 'invitee_id');
+    }
+
+    public function pendingSharedBookInvitations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SharedBookInvitation::class, 'invitee_id')->where('status', 'pending');
     }
 
     // ------------------------------------------------------------------ helpers

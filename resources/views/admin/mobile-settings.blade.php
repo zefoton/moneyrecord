@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Aplikasi Mobile')
-@section('page-title', 'Pengaturan Aplikasi Mobile')
+@section('page-title', 'Pengaturan Aplikasi Mobile Android')
 
 @section('content')
     {{-- Status Strip KPI --}}
@@ -13,15 +13,15 @@
         </div>
 
         <div class="stat stat-info">
-            <div class="stat-label">Ukuran Berkas</div>
+            <div class="stat-label">Ukuran Berkas Rilis</div>
             <p class="stat-value">{{ $config['apk_size'] }}</p>
-            <p class="stat-meta">{{ $config['apk_uploaded_at'] ? \Illuminate\Support\Carbon::parse($config['apk_uploaded_at'])->isoFormat('DD MMM YYYY, HH:mm') : 'Bawaan Sistem' }}</p>
+            <p class="stat-meta">{{ $config['apk_uploaded_at'] ? \Illuminate\Support\Carbon::parse($config['apk_uploaded_at'])->translatedFormat('d M Y, H:i') : 'Bawaan Sistem' }}</p>
         </div>
 
         <div class="stat {{ $config['enable_playstore'] ? 'stat-income' : 'stat-neutral' }}">
             <div class="stat-label">Google Play Store</div>
             <p class="stat-value">{{ $config['enable_playstore'] ? 'AKTIF' : 'Nonaktif' }}</p>
-            <p class="stat-meta">{{ $config['enable_playstore'] ? 'Tautan tampil di halaman download' : 'Hanya download APK langsung' }}</p>
+            <p class="stat-meta">{{ $config['enable_playstore'] ? 'Tautan tampil di portal' : 'Download APK langsung' }}</p>
         </div>
 
         <div class="stat {{ $config['force_update'] ? 'stat-warning' : 'stat-neutral' }}">
@@ -38,135 +38,282 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.mobile.update') }}" method="POST" enctype="multipart/form-data">
-        @csrf
-        @method('PUT')
+    @if (session('error'))
+        <div class="alert alert-danger mb-4" role="alert" style="background:#451a1a;border:1px solid #ef4444;color:#fca5a5;padding:12px;border-radius:8px;">
+            <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
+            <div>{{ session('error') }}</div>
+        </div>
+    @endif
 
-        <div class="grid-2 items-start mb-4">
-            {{-- Kartu Kiri: Endpoint API & Versi Aplikasi --}}
-            <div class="card">
-                <div class="card-head">
-                    <h2 class="font-semibold"><i class="fa-solid fa-server" aria-hidden="true"></i> Jalur API &amp; Kontrol Versi</h2>
+    @if ($errors->any())
+        <div class="alert alert-danger mb-4" role="alert" style="background:#451a1a;border:1px solid #ef4444;color:#fca5a5;padding:12px;border-radius:8px;">
+            <div style="font-weight:600;margin-bottom:4px;">Gagal memproses permintaan:</div>
+            <ul style="margin:0;padding-left:20px;font-size:12px;">
+                @foreach ($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div class="grid-2 items-start mb-4">
+        {{-- Kartu Kiri: Form Pengaturan Utama --}}
+        <form action="{{ route('admin.mobile.update') }}" method="POST" class="card">
+            @csrf
+            @method('PUT')
+            <div class="card-head">
+                <h2 class="font-semibold"><i class="fa-solid fa-sliders text-accent mr-2" aria-hidden="true"></i> Konfigurasi Aplikasi &amp; Kebijakan Update</h2>
+            </div>
+            <div class="card-body">
+                <div class="field">
+                    <label class="label" for="api_version">Versi API Mobile <span class="req">*</span></label>
+                    <input type="text" id="api_version" name="api_version" class="input" required
+                           value="{{ old('api_version', $config['api_version'] ?? 'v1') }}"
+                           placeholder="v1">
+                    <p class="field-hint">Versi API aktif (misal <code>v1</code> atau <code>v2</code>). Endpoint discovery <code>/api/mobile</code> otomatis menyelaraskan rute mobile.</p>
+                    @error('api_version')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
                 </div>
-                <div class="card-body">
-                    <div class="field">
-                        <label class="label" for="api_base_url">Base URL API Mobile <span class="req">*</span></label>
-                        <input type="url" id="api_base_url" name="api_base_url" class="input" required
-                               value="{{ old('api_base_url', $config['api_base_url']) }}"
-                               placeholder="http://127.0.0.1:9797/api/mobile-v1">
-                        <p class="field-hint">Alamat root endpoint yang dihubungi oleh aplikasi mobile untuk sinkronisasi.</p>
-                        @error('api_base_url')
-                            <p class="field-error">{{ $message }}</p>
-                        @enderror
-                    </div>
 
-                    <div class="field">
-                        <label class="label" for="api_path">Path Prefix API <span class="req">*</span></label>
-                        <input type="text" id="api_path" name="api_path" class="input" required
-                               value="{{ old('api_path', $config['api_path']) }}"
-                               placeholder="/api/mobile-v1">
-                        @error('api_path')
-                            <p class="field-error">{{ $message }}</p>
-                        @enderror
-                    </div>
+                <div class="field">
+                    <label class="label" for="api_path">Path Prefix API <span class="req">*</span></label>
+                    <input type="text" id="api_path" name="api_path" class="input" required
+                           value="{{ old('api_path', $config['api_path']) }}"
+                           placeholder="/api/mobile/v1">
+                    <p class="field-hint">Path rute endpoint API yang disediakan server (misal <code>/api/mobile/v1</code>).</p>
+                    @error('api_path')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
 
+                <div class="grid-2 gap-3">
                     <div class="field">
-                        <label class="label" for="min_version">Versi Minimum Aplikasi (SemVer) <span class="req">*</span></label>
+                        <label class="label" for="min_version">Versi Minimum Aplikasi <span class="req">*</span></label>
                         <input type="text" id="min_version" name="min_version" class="input" required
                                value="{{ old('min_version', $config['min_version']) }}"
                                placeholder="1.3.0">
-                        <p class="field-hint">Format <code>MAJOR.MINOR.PATCH</code> (contoh: <code>1.3.0</code>).</p>
+                        <p class="field-hint">Batas minimum (SemVer) sebelum wajib update.</p>
                         @error('min_version')
                             <p class="field-error">{{ $message }}</p>
                         @enderror
                     </div>
 
-                    <div class="field mb-0">
-                        <label class="check-line" for="force_update">
-                            <input type="checkbox" id="force_update" name="force_update" value="1"
-                                   @checked(old('force_update', $config['force_update']))>
-                            <span>Aktifkan Pembaruan Wajib (Force Update)</span>
-                        </label>
-                        <p class="field-hint">Pengguna dengan versi aplikasi di bawah versi minimum wajib memperbarui aplikasi sebelum dapat mengakses data.</p>
-                    </div>
-
-                    <div class="field mt-3">
-                        <label class="label" for="update_message">Pesan Peringatan Update</label>
-                        <textarea id="update_message" name="update_message" class="input textarea" rows="3" required
-                                  placeholder="Versi aplikasi Anda sudah usang. Silakan perbarui aplikasi untuk melanjutkan.">{{ old('update_message', $config['update_message']) }}</textarea>
-                        @error('update_message')
+                    <div class="field">
+                        <label class="label" for="apk_version">Versi Rilis Publik <span class="req">*</span></label>
+                        <input type="text" id="apk_version" name="apk_version" class="input" required
+                               value="{{ old('apk_version', $config['apk_version']) }}"
+                               placeholder="1.3.0">
+                        <p class="field-hint">Versi aktif yang ditawarkan untuk diunduh.</p>
+                        @error('apk_version')
                             <p class="field-error">{{ $message }}</p>
                         @enderror
                     </div>
                 </div>
-            </div>
 
-            {{-- Kartu Kanan: Integrasi Google Play Store & Unggah Berkas APK --}}
-            <div>
-                {{-- Play Store Card --}}
-                <div class="card mb-4">
-                    <div class="card-head">
-                        <h2 class="font-semibold"><i class="fa-brands fa-google-play" aria-hidden="true"></i> Google Play Store</h2>
-                    </div>
-                    <div class="card-body">
-                        <label class="check-line" for="toggle-playstore">
-                            <input type="checkbox" id="toggle-playstore" name="enable_playstore" value="1"
-                                   @checked(old('enable_playstore', $config['enable_playstore']))>
-                            <span>Tampilkan Tombol Google Play Store di Web</span>
-                        </label>
-                        <p class="field-hint">Aktifkan hanya jika aplikasi sudah lolos peninjauan dan tayang di Google Play Store.</p>
+                <div class="field">
+                    <label class="label" for="apk_size">Ukuran Berkas APK (Dinamis) <span class="req">*</span></label>
+                    <input type="text" id="apk_size" name="apk_size" class="input" required
+                           value="{{ old('apk_size', $config['apk_size']) }}"
+                           placeholder="2.68 MB">
+                    <p class="field-hint">Label ukuran berkas APK yang tampil ke publik (dapat disesuaikan secara bebas/dinamis).</p>
+                    @error('apk_size')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                        <div id="playstore-url-box" class="field mt-3 {{ old('enable_playstore', $config['enable_playstore']) ? '' : 'hidden' }}">
-                            <label class="label" for="playstore-url-input">URL Tautan Google Play Store</label>
-                            <input type="url" id="playstore-url-input" name="playstore_url" class="input"
-                                   value="{{ old('playstore_url', $config['playstore_url']) }}"
-                                   placeholder="https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile">
-                            <p class="field-hint">Tautan ini akan langsung membuka halaman aplikasi di Google Play Store.</p>
-                            @error('playstore_url')
-                                <p class="field-error">{{ $message }}</p>
-                            @enderror
-                        </div>
+                <div class="field mb-0">
+                    <label class="check-line" for="force_update">
+                        <input type="checkbox" id="force_update" name="force_update" value="1"
+                               @checked(old('force_update', $config['force_update']))>
+                        <span>Aktifkan Pembaruan Wajib (Force Update)</span>
+                    </label>
+                    <p class="field-hint">Pengguna dengan versi di bawah versi minimum tidak dapat melanjutkan sebelum memperbarui aplikasi.</p>
+                </div>
+
+                <div class="field mt-3">
+                    <label class="label" for="update_message">Pesan Peringatan Update</label>
+                    <textarea id="update_message" name="update_message" class="input textarea" rows="2" required
+                              placeholder="Tersedia pembaruan penting. Silakan perbarui aplikasi Anda.">{{ old('update_message', $config['update_message']) }}</textarea>
+                    @error('update_message')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="field mt-3">
+                    <label class="check-line" for="toggle-playstore">
+                        <input type="checkbox" id="toggle-playstore" name="enable_playstore" value="1"
+                               @checked(old('enable_playstore', $config['enable_playstore']))>
+                        <span>Tampilkan Google Play Store</span>
+                    </label>
+
+                    <div id="playstore-url-box" class="mt-2 {{ old('enable_playstore', $config['enable_playstore']) ? '' : 'hidden' }}">
+                        <input type="url" id="playstore-url-input" name="playstore_url" class="input"
+                               value="{{ old('playstore_url', $config['playstore_url']) }}"
+                               placeholder="https://play.google.com/store/apps/details?id=com.bezn.moneyrecord.mr_mobile">
+                        <p class="field-hint">Tautan resmi Google Play Store.</p>
                     </div>
                 </div>
 
-                {{-- Upload APK Card --}}
-                <div class="card">
-                    <div class="card-head">
-                        <h2 class="font-semibold"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Berkas Rilis APK Android</h2>
-                    </div>
-                    <div class="card-body">
-                        <div class="p-3 mb-3 border rounded flex items-center justify-between" style="background: var(--surface-elev, #1a1a22); border-color: var(--border);">
-                            <div>
-                                <div class="font-semibold text-sm">{{ $config['apk_filename'] }}</div>
-                                <div class="text-xs text-muted mt-1">
-                                    Ukuran: <strong style="color:var(--text)">{{ $config['apk_size'] }}</strong> &middot;
-                                    Status: <span class="badge badge-success">Siap Diunduh</span>
-                                </div>
-                            </div>
-                            <a href="{{ route('download.apk') }}" class="btn btn-secondary btn-sm">
-                                <i class="fa-solid fa-download"></i> Tes Unduh
-                            </a>
-                        </div>
+                <div class="pt-3 border-t mt-4 flex justify-end">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-floppy-disk mr-1" aria-hidden="true"></i> Simpan Pengaturan Aplikasi
+                    </button>
+                </div>
+            </div>
+        </form>
 
+        {{-- Kartu Kanan: Unggah Berkas APK Baru (Terpisah) --}}
+        <div>
+            <div class="card mb-4">
+                <div class="card-head">
+                    <h2 class="font-semibold"><i class="fa-solid fa-cloud-arrow-up text-accent mr-2" aria-hidden="true"></i> Unggah Berkas APK Baru</h2>
+                </div>
+                <div class="card-body">
+                    {{-- Status APK Aktif Saat Ini --}}
+                    <div class="p-3 mb-4 rounded flex items-center justify-between" style="background: var(--surface-elev, #161922); border: 1px solid var(--border);">
+                        <div>
+                            <div class="text-xs text-muted">APK Rilis Aktif Saat Ini:</div>
+                            <div class="font-semibold text-sm mt-0.5 text-accent flex items-center gap-1.5">
+                                <i class="fa-solid fa-cube"></i> {{ $config['apk_filename'] }}
+                            </div>
+                            <div class="text-xs text-muted mt-1">
+                                Versi: <span class="badge badge-subtle">v{{ $config['apk_version'] }}</span> &middot;
+                                Ukuran: <strong>{{ $config['apk_size'] }}</strong>
+                            </div>
+                        </div>
+                        <a href="{{ route('download.apk') }}" class="btn btn-secondary btn-sm" target="_blank">
+                            <i class="fa-solid fa-download mr-1"></i> Unduh APK Aktif
+                        </a>
+                    </div>
+
+                    <form action="{{ route('admin.mobile.upload-apk') }}" method="POST" enctype="multipart/form-data">
+                        @csrf
                         <div class="field">
-                            <label class="label" for="apk_file">Unggah Berkas APK Rilis Baru (.apk)</label>
-                            <input type="file" id="apk_file" name="apk_file" accept=".apk" class="input">
-                            <p class="field-hint">Pilih berkas <code>.apk</code> hasil rilis Flutter. Berkas otomatis diformat dan disajikan di halaman publik <code>/download</code>.</p>
+                            <label class="label" for="apk_file">Pilih Berkas APK (.apk) <span class="req">*</span></label>
+                            <input type="file" id="apk_file" name="apk_file" accept=".apk" class="input" required>
+                            <p class="field-hint">Pilih berkas instalasi biner <code>.apk</code> rilis Android (maksimal 250MB).</p>
                             @error('apk_file')
                                 <p class="field-error">{{ $message }}</p>
                             @enderror
                         </div>
-                    </div>
+
+                        <div class="grid-2 gap-3">
+                            <div class="field">
+                                <label class="label" for="release_version">Versi Rilis (Opsional)</label>
+                                <input type="text" id="release_version" name="release_version" class="input"
+                                       placeholder="Contoh: 1.3.0">
+                                <p class="field-hint">Jika kosong, diambil dari nama berkas.</p>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="release_size">Label Ukuran (Opsional)</label>
+                                <input type="text" id="release_size" name="release_size" class="input"
+                                       placeholder="Contoh: 2.68 MB">
+                                <p class="field-hint">Jika kosong, dihitung otomatis.</p>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 flex justify-end">
+                            <button type="submit" class="btn btn-brand" style="background:#10b981;color:#fff;font-weight:600;">
+                                <i class="fa-solid fa-upload mr-1"></i> Unggah Berkas APK
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
+    </div>
 
-        <div class="modal-foot">
-            <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Simpan Pengaturan &amp; Unggah APK
-            </button>
+    {{-- Kartu Riwayat Versi Aplikasi yang Pernah Diunggah --}}
+    <div class="card mb-4">
+        <div class="card-head flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-list-check text-accent" aria-hidden="true"></i>
+                <h2 class="font-semibold">Daftar Versi Rilis APK Tersimpan</h2>
+            </div>
+            <span class="badge badge-subtle text-xs">Total: {{ $releases->count() }} Berkas</span>
         </div>
-    </form>
+        <div class="card-body">
+            <p class="sys-subhead text-muted mb-3">
+                Seluruh berkas APK yang pernah diunggah ke server. Anda dapat mengaktifkan kembali versi sebelumnya, mengunduh file biner, atau menghapus arsip yang tidak digunakan.
+            </p>
+
+            @if ($releases->isNotEmpty())
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Nama Berkas</th>
+                                <th>Versi</th>
+                                <th>Ukuran Berkas</th>
+                                <th>Waktu Unggah</th>
+                                <th>Status Rilis</th>
+                                <th class="text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($releases as $rel)
+                                <tr>
+                                    <td>
+                                        <div class="font-semibold text-sm">{{ $rel->filename }}</div>
+                                        <div class="text-xs text-muted">{{ $rel->original_name }}</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-subtle font-mono">v{{ $rel->version }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="text-xs font-semibold">{{ $rel->size }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="text-xs">{{ $rel->created_at->translatedFormat('d M Y, H:i') }}</div>
+                                        <div class="text-xs text-muted">{{ $rel->created_at->diffForHumans() }}</div>
+                                    </td>
+                                    <td>
+                                        @if ($rel->is_active)
+                                            <span class="badge badge-success">
+                                                <i class="fa-solid fa-circle-check mr-1"></i> Aktif Digunakan
+                                            </span>
+                                        @else
+                                            <span class="badge badge-muted">Arsip</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="flex items-center justify-end gap-2">
+                                            @if (! $rel->is_active)
+                                                <form action="{{ route('admin.mobile.apk.activate', $rel) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-secondary btn-sm" title="Gunakan versi ini sebagai rilis publik">
+                                                        <i class="fa-solid fa-check mr-1"></i> Gunakan Versi Ini
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            <a href="{{ route('admin.mobile.apk.download', $rel) }}" class="btn btn-secondary btn-sm" title="Unduh Berkas APK">
+                                                <i class="fa-solid fa-download"></i>
+                                            </a>
+
+                                            @if (! $rel->is_active)
+                                                <form action="{{ route('admin.mobile.apk.destroy', $rel) }}" method="POST" class="inline"
+                                                      onsubmit="return confirm('Apakah Anda yakin ingin menghapus berkas APK ini dari arsip?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-danger btn-sm" title="Hapus berkas ini">
+                                                        <i class="fa-solid fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="text-muted sys-subhead">Belum ada berkas APK yang diunggah.</p>
+            @endif
+        </div>
+    </div>
 @endsection
 
 @push('scripts')

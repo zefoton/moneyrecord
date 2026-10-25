@@ -21,6 +21,17 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Handle preflight OPTIONS for mobile API
+        if ($request->is('api/*') || $request->is('api') || $request->is('api/mobile*')) {
+            if ($request->isMethod('OPTIONS')) {
+                return response('', 204)->withHeaders([
+                    'Access-Control-Allow-Origin' => '*',
+                    'Access-Control-Allow-Methods' => 'GET, POST, PUT, DELETE, OPTIONS, HEAD',
+                    'Access-Control-Allow-Headers' => 'Authorization, Content-Type, Accept, X-Requested-With, Origin',
+                    'Access-Control-Max-Age' => '86400',
+                ]);
+            }
+        }
         $nonce = base64_encode(random_bytes(16));
 
         // Registered BEFORE $next() runs so Blade views rendered downstream
@@ -71,6 +82,12 @@ class SecurityHeaders
         // Financial data must never sit in a shared or browser cache.
         $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
         $response->headers->set('Pragma', 'no-cache');
+
+        if ($request->is('api/*') || $request->is('api') || $request->is('api/mobile*')) {
+            $response->headers->set('Access-Control-Allow-Origin', '*');
+            $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, HEAD');
+            $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin');
+        }
 
         return $response;
     }

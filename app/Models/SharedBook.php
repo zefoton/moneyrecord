@@ -67,4 +67,19 @@ class SharedBook extends Model
         $userId = $user instanceof User ? $user->id : $user;
         return $this->owner_id === $userId || $this->members()->where('users.id', $userId)->exists();
     }
+
+    public function isMember(User|string $user): bool
+    {
+        return $this->hasMember($user);
+    }
+
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(SharedBookInvitation::class, 'shared_book_id');
+    }
+
+    public function pendingInvitations(): HasMany
+    {
+        return $this->hasMany(SharedBookInvitation::class, 'shared_book_id')->where('status', 'pending');
+    }
 }

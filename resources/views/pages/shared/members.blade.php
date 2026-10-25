@@ -117,6 +117,53 @@
     </div>
 </div>
 
+{{-- Undangan Menunggu Persetujuan --}}
+@if (isset($pendingInvitations) && $pendingInvitations->isNotEmpty())
+    <div class="card mb-4" style="border-color: rgba(249, 115, 22, 0.3);">
+        <div class="card-head">
+            <h2 class="font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-brand" aria-hidden="true"></i>
+                Undangan Menunggu Persetujuan ({{ $pendingInvitations->count() }})
+            </h2>
+        </div>
+        <div class="card-body">
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Pengguna Diundang</th>
+                            <th>Username</th>
+                            <th>Status</th>
+                            <th>Waktu Kirim</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($pendingInvitations as $inv)
+                            <tr>
+                                <td>
+                                    <div class="font-semibold">{{ $inv->invitee?->nama_lengkap ?? $inv->invitee?->username ?? 'Pengguna' }}</div>
+                                    <div class="text-xs text-muted">{{ $inv->invitee?->email }}</div>
+                                </td>
+                                <td>
+                                    <code>@<span>{{ $inv->invitee?->username }}</span></code>
+                                </td>
+                                <td>
+                                    <span class="badge badge-warning text-xs">
+                                        <i class="fa-solid fa-hourglass-half mr-1"></i> Menunggu Konfirmasi
+                                    </span>
+                                </td>
+                                <td class="text-xs text-muted">
+                                    {{ \App\Support\Tanggal::pendek($inv->created_at ?? now()) }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+@endif
+
 @endsection
 
 @push('scripts')
