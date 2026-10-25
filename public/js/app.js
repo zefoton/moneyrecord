@@ -345,10 +345,10 @@
             }
             const toggle = e.target.closest('[data-theme-toggle]');
             if (!toggle) return;
-            const current = document.documentElement.dataset.theme || 'dark';
+            const current = document.documentElement.dataset.theme || 'light';
             applyTheme(current === 'dark' ? 'light' : 'dark');
         });
-        applyTheme(document.documentElement.dataset.theme || 'dark');
+        const savedTheme = (() => { try { return localStorage.getItem('mr-theme'); } catch (_) { return null; } })(); applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
     }
 
     // ----------------------------------------------------------- user menu
@@ -529,3 +529,4 @@
         }
     });
 })();
+

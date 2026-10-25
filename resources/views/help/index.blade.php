@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -103,3 +103,4 @@ document.addEventListener('DOMContentLoaded', function () {
 <script src="{{ App\Support\AssetUrl::of('js/app.js') }}" defer></script>
 </body>
 </html>
+
