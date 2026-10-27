@@ -69,6 +69,7 @@ class MobileApiController extends Controller
             'email'                   => $validated['email'],
             'password'                => Hash::make($validated['password']),
             'role'                    => 'user',
+            'email_verified_at'       => now(),
             'onboarding_completed_at' => now(), // Selesai setup default
         ]);
 
@@ -880,12 +881,13 @@ class MobileApiController extends Controller
             'notes'    => ['nullable', 'string', 'max:255'],
         ]);
 
-        $payment = $this->debtService->recordPayment($debt, [
-            'amount'   => (float) $validated['amount'],
-            'asset_id' => $validated['asset_id'],
-            'date'     => $validated['date'],
-            'notes'    => $validated['notes'] ?? '',
-        ]);
+        $payment = $this->debtService->recordPayment(
+            $debt,
+            (float) $validated['amount'],
+            (string) $validated['date'],
+            $validated['asset_id'] ?? null,
+            $validated['notes'] ?? null
+        );
 
         return response()->json([
             'status'  => 'success',

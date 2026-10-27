@@ -246,11 +246,12 @@ class AuthController extends Controller
 
         $user = DB::transaction(function () use ($payload) {
             $user = User::create([
-                'nama_lengkap' => $payload['nama_lengkap'],
-                'username'     => $payload['username'],
-                'email'        => $payload['email'],
-                'no_tlpn'      => $payload['no_tlpn'] ?? null,
-                'password'     => $payload['password'],
+                'nama_lengkap'      => $payload['nama_lengkap'],
+                'username'          => $payload['username'],
+                'email'             => $payload['email'],
+                'no_tlpn'           => $payload['no_tlpn'] ?? null,
+                'password'          => $payload['password'],
+                'email_verified_at' => now(),
             ]);
 
             $this->seedDefaults($user);
