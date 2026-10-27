@@ -1843,24 +1843,42 @@ class MobileApiController extends Controller
                 'monthly_expense_trends' => $monthlyExpenseTrends,
                 'monthly_trends'         => array_values($monthlyTrends),
                 'daily_trends'           => array_values($dailyTrends),
-                'expense_by_category'    => collect($perKategoriExpense)->map(fn ($k) => [
-                    'category_id' => $k['id'] ?? '',
-                    'name'        => $k['nama'] ?? 'Lainnya',
-                    'icon'        => $k['icon'] ?? 'tag',
-                    'color'       => $k['warna'] ?? '#f97316',
-                    'amount'      => (float) ($k['total'] ?? 0),
-                    'percentage'  => (float) ($k['persen'] ?? 0),
-                    'count'       => (int) ($k['jumlah'] ?? 0),
-                ])->values(),
-                'income_by_category' => collect($perKategoriIncome)->map(fn ($k) => [
-                    'category_id' => $k['id'] ?? '',
-                    'name'        => $k['nama'] ?? 'Lainnya',
-                    'icon'        => $k['icon'] ?? 'tag',
-                    'color'       => $k['warna'] ?? '#10b981',
-                    'amount'      => (float) ($k['total'] ?? 0),
-                    'percentage'  => (float) ($k['persen'] ?? 0),
-                    'count'       => (int) ($k['jumlah'] ?? 0),
-                ])->values(),
+                'expense_by_category'    => collect($perKategoriExpense)->map(function ($k) use ($ringkasan) {
+                    $catId = $k->id ?? ($k['id'] ?? '');
+                    $name = $k->name ?? ($k['name'] ?? ($k['nama'] ?? 'Lainnya'));
+                    $icon = $k->icon ?? ($k['icon'] ?? 'tag');
+                    $color = $k->color ?? ($k['color'] ?? ($k['warna'] ?? '#f97316'));
+                    $amount = (float) ($k->total ?? ($k['total'] ?? 0));
+                    $pct = $ringkasan['expense'] > 0 ? round(($amount / $ringkasan['expense']) * 100, 1) : 0.0;
+                    $count = (int) ($k->count ?? ($k['count'] ?? ($k['jumlah'] ?? 0)));
+                    return [
+                        'category_id' => (string) $catId,
+                        'name'        => (string) $name,
+                        'icon'        => (string) $icon,
+                        'color'       => (string) $color,
+                        'amount'      => $amount,
+                        'percentage'  => $pct,
+                        'count'       => $count,
+                    ];
+                })->values(),
+                'income_by_category' => collect($perKategoriIncome)->map(function ($k) use ($ringkasan) {
+                    $catId = $k->id ?? ($k['id'] ?? '');
+                    $name = $k->name ?? ($k['name'] ?? ($k['nama'] ?? 'Lainnya'));
+                    $icon = $k->icon ?? ($k['icon'] ?? 'tag');
+                    $color = $k->color ?? ($k['color'] ?? ($k['warna'] ?? '#10b981'));
+                    $amount = (float) ($k->total ?? ($k['total'] ?? 0));
+                    $pct = $ringkasan['income'] > 0 ? round(($amount / $ringkasan['income']) * 100, 1) : 0.0;
+                    $count = (int) ($k->count ?? ($k['count'] ?? ($k['jumlah'] ?? 0)));
+                    return [
+                        'category_id' => (string) $catId,
+                        'name'        => (string) $name,
+                        'icon'        => (string) $icon,
+                        'color'       => (string) $color,
+                        'amount'      => $amount,
+                        'percentage'  => $pct,
+                        'count'       => $count,
+                    ];
+                })->values(),
                 'assets_distribution' => $assetsDistribution,
                 'expense_by_asset'    => $expenseByAsset,
                 'income_by_asset'     => $incomeByAsset,
