@@ -135,6 +135,8 @@ class AuthController extends Controller
         // updates only the account's last_touch. First touch survives forever.
         $attribution->touch($user, Utm::fromRequest($request));
 
+        $request->session()->flash('just_logged_in', true);
+
         return redirect()->intended(route('dashboard'));
     }
 

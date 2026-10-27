@@ -6,7 +6,17 @@
 
 @section('content')
 
-@include('partials.announcement-banner')
+@if (session('just_logged_in'))
+    <div class="alert alert-info flex items-center justify-between gap-3 mb-4" role="status">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-brand" aria-hidden="true"></i>
+            <span>Selamat datang kembali, <strong>{{ auth()->user()->nama_lengkap ?: auth()->user()->username }}</strong>! Anda berhasil masuk ke Money Record.</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="this.closest('.alert').remove()" aria-label="Tutup">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    </div>
+@endif
 
 {{-- ---------- Date Range Filter & Asset Picker Toolbar ---------- --}}
 <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
