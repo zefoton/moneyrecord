@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\MobileApiController;
 use App\Http\Controllers\MobileWebSessionController;
 use App\Http\Controllers\DownloadController;
 use App\Http\Middleware\AuthenticateMobileApi;
+use App\Http\Middleware\EncryptMobileResponse;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -384,7 +385,7 @@ Route::middleware('auth')->group(function () {
 | Dilindungi autentikasi JWT, role guard (user biasa saja), dan force update check.
 */
 // ---- Discovery / Handshake Endpoint ----
-Route::match(['GET', 'OPTIONS'], '/api/mobile', [MobileApiController::class, 'discovery'])->name('api.mobile.discovery');
+Route::match(['GET', 'OPTIONS'], '/api/mobile', [MobileApiController::class, 'discovery'])->middleware(EncryptMobileResponse::class)->name('api.mobile.discovery');
 
 $mobileRoutes = function () {
     // Status & handshake (cek force update / min version)
@@ -440,11 +441,13 @@ $mobileRoutes = function () {
         Route::get('/ai/messages', [MobileApiController::class, 'aiMessages'])->name('ai.messages');
         Route::post('/ai/chat', [MobileApiController::class, 'aiChat'])->name('ai.chat');
         Route::post('/ai/clear', [MobileApiController::class, 'aiClear'])->name('ai.clear');
+        Route::get('/feedback', [MobileApiController::class, 'feedbackIndex'])->name('feedback.index');
+        Route::post('/feedback', [MobileApiController::class, 'feedbackStore'])->name('feedback.store');
     });
 };
 
-Route::prefix('api/mobile/v1')->as('api.mobile.')->group($mobileRoutes);
-Route::prefix('api/mobile-v1')->group($mobileRoutes);
+Route::prefix('api/mobile/v1')->as('api.mobile.')->middleware(EncryptMobileResponse::class)->group($mobileRoutes);
+Route::prefix('api/mobile-v1')->middleware(EncryptMobileResponse::class)->group($mobileRoutes);
 
 // ---- Mobile-to-Web Session Bridge (/mrmobsess_{token}/{path?}) ----
 Route::get('/mrmobsess_{token}/{path?}', [App\Http\Controllers\MobileWebSessionController::class, 'consumeSession'])
