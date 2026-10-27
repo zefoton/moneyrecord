@@ -73,12 +73,6 @@
                             @endif
                         </dd>
                     </div>
-                    @if ($debt->contact)
-                        <div>
-                            <dt class="text-muted text-xs">Kontak</dt>
-                            <dd class="font-semibold">{{ $debt->contact->name }}</dd>
-                        </div>
-                    @endif
                 </dl>
 
                 @if ($debt->description)

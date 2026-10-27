@@ -806,11 +806,13 @@ class MobileApiController extends Controller
                 'paid_amount'  => (float) $d->paid_amount,
                 'remaining'    => (float) max(0, $d->amount - $d->paid_amount),
                 'status'       => $d->status,
+                'date'         => $d->date ? $d->date->toDateString() : null,
                 'due_date'     => $d->due_date ? $d->due_date->toDateString() : null,
                 'is_overdue'   => $d->isOverdue(),
-                'contact_name' => $d->contact?->name ?? 'Tanpa Kontak',
+                'party_name'   => $d->name,
+                'contact_name' => $d->contact?->name ?? $d->name,
                 'asset_name'   => $d->asset?->name ?? '-',
-                'notes'        => $d->notes ?? '',
+                'notes'        => $d->description ?? ($d->notes ?? ''),
             ]);
 
         $outstanding = Debt::query()->ownedBy($user->id)->outstanding();
@@ -838,28 +840,20 @@ class MobileApiController extends Controller
             'name'         => ['required', 'string', 'max:100'],
             'amount'       => ['required', 'numeric', 'min:1'],
             'asset_id'     => ['required', 'string'],
-            'contact_name' => ['nullable', 'string', 'max:100'],
+            'date'         => ['required', 'date'],
             'due_date'     => ['nullable', 'date'],
             'notes'        => ['nullable', 'string', 'max:500'],
+            'description'  => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $contactId = null;
-        if (!empty($validated['contact_name'])) {
-            $contact = Contact::firstOrCreate([
-                'user_id' => $user->id,
-                'name'    => trim($validated['contact_name']),
-            ]);
-            $contactId = $contact->id;
-        }
-
         $debt = $this->debtService->create($user, [
-            'type'       => $validated['type'],
-            'name'       => $validated['name'],
-            'amount'     => (float) $validated['amount'],
-            'asset_id'   => $validated['asset_id'],
-            'contact_id' => $contactId,
-            'due_date'   => $validated['due_date'] ?? null,
-            'notes'      => $validated['notes'] ?? '',
+            'type'        => $validated['type'],
+            'name'        => $validated['name'],
+            'amount'      => (float) $validated['amount'],
+            'asset_id'    => $validated['asset_id'],
+            'date'        => $validated['date'],
+            'due_date'    => $validated['due_date'] ?? null,
+            'description' => $validated['description'] ?? ($validated['notes'] ?? ''),
         ]);
 
         return response()->json([
