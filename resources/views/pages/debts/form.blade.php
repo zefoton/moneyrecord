@@ -88,18 +88,6 @@
                     </div>
 
                     <div class="field m-0 col-full">
-                        <label class="label" for="contact_id">Kontak <span class="text-muted">(opsional)</span></label>
-                        <select id="contact_id" name="contact_id" class="select">
-                            <option value="">— Tanpa kontak —</option>
-                            @foreach ($kontak as $c)
-                                <option value="{{ $c->id }}" @selected(old('contact_id', $debt?->contact_id) === $c->id)>
-                                    {{ $c->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="field m-0 col-full">
                         <label class="label" for="description">Keterangan</label>
                         <textarea id="description" name="description" class="textarea" rows="3" maxlength="1000"
                                   placeholder="Contoh: Pinjam buat modal usaha, tempo akhir bulan">{{ old('description', $debt?->description) }}</textarea>
