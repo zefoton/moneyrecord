@@ -245,6 +245,12 @@
                 return;
             }
 
+            const alertDismiss = e.target.closest('[data-dismiss="alert"]');
+            if (alertDismiss) {
+                alertDismiss.closest('.alert')?.remove();
+                return;
+            }
+
             // Click on the dimmed area closes the dialog.
             if (e.target.classList.contains('modal-backdrop')) {
                 App.closeModal(e.target);

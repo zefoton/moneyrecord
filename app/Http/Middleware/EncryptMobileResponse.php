@@ -32,6 +32,11 @@ class EncryptMobileResponse
             ]);
         }
 
+        // Keep plaintext during testing environment unless explicitly requested to test encryption
+        if (app()->environment('testing') && ! $request->hasHeader('X-Force-Encryption')) {
+            return $response;
+        }
+
         // Only encrypt JSON responses
         if ($response instanceof JsonResponse) {
             $data = $response->getData(true);

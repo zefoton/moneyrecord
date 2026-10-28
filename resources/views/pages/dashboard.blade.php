@@ -12,7 +12,7 @@
             <i class="fa-solid fa-circle-check text-brand" aria-hidden="true"></i>
             <span>Selamat datang kembali, <strong>{{ auth()->user()->nama_lengkap ?: auth()->user()->username }}</strong>! Anda berhasil masuk ke Money Record.</span>
         </div>
-        <button type="button" class="btn btn-sm btn-ghost" onclick="this.closest('.alert').remove()" aria-label="Tutup">
+        <button type="button" class="btn btn-sm btn-ghost" data-dismiss="alert" aria-label="Tutup">
             <i class="fa-solid fa-xmark"></i>
         </button>
     </div>
