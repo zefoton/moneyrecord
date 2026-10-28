@@ -6,6 +6,8 @@
 
 @section('content')
 
+@include('partials.announcement-banner')
+
 @if (session('just_logged_in'))
     <div class="alert alert-info flex items-center justify-between gap-3 mb-4" role="status">
         <div class="flex items-center gap-2">

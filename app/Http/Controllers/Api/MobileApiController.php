@@ -477,6 +477,27 @@ class MobileApiController extends Controller
         $asset = Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->firstOrFail();
         $category = Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->firstOrFail();
 
+        // Pencegahan duplikasi transaksi offline / retry
+        if ($request->filled('client_id')) {
+            $existing = Transaction::query()
+                ->where('user_id', $user->id)
+                ->where('asset_id', $asset->id)
+                ->where('category_id', $category->id)
+                ->where('type', $validated['type'])
+                ->where('amount', \App\Support\Money::parse($validated['amount']))
+                ->where('date', $validated['date'])
+                ->where('description', $validated['description'] ?? '')
+                ->where('created_at', '>=', now()->subMinutes(5))
+                ->first();
+            if ($existing) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Transaksi telah tercatat sebelumnya (idempotent).',
+                    'data'    => $existing,
+                ], 200);
+            }
+        }
+
         $trx = $this->transactionService->create($user, [
             'type'        => $validated['type'],
             'amount'      => (float) $validated['amount'],
