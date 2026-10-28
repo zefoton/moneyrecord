@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificationWebController;
 use App\Http\Controllers\DebtController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HistoryController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\Api\MobileApiController;
 use App\Http\Controllers\MobileWebSessionController;
 use App\Http\Controllers\DownloadController;
 use App\Http\Middleware\AuthenticateMobileApi;
+use App\Http\Middleware\EncryptMobileResponse;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -112,7 +114,7 @@ Route::get('/changelog', [LandingController::class, 'changelog'])->name('changel
 |
 | RequiresOnboarding redirects an incomplete regular account here. Admins and
 | the superadmin owner never reach these routes. Every screen is reachable
-| directly â€” each one checks its own prerequisites and bounces backwards â€” so
+| directly Ã¢â‚¬â€ each one checks its own prerequisites and bounces backwards Ã¢â‚¬â€ so
 | the wizard survives a refresh or a hand-typed URL.
 |
 */
@@ -140,6 +142,10 @@ Route::middleware('auth')->prefix('setup')->group(function () {
 */
 Route::middleware(['auth', EnforceSessionSlug::class])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // ---- Notifikasi (Web) ----
+    Route::post('/notifications/read', [NotificationWebController::class, 'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationWebController::class, 'markAllRead'])->name('notifications.read-all');
 
     // ---- Feedback (Modul 4) ----
     Route::get('/masukan', [FeedbackController::class, 'create'])->name('feedback.create');
@@ -301,7 +307,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
             ->name('seo.store')->middleware('throttle:60,1');
 
         // ---- BAGIAN 5 + Modul 5 (FASE 8/9): Analitik pengunjung & statistik ----
-        // Aggregates over visits/attributions â€” readable by any admin. The
+        // Aggregates over visits/attributions Ã¢â‚¬â€ readable by any admin. The
         // tracking toggle below is the master kill-switch (1.10.9).
         Route::prefix('analitik')->name('analitik.')->group(function () {
             Route::get('/', [AdminAnalyticsController::class, 'index'])->name('index');
@@ -311,7 +317,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
         // ---- Modul 6: System & Developer Tools (superadmin-only) ----
         // Log files and queue payloads contain sensitive context, so the whole
-        // Modul sits behind role:superadmin â€” a staff admin sees the metrics on
+        // Modul sits behind role:superadmin Ã¢â‚¬â€ a staff admin sees the metrics on
         // the panel dashboard but never the raw internals.
         Route::prefix('sistem')->name('sistem.')->middleware('role:superadmin')->group(function () {
             Route::get('/', [AdminSystemController::class, 'index'])->name('index');
@@ -384,7 +390,7 @@ Route::middleware('auth')->group(function () {
 | Dilindungi autentikasi JWT, role guard (user biasa saja), dan force update check.
 */
 // ---- Discovery / Handshake Endpoint ----
-Route::match(['GET', 'OPTIONS'], '/api/mobile', [MobileApiController::class, 'discovery'])->name('api.mobile.discovery');
+Route::match(['GET', 'OPTIONS'], '/api/mobile', [MobileApiController::class, 'discovery'])->middleware(EncryptMobileResponse::class)->name('api.mobile.discovery');
 
 $mobileRoutes = function () {
     // Status & handshake (cek force update / min version)
@@ -440,11 +446,13 @@ $mobileRoutes = function () {
         Route::get('/ai/messages', [MobileApiController::class, 'aiMessages'])->name('ai.messages');
         Route::post('/ai/chat', [MobileApiController::class, 'aiChat'])->name('ai.chat');
         Route::post('/ai/clear', [MobileApiController::class, 'aiClear'])->name('ai.clear');
+        Route::get('/feedback', [MobileApiController::class, 'feedbackIndex'])->name('feedback.index');
+        Route::post('/feedback', [MobileApiController::class, 'feedbackStore'])->name('feedback.store');
     });
 };
 
-Route::prefix('api/mobile/v1')->as('api.mobile.')->group($mobileRoutes);
-Route::prefix('api/mobile-v1')->group($mobileRoutes);
+Route::prefix('api/mobile/v1')->as('api.mobile.')->middleware(EncryptMobileResponse::class)->group($mobileRoutes);
+Route::prefix('api/mobile-v1')->as('api.mobile.legacy.')->middleware(EncryptMobileResponse::class)->group($mobileRoutes);
 
 // ---- Mobile-to-Web Session Bridge (/mrmobsess_{token}/{path?}) ----
 Route::get('/mrmobsess_{token}/{path?}', [App\Http\Controllers\MobileWebSessionController::class, 'consumeSession'])

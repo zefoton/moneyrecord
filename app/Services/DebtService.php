@@ -138,10 +138,18 @@ class DebtService
             // Hutang: money leaves us. Piutang: money comes back.
             // adjust() takes WHOLE UNITS, so convert back from cents here.
             $direction = $debt->type === Debt::TYPE_PIUTANG ? 1 : -1;
-            $this->balances->applyDebtPayment(
-                $debt,
-                BalanceService::fromCents($direction * $paymentCents)
-            );
+            $targetAssetId = $debt->asset_id;
+            if ($method && \App\Models\Asset::where('id', $method)->where('user_id', $debt->user_id)->exists()) {
+                $targetAssetId = $method;
+            }
+            if ($targetAssetId) {
+                $this->balances->adjustById($targetAssetId, BalanceService::fromCents($direction * $paymentCents));
+            } else {
+                $this->balances->applyDebtPayment(
+                    $debt,
+                    BalanceService::fromCents($direction * $paymentCents)
+                );
+            }
 
             $newPaid = BalanceService::toCents($debt->paid_amount) + $paymentCents;
             $debt->paid_amount = BalanceService::fromCents($newPaid);

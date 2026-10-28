@@ -6,7 +6,7 @@
 
 @section('content')
     <form method="POST" action="{{ route('feedback.store') }}" class="card max-860 mb-6"
-          enctype="multipart/form-data">
+          >
         @csrf
 
         <div class="card-head">
@@ -14,23 +14,15 @@
         </div>
 
         <div class="card-body">
-            <div class="grid-2">
-                <div class="field m-0">
-                    <label class="label" for="fb-category">Kategori <span class="req">*</span></label>
-                    <select id="fb-category" name="category" class="select">
-                        @foreach ($categories as $category)
-                            <option value="{{ $category }}" @selected(old('category', 'pesan') === $category)>
-                                {{ ucfirst($category) }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="field m-0">
-                    <label class="label" for="fb-shot">Screenshot (opsional)</label>
-                    <input type="file" id="fb-shot" name="screenshot" class="input" accept="image/png,image/jpeg,image/webp">
-                    <p class="field-hint">PNG/JPG/WebP, maksimal 5 MB.</p>
-                </div>
+            <div class="field m-0">
+                <label class="label" for="fb-category">Kategori <span class="req">*</span></label>
+                <select id="fb-category" name="category" class="select">
+                    @foreach ($categories as $category)
+                        <option value="{{ $category }}" @selected(old('category', 'pesan') === $category)>
+                            {{ ucfirst($category) }}
+                        </option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="field m-0 mt-3">

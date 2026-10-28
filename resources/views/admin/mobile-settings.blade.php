@@ -302,7 +302,7 @@
 
                                             @if (! $rel->is_active)
                                                 <form action="{{ route('admin.mobile.apk.destroy', $rel) }}" method="POST" class="inline"
-                                                      onsubmit="return confirm('Apakah Anda yakin ingin menghapus berkas APK ini dari arsip?');">
+                                                      data-confirm="Apakah Anda yakin ingin menghapus berkas APK ini dari arsip?" data-confirm-title="Hapus Berkas APK" data-confirm-text="Ya, Hapus" data-confirm-danger="true">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-danger btn-sm" title="Hapus berkas ini">

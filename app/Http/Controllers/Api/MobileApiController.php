@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiChat;
+use App\Models\FeedbackReport;
+use App\Models\BudgetSetting;
 use App\Models\Announcement;
 use App\Models\UserNotificationRead;
 use App\Models\MobileWebSession;
@@ -67,6 +69,7 @@ class MobileApiController extends Controller
             'email'                   => $validated['email'],
             'password'                => Hash::make($validated['password']),
             'role'                    => 'user',
+            'email_verified_at'       => now(),
             'onboarding_completed_at' => now(), // Selesai setup default
         ]);
 
@@ -878,12 +881,13 @@ class MobileApiController extends Controller
             'notes'    => ['nullable', 'string', 'max:255'],
         ]);
 
-        $payment = $this->debtService->recordPayment($debt, [
-            'amount'   => (float) $validated['amount'],
-            'asset_id' => $validated['asset_id'],
-            'date'     => $validated['date'],
-            'notes'    => $validated['notes'] ?? '',
-        ]);
+        $payment = $this->debtService->recordPayment(
+            $debt,
+            (float) $validated['amount'],
+            (string) $validated['date'],
+            $validated['asset_id'] ?? null,
+            $validated['notes'] ?? null
+        );
 
         return response()->json([
             'status'  => 'success',
@@ -1638,31 +1642,116 @@ class MobileApiController extends Controller
         $jumlahHari = max(1, (int) $from->startOfDay()->diffInDays($to->startOfDay()) + 1);
         $rataPerHari = $jumlahHari > 0 ? $ringkasan['expense'] / $jumlahHari : 0.0;
 
+        // Periode sebelumnya dengan rentang hari yang sama
+        $prevFrom = $from->subDays($jumlahHari);
+        $prevTo = $from->subDay();
+        $prevRingkasan = \App\Support\Statistik::ringkasan($user, $prevFrom, $prevTo, $aset);
+
         $skor = \App\Support\Statistik::skorKesehatan(
             $ringkasan['income'],
             $ringkasan['expense'],
             max(0.0, $ringkasan['net'])
         );
 
-        // Tren 6 bulan terakhir
+        // Grade dan saran kesehatan finansial
+        if ($skor >= 80) {
+            $scoreGrade = 'Sangat Baik';
+            $scoreAdvice = 'Luar biasa! Pengelolaan keuanganmu sangat prima dan disiplin tabungan terjaga dengan baik.';
+        } elseif ($skor >= 65) {
+            $scoreGrade = 'Sehat';
+            $scoreAdvice = 'Bagus! Kondisi keuanganmu stabil dengan arus kas positif. Terus pertahankan pola ini!';
+        } elseif ($skor >= 50) {
+            $scoreGrade = 'Lumayan';
+            $scoreAdvice = 'Lumayan. Coba potong pengeluaran tidak wajib supaya selisih tabunganmu lebih besar.';
+        } elseif ($skor >= 30) {
+            $scoreGrade = 'Waspada';
+            $scoreAdvice = 'Perhatian! Arus kasmu cukup ketat. Batasi pengeluaran konsumtif dan prioritaskan kebutuhan wajib.';
+        } else {
+            $scoreGrade = 'Kritis';
+            $scoreAdvice = 'Pengeluaran melebihi pemasukan. Segera evaluasi pos pengeluaran dan hindari hutang konsumtif.';
+        }
+
+        // Rasio tabungan (%)
+        $savingsRatio = $ringkasan['income'] > 0
+            ? round(($ringkasan['net'] / $ringkasan['income']) * 100, 1)
+            : 0.0;
+
+        // Seluruh aset user & total saldo terkini
+        $allAssets = Asset::where('user_id', $user->id)->orderBy('name')->get();
+        $totalSaldoTerkini = (float) $allAssets->sum('balance');
+        $positiveBalanceSum = max(0.01, (float) $allAssets->where('balance', '>', 0)->sum('balance'));
+
+        $assetsDistribution = $allAssets->map(function ($a) use ($positiveBalanceSum) {
+            $pct = $a->balance > 0 ? round(($a->balance / $positiveBalanceSum) * 100, 1) : 0.0;
+            return [
+                'id'         => $a->id,
+                'name'       => $a->name,
+                'type'       => strtoupper($a->type ?? 'CASH'),
+                'balance'    => (float) $a->balance,
+                'percentage' => $pct,
+            ];
+        })->sortByDesc('balance')->values();
+
+        // Pengeluaran per aset di periode ini
+        $expenseByAsset = Transaction::query()
+            ->ownedBy($user->id)
+            ->betweenDates($from->toDateString(), $to->toDateString())
+            ->where('type', Transaction::TYPE_EXPENSE)
+            ->whereNotNull('asset_id')
+            ->with('asset:id,name')
+            ->selectRaw('asset_id, SUM(amount) as total')
+            ->groupBy('asset_id')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($r) => [
+                'asset_id'   => $r->asset_id,
+                'name'       => $r->asset?->name ?? 'Aset Lainnya',
+                'amount'     => (float) $r->total,
+                'percentage' => $ringkasan['expense'] > 0 ? round(($r->total / $ringkasan['expense']) * 100, 1) : 0.0,
+            ]);
+
+        // Pemasukan per aset di periode ini
+        $incomeByAsset = Transaction::query()
+            ->ownedBy($user->id)
+            ->betweenDates($from->toDateString(), $to->toDateString())
+            ->where('type', Transaction::TYPE_INCOME)
+            ->whereNotNull('asset_id')
+            ->with('asset:id,name')
+            ->selectRaw('asset_id, SUM(amount) as total')
+            ->groupBy('asset_id')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($r) => [
+                'asset_id'   => $r->asset_id,
+                'name'       => $r->asset?->name ?? 'Aset Lainnya',
+                'amount'     => (float) $r->total,
+                'percentage' => $ringkasan['income'] > 0 ? round(($r->total / $ringkasan['income']) * 100, 1) : 0.0,
+            ]);
+
+        // Tren 12 Bulan terakhir
         $now = \Carbon\CarbonImmutable::now();
-        $start6MonthsAgo = $now->subMonths(5)->startOfMonth();
+        $start12MonthsAgo = $now->subMonths(11)->startOfMonth();
 
         $historyTransactions = Transaction::query()
             ->ownedBy($user->id)
-            ->where('date', '>=', $start6MonthsAgo->toDateString())
+            ->where('date', '>=', $start12MonthsAgo->toDateString())
             ->whereIn('type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
             ->get(['date', 'type', 'amount']);
 
         $monthlyTrends = [];
-        for ($m = 5; $m >= 0; $m--) {
+        $monthlyIncomeTrends = [];
+        $monthlyExpenseTrends = [];
+
+        for ($m = 11; $m >= 0; $m--) {
             $monthCursor = $now->subMonths($m);
             $ym = $monthCursor->format('Y-m');
+            $label = $monthCursor->format('1 M Y');
             $monthlyTrends[$ym] = [
-                'month'   => $monthCursor->translatedFormat('M Y'),
-                'income'  => 0.0,
-                'expense' => 0.0,
-                'net'     => 0.0,
+                'month'       => $label,
+                'raw'         => $ym,
+                'income'      => 0.0,
+                'expense'     => 0.0,
+                'net'         => 0.0,
             ];
         }
 
@@ -1679,6 +1768,53 @@ class MobileApiController extends Controller
 
         foreach ($monthlyTrends as $ym => $val) {
             $monthlyTrends[$ym]['net'] = $val['income'] - $val['expense'];
+            $monthlyIncomeTrends[] = [
+                'label'  => $val['month'],
+                'raw'    => $val['raw'],
+                'amount' => $val['income'],
+            ];
+            $monthlyExpenseTrends[] = [
+                'label'  => $val['month'],
+                'raw'    => $val['raw'],
+                'amount' => $val['expense'],
+            ];
+        }
+
+        // Tren Transaksi Harian (Periode Terpilih)
+        $dailyTransactions = Transaction::query()
+            ->ownedBy($user->id)
+            ->betweenDates($from->toDateString(), $to->toDateString())
+            ->whereIn('type', [Transaction::TYPE_INCOME, Transaction::TYPE_EXPENSE])
+            ->get(['date', 'type', 'amount']);
+
+        $dailyTrends = [];
+        $curDay = $from;
+        while ($curDay->lte($to)) {
+            $dateStr = $curDay->toDateString();
+            $dailyTrends[$dateStr] = [
+                'date'           => $dateStr,
+                'formatted_date' => $curDay->format('d M Y'),
+                'short_date'     => $curDay->format('j M'),
+                'income'         => 0.0,
+                'expense'        => 0.0,
+                'net'            => 0.0,
+            ];
+            $curDay = $curDay->addDay();
+        }
+
+        foreach ($dailyTransactions as $dt) {
+            $dStr = substr((string) $dt->date, 0, 10);
+            if (isset($dailyTrends[$dStr])) {
+                if ($dt->type === Transaction::TYPE_INCOME) {
+                    $dailyTrends[$dStr]['income'] += (float) $dt->amount;
+                } else {
+                    $dailyTrends[$dStr]['expense'] += (float) $dt->amount;
+                }
+            }
+        }
+
+        foreach ($dailyTrends as $dStr => $val) {
+            $dailyTrends[$dStr]['net'] = $val['income'] - $val['expense'];
         }
 
         return response()->json([
@@ -1689,36 +1825,155 @@ class MobileApiController extends Controller
                     'end'   => $to->toDateString(),
                     'days'  => $jumlahHari,
                 ],
-                'summary' => [
-                    'income'        => (float) $ringkasan['income'],
-                    'expense'       => (float) $ringkasan['expense'],
-                    'net'           => (float) $ringkasan['net'],
-                    'avg_daily_exp' => (float) $rataPerHari,
-                    'health_score'  => $skor,
+                'health_score' => [
+                    'score'  => $skor,
+                    'grade'  => $scoreGrade,
+                    'advice' => $scoreAdvice,
                 ],
-                'expense_by_category' => collect($perKategoriExpense)->map(fn ($k) => [
-                    'category_id' => $k['id'] ?? '',
-                    'name'        => $k['nama'] ?? 'Lainnya',
-                    'icon'        => $k['icon'] ?? 'tag',
-                    'color'       => $k['warna'] ?? '#f97316',
-                    'amount'      => (float) ($k['total'] ?? 0),
-                    'percentage'  => (float) ($k['persen'] ?? 0),
-                    'count'       => (int) ($k['jumlah'] ?? 0),
-                ])->values(),
-                'income_by_category' => collect($perKategoriIncome)->map(fn ($k) => [
-                    'category_id' => $k['id'] ?? '',
-                    'name'        => $k['nama'] ?? 'Lainnya',
-                    'icon'        => $k['icon'] ?? 'tag',
-                    'color'       => $k['warna'] ?? '#10b981',
-                    'amount'      => (float) ($k['total'] ?? 0),
-                    'percentage'  => (float) ($k['persen'] ?? 0),
-                    'count'       => (int) ($k['jumlah'] ?? 0),
-                ])->values(),
-                'monthly_trends' => array_values($monthlyTrends),
+                'summary' => [
+                    'income'           => (float) $ringkasan['income'],
+                    'previous_income'  => (float) $prevRingkasan['income'],
+                    'expense'          => (float) $ringkasan['expense'],
+                    'previous_expense' => (float) $prevRingkasan['expense'],
+                    'net'              => (float) $ringkasan['net'],
+                    'avg_daily_exp'    => (float) $rataPerHari,
+                    'savings_ratio'    => (float) $savingsRatio,
+                    'total_balance'    => (float) $totalSaldoTerkini,
+                    'days_analyzed'    => $jumlahHari,
+                ],
+                'monthly_income_trends'  => $monthlyIncomeTrends,
+                'monthly_expense_trends' => $monthlyExpenseTrends,
+                'monthly_trends'         => array_values($monthlyTrends),
+                'daily_trends'           => array_values($dailyTrends),
+                'expense_by_category'    => collect($perKategoriExpense)->map(function ($k) use ($ringkasan) {
+                    $catId = $k->id ?? ($k['id'] ?? '');
+                    $name = $k->name ?? ($k['name'] ?? ($k['nama'] ?? 'Lainnya'));
+                    $icon = $k->icon ?? ($k['icon'] ?? 'tag');
+                    $color = $k->color ?? ($k['color'] ?? ($k['warna'] ?? '#f97316'));
+                    $amount = (float) ($k->total ?? ($k['total'] ?? 0));
+                    $pct = $ringkasan['expense'] > 0 ? round(($amount / $ringkasan['expense']) * 100, 1) : 0.0;
+                    $count = (int) ($k->count ?? ($k['count'] ?? ($k['jumlah'] ?? 0)));
+                    return [
+                        'category_id' => (string) $catId,
+                        'name'        => (string) $name,
+                        'icon'        => (string) $icon,
+                        'color'       => (string) $color,
+                        'amount'      => $amount,
+                        'percentage'  => $pct,
+                        'count'       => $count,
+                    ];
+                })->values(),
+                'income_by_category' => collect($perKategoriIncome)->map(function ($k) use ($ringkasan) {
+                    $catId = $k->id ?? ($k['id'] ?? '');
+                    $name = $k->name ?? ($k['name'] ?? ($k['nama'] ?? 'Lainnya'));
+                    $icon = $k->icon ?? ($k['icon'] ?? 'tag');
+                    $color = $k->color ?? ($k['color'] ?? ($k['warna'] ?? '#10b981'));
+                    $amount = (float) ($k->total ?? ($k['total'] ?? 0));
+                    $pct = $ringkasan['income'] > 0 ? round(($amount / $ringkasan['income']) * 100, 1) : 0.0;
+                    $count = (int) ($k->count ?? ($k['count'] ?? ($k['jumlah'] ?? 0)));
+                    return [
+                        'category_id' => (string) $catId,
+                        'name'        => (string) $name,
+                        'icon'        => (string) $icon,
+                        'color'       => (string) $color,
+                        'amount'      => $amount,
+                        'percentage'  => $pct,
+                        'count'       => $count,
+                    ];
+                })->values(),
+                'assets_distribution' => $assetsDistribution,
+                'expense_by_asset'    => $expenseByAsset,
+                'income_by_asset'     => $incomeByAsset,
             ],
         ]);
     }
 
+    /**
+     * Mengambil riwayat masukan & status dari user
+     */
+    public function feedbackIndex(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $feedbacks = FeedbackReport::where('user_id', $user->id)
+            ->latest()
+            ->get()
+            ->map(fn ($fb) => [
+                'id'             => $fb->id,
+                'category'       => ucfirst($fb->category),
+                'message'        => $fb->message,
+                'screenshot_url' => $fb->screenshot_path ? asset('storage/' . $fb->screenshot_path) : null,
+                'status'         => $fb->status, // new, read, done
+                'reply'          => $fb->reply,
+                'replied_at'     => $fb->replied_at?->format('d M Y H:i'),
+                'created_at'     => $fb->created_at?->format('d M Y H:i'),
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'total'     => $feedbacks->count(),
+                'feedbacks' => $feedbacks,
+            ],
+        ]);
+    }
+
+    /**
+     * Menyimpan masukan baru dari mobile
+     */
+    public function feedbackStore(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'category'          => ['required', 'string'],
+            'message'           => ['required', 'string', 'max:5000'],
+            'screenshot'        => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'screenshot_base64' => ['nullable', 'string'],
+        ]);
+
+        $category = strtolower(trim($validated['category']));
+        if (!in_array($category, ['pesan', 'keluhan', 'saran', 'bug'])) {
+            $category = 'pesan';
+        }
+
+        $screenshotPath = null;
+        if ($request->hasFile('screenshot')) {
+            $screenshotPath = $request->file('screenshot')->store('feedback-screenshots', 'public');
+        } elseif (!empty($validated['screenshot_base64'])) {
+            try {
+                $rawBase64 = preg_replace('#^data:image/\w+;base64,#i', '', $validated['screenshot_base64']);
+                $decoded = base64_decode($rawBase64);
+                if ($decoded !== false && strlen($decoded) <= 5242880) {
+                    $fileName = 'feedback-screenshots/' . \Illuminate\Support\Str::uuid() . '.jpg';
+                    \Illuminate\Support\Facades\Storage::disk('public')->put($fileName, $decoded);
+                    $screenshotPath = $fileName;
+                }
+            } catch (\Throwable $e) {
+                // Ignore failure on optional screenshot
+            }
+        }
+
+        $feedback = FeedbackReport::create([
+            'user_id'         => $user->id,
+            'category'        => $category,
+            'message'         => $validated['message'],
+            'screenshot_path' => $screenshotPath,
+            'status'          => FeedbackReport::STATUS_NEW,
+            'ip'              => $request->ip(),
+            'user_agent'      => $request->userAgent() ?? 'mr-mobile',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Masukan berhasil dikirim. Terima kasih atas kontribusimu!',
+            'data'    => [
+                'id'       => $feedback->id,
+                'category' => ucfirst($feedback->category),
+                'status'   => $feedback->status,
+            ],
+        ], 201);
+    }
         /**
      * Mengambil daftar notifikasi terpadu (Undangan Catat Bersama & Pengumuman Admin).
      */
