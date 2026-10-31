@@ -22,13 +22,13 @@ class EncryptMobileResponse
         // Add CORS headers for API calls
         $response->headers->set('Access-Control-Allow-Origin', '*');
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, HEAD');
-        $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin');
+        $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin, X-App-Version');
 
         if ($request->isMethod('OPTIONS')) {
             return response('', 204, [
                 'Access-Control-Allow-Origin' => '*',
                 'Access-Control-Allow-Methods' => 'GET, POST, PUT, DELETE, OPTIONS, HEAD',
-                'Access-Control-Allow-Headers' => 'Authorization, Content-Type, Accept, X-Requested-With, Origin',
+                'Access-Control-Allow-Headers' => 'Authorization, Content-Type, Accept, X-Requested-With, Origin, X-App-Version',
             ]);
         }
 
