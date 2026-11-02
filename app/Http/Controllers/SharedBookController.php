@@ -32,7 +32,7 @@ class SharedBookController extends Controller
             ->withCount(['transactions', 'members'])
             ->get();
 
-        $pendingInvitations = $user->pendingSharedBookInvitations()->with(['book.owner', 'inviter'])->latest()->get();
+        $pendingInvitations = $user->pendingSharedBookInvitations()->whereHas('book')->with(['book.owner', 'inviter'])->latest()->get();
 
         return view('pages.shared.index', [
             'books' => $books,
@@ -560,7 +560,7 @@ class SharedBookController extends Controller
 
         $book = $invitation->book;
         if (!$book) {
-            $invitation->update(['status' => 'rejected']);
+            $invitation->delete();
             return back()->with('error', 'Catatan bersama ini sudah tidak tersedia atau telah dihapus.');
         }
 
