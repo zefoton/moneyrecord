@@ -210,6 +210,10 @@ Route::middleware(['auth', EnforceSessionSlug::class])->group(function () {
     Route::get('/catat-bersama/{book}/anggota', [SharedBookController::class, 'members'])->name('shared.members');
     Route::post('/catat-bersama/{book}/anggota', [SharedBookController::class, 'addMember'])->name('shared.members.store');
     Route::delete('/catat-bersama/{book}/anggota/{member}', [SharedBookController::class, 'removeMember'])->name('shared.members.destroy');
+    Route::get('/catat-bersama/{book}/pengaturan', [SharedBookController::class, 'settings'])->name('shared.settings');
+    Route::put('/catat-bersama/{book}/pengaturan', [SharedBookController::class, 'updateSettings'])->name('shared.settings.update');
+    Route::delete('/catat-bersama/{book}', [SharedBookController::class, 'destroy'])->name('shared.destroy');
+    Route::post('/catat-bersama/{book}/keluar', [SharedBookController::class, 'leave'])->name('shared.leave');
     Route::post('/catat-bersama/undangan/{invitation}/setujui', [SharedBookController::class, 'acceptInvitation'])->name('shared.invitation.accept');
     Route::post('/catat-bersama/undangan/{invitation}/tolak', [SharedBookController::class, 'rejectInvitation'])->name('shared.invitation.reject');
 
@@ -430,6 +434,9 @@ $mobileRoutes = function () {
         Route::get('/shared-books', [MobileApiController::class, 'sharedBooks'])->name('shared-books.index');
         Route::post('/shared-books', [MobileApiController::class, 'storeSharedBook'])->name('shared-books.store');
         Route::get('/shared-books/{book}', [MobileApiController::class, 'showSharedBook'])->name('shared-books.show');
+        Route::put('/shared-books/{book}', [MobileApiController::class, 'updateSharedBook'])->name('shared-books.update');
+        Route::delete('/shared-books/{book}', [MobileApiController::class, 'destroySharedBook'])->name('shared-books.destroy');
+        Route::post('/shared-books/{book}/leave', [MobileApiController::class, 'leaveSharedBook'])->name('shared-books.leave');
         Route::get('/shared-books/{book}/transactions', [MobileApiController::class, 'sharedBookTransactions'])->name('shared-books.transactions.index');
         Route::get('/shared-books/{book}/analysis', [MobileApiController::class, 'sharedBookAnalysis'])->name('shared-books.analysis');
         Route::post('/shared-books/{book}/members', [MobileApiController::class, 'addSharedBookMember'])->name('shared-books.members.store');

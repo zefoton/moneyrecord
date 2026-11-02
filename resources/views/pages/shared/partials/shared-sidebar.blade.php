@@ -50,5 +50,9 @@
            class="btn btn-sm {{ request()->routeIs('shared.members') ? 'btn-primary' : 'btn-ghost' }}">
             <i class="fa-solid fa-user-group" aria-hidden="true"></i> Anggota ({{ $book->members()->count() }})
         </a>
+        <a href="{{ route('shared.settings', $book) }}"
+           class="btn btn-sm {{ request()->routeIs('shared.settings') ? 'btn-primary' : 'btn-ghost' }}">
+            <i class="fa-solid fa-gear" aria-hidden="true"></i> Pengaturan
+        </a>
     </div>
 </div>

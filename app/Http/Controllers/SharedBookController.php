@@ -545,6 +545,146 @@ class SharedBookController extends Controller
     }
 
     /**
+     * Setujui / terima undangan Catatan Bersama.
+     */
+    public function acceptInvitation(SharedBookInvitation $invitation, Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($invitation->invitee_id !== $user->id) {
+            abort(403, 'Anda tidak berhak mengakses undangan ini.');
+        }
+
+        if ($invitation->status !== 'pending') {
+            return back()->with('info', 'Undangan ini sudah pernah ditanggapi sebelumnya.');
+        }
+
+        $book = $invitation->book;
+        if (!$book) {
+            $invitation->update(['status' => 'rejected']);
+            return back()->with('error', 'Catatan bersama ini sudah tidak tersedia atau telah dihapus.');
+        }
+
+        $invitation->update(['status' => 'accepted']);
+
+        if (!$book->hasMember($user)) {
+            SharedBookMember::firstOrCreate([
+                'shared_book_id' => $book->id,
+                'user_id'        => $user->id,
+            ], [
+                'role'           => $invitation->role ?? 'member',
+            ]);
+        }
+
+        return redirect()->route('shared.show', $book->id)
+            ->with('success', 'Selamat! Anda telah bergabung ke Catatan Bersama "' . $book->name . '".');
+    }
+
+    /**
+     * Tolak undangan Catatan Bersama.
+     */
+    public function rejectInvitation(SharedBookInvitation $invitation, Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($invitation->invitee_id !== $user->id) {
+            abort(403, 'Anda tidak berhak mengakses undangan ini.');
+        }
+
+        if ($invitation->status !== 'pending') {
+            return back()->with('info', 'Undangan ini sudah pernah ditanggapi sebelumnya.');
+        }
+
+        $invitation->update(['status' => 'rejected']);
+
+        return back()->with('success', 'Undangan bergabung ke Catatan Bersama telah ditolak.');
+    }
+
+    /**
+     * Halaman Pengaturan Catatan Bersama.
+     */
+    public function settings(SharedBook $book, Request $request): View
+    {
+        $user = $request->user();
+        abort_unless($book->hasMember($user), 403);
+
+        return view('pages.shared.settings', [
+            'book'    => $book,
+            'isOwner' => $book->owner_id === $user->id,
+        ]);
+    }
+
+    /**
+     * Perbarui Pengaturan Catatan Bersama (Nama, Deskripsi, Ikon, Warna).
+     */
+    public function updateSettings(SharedBook $book, Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($book->owner_id !== $user->id) {
+            abort(403, 'Hanya pemilik yang dapat mengubah pengaturan Catatan Bersama.');
+        }
+
+        $data = $request->validate([
+            'name'        => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'icon'        => ['nullable', 'string', 'max:80'],
+            'color'       => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $book->update([
+            'name'        => $data['name'],
+            'description' => $data['description'] ?? null,
+            'icon'        => $data['icon'] ?? $book->icon,
+            'color'       => $data['color'] ?? $book->color,
+        ]);
+
+        return back()->with('success', 'Pengaturan Catatan Bersama "' . $book->name . '" berhasil diperbarui!');
+    }
+
+    /**
+     * Hapus Catatan Bersama secara permanen (Danger Zone).
+     */
+    public function destroy(SharedBook $book, Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($book->owner_id !== $user->id) {
+            abort(403, 'Hanya pemilik yang dapat menghapus Catatan Bersama.');
+        }
+
+        $bookName = $book->name;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($book) {
+            $book->transactions()->delete();
+            $book->assets()->delete();
+            $book->categories()->delete();
+            $book->invitations()->delete();
+            $book->bookMembers()->delete();
+            $book->delete();
+        });
+
+        return redirect()->route('shared.index')
+            ->with('success', 'Catatan Bersama "' . $bookName . '" beserta seluruh riwayat transaksi & aset di dalamnya berhasil dihapus secara permanen.');
+    }
+
+    /**
+     * Keluar dari Catatan Bersama (untuk anggota non-owner).
+     */
+    public function leave(SharedBook $book, Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($book->hasMember($user), 403);
+
+        if ($book->owner_id === $user->id) {
+            return back()->with('error', 'Pemilik tidak dapat keluar. Anda dapat menghapus buku ini di bagian Danger Zone jika sudah tidak digunakan.');
+        }
+
+        SharedBookMember::where('shared_book_id', $book->id)
+            ->where('user_id', $user->id)
+            ->delete();
+
+        return redirect()->route('shared.index')
+            ->with('success', 'Anda telah keluar dari Catatan Bersama "' . $book->name . '".');
+    }
+
+    /**
      * Resolve date range from request (custom from/to or default current month).
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: string}
