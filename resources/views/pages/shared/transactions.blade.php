@@ -126,12 +126,24 @@
                         <input type="date" id="st2_date" name="date" class="input" value="{{ now()->format('Y-m-d') }}" required>
                     </div>
                     <div class="field m-0">
-                        <label class="label" for="st2_asset">Kas / Aset Bersama</label>
+                        <label class="label" for="st2_asset">Aset yang Digunakan / Sumber Dana <span class="text-expense">*</span></label>
                         <select id="st2_asset" name="asset_id" class="select" required>
-                            @foreach ($assets as $a)
-                                <option value="{{ $a->id }}">{{ $a->name }} ({{ \App\Support\Money::rupiah($a->balance) }})</option>
-                            @endforeach
+                            @if (isset($personalAssets) && $personalAssets->isNotEmpty())
+                                <optgroup label="Aset Pribadi Anda (Saldo berkurang & dicatat sbg Pengeluaran)">
+                                    @foreach ($personalAssets as $pa)
+                                        <option value="personal:{{ $pa->id }}">[Pribadi] {{ $pa->name }} ({{ \App\Support\Money::rupiah($pa->balance) }})</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if ($assets->isNotEmpty())
+                                <optgroup label="Kas Catatan Bersama (Menggunakan saldo kas bersama)">
+                                    @foreach ($assets as $a)
+                                        <option value="shared:{{ $a->id }}">[Kas Bersama] {{ $a->name }} ({{ \App\Support\Money::rupiah($a->balance) }})</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
                         </select>
+                        <p class="text-xs text-muted mt-1">Pilih aset pribadi untuk mentransfer/menalangi dari dompet pribadi Anda.</p>
                     </div>
                 </div>
 

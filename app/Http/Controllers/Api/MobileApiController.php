@@ -1147,6 +1147,7 @@ class MobileApiController extends Controller
                         'created_at' => $inv->created_at?->toIso8601String(),
                     ]),
                 'assets'              => $assets,
+                'personal_assets'     => Asset::query()->where('user_id', $user->id)->whereNull('shared_book_id')->orderBy('display_order')->orderBy('name')->get(['id', 'name', 'type', 'balance']),
                 'categories'          => $categories,
                 'recent_transactions' => $recentTransactions,
             ],
@@ -1570,11 +1571,49 @@ class MobileApiController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $asset = $book->assets()->find($validated['asset_id'])
-            ?? Asset::query()->where('user_id', $user->id)->where('id', $validated['asset_id'])->first();
+        $rawAssetId = (string) $validated['asset_id'];
+        $isPersonal = false;
+        $cleanAssetId = $rawAssetId;
 
-        if (!$asset) {
-            $asset = $book->assets()->first() ?? Asset::query()->where('user_id', $user->id)->first();
+        if (str_starts_with($rawAssetId, 'personal:')) {
+            $isPersonal = true;
+            $cleanAssetId = substr($rawAssetId, 9);
+        } elseif (str_starts_with($rawAssetId, 'shared:')) {
+            $isPersonal = false;
+            $cleanAssetId = substr($rawAssetId, 7);
+        } else {
+            $isPersonal = Asset::query()
+                ->where('user_id', $user->id)
+                ->whereNull('shared_book_id')
+                ->where('id', $rawAssetId)
+                ->exists();
+            $cleanAssetId = $rawAssetId;
+        }
+
+        $personalAsset = null;
+        if ($isPersonal) {
+            $personalAsset = Asset::query()
+                ->where('user_id', $user->id)
+                ->whereNull('shared_book_id')
+                ->find($cleanAssetId);
+        }
+
+        $sharedAsset = null;
+        if (!$isPersonal) {
+            $sharedAsset = $book->assets()->find($cleanAssetId);
+        }
+        if (!$sharedAsset) {
+            $sharedAsset = $book->assets()->first();
+            if (!$sharedAsset) {
+                $sharedAsset = Asset::create([
+                    'user_id'        => $book->owner_id,
+                    'shared_book_id' => $book->id,
+                    'name'           => 'Kas Bersama',
+                    'type'           => 'cash',
+                    'balance'        => 0,
+                    'display_order'  => 1,
+                ]);
+            }
         }
 
         $categoryId = null;
@@ -1584,24 +1623,55 @@ class MobileApiController extends Controller
             $categoryId = $cat?->id;
         }
 
-        $trx = Transaction::create([
-            'user_id'        => $user->id,
-            'shared_book_id' => $book->id,
-            'type'           => $validated['type'],
-            'amount'         => (int) $validated['amount'],
-            'asset_id'       => $asset?->id,
-            'category_id'    => $categoryId,
-            'date'           => $validated['date'],
-            'description'    => $validated['description'] ?? '',
-        ]);
+        $trx = null;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $validated, $sharedAsset, $personalAsset, $categoryId, &$trx) {
+            $amount = (int) $validated['amount'];
 
-        if ($asset) {
-            if ($validated['type'] === 'income') {
-                $asset->increment('balance', (int) $validated['amount']);
-            } else {
-                $asset->decrement('balance', (int) $validated['amount']);
+            // 1. Jika aset pribadi dipilih: kurangi saldo aset pribadi & catat pengeluaran pribadi (kategori: Catat Bersama)
+            if ($personalAsset) {
+                $personalAsset->decrement('balance', $amount);
+
+                $personalCat = Category::firstOrCreate([
+                    'user_id' => $user->id,
+                    'name'    => 'Catat Bersama',
+                    'type'    => 'expense',
+                ], [
+                    'icon'  => 'fa-solid fa-users',
+                    'color' => '#f97316',
+                ]);
+
+                // Transaksi pengeluaran pribadi (shared_book_id = null -> masuk ke arus kas & riwayat pribadi)
+                Transaction::create([
+                    'user_id'        => $user->id,
+                    'shared_book_id' => null,
+                    'type'           => 'expense',
+                    'amount'         => $amount,
+                    'date'           => $validated['date'],
+                    'asset_id'       => $personalAsset->id,
+                    'category_id'    => $personalCat->id,
+                    'description'    => "[Catat Bersama - {$book->name}] " . ($validated['description'] ?: ($validated['type'] === 'income' ? 'Setoran kas bersama' : 'Pengeluaran bersama')),
+                ]);
             }
-        }
+
+            // 2. Transaksi Catatan Bersama (shared_book_id = $book->id -> masuk ke arus kas Catatan Bersama)
+            $trx = Transaction::create([
+                'user_id'        => $user->id,
+                'shared_book_id' => $book->id,
+                'type'           => $validated['type'],
+                'amount'         => $amount,
+                'asset_id'       => $sharedAsset->id,
+                'category_id'    => $categoryId,
+                'date'           => $validated['date'],
+                'description'    => $validated['description'] ?? '',
+            ]);
+
+            // 3. Update saldo kas bersama
+            if ($validated['type'] === 'income') {
+                $sharedAsset->increment('balance', $amount);
+            } else {
+                $sharedAsset->decrement('balance', $amount);
+            }
+        });
 
         return response()->json([
             'status'  => 'success',
