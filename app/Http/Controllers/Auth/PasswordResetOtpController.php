@@ -93,11 +93,17 @@ class PasswordResetOtpController extends Controller
         ]);
     }
 
-    public function verifyOtp(Request $request): RedirectResponse
+    public function verifyOtp(Request $request, TurnstileService $turnstile): RedirectResponse
     {
         $email = $request->session()->get('reset_password_email');
         if (! $email) {
             return redirect()->route('password.request');
+        }
+
+        $captcha = $turnstile->verify($request->input('cf-turnstile-response'), $request->ip());
+
+        if (! $captcha['success']) {
+            throw ValidationException::withMessages(['turnstile' => $captcha['message']]);
         }
 
         $data = $request->validate([
@@ -137,13 +143,19 @@ class PasswordResetOtpController extends Controller
         ]);
     }
 
-    public function updatePassword(Request $request): RedirectResponse
+    public function updatePassword(Request $request, TurnstileService $turnstile): RedirectResponse
     {
         $email = $request->session()->get('reset_password_email');
         $verified = $request->session()->get('reset_password_verified');
 
         if (! $email || ! $verified) {
             return redirect()->route('password.request');
+        }
+
+        $captcha = $turnstile->verify($request->input('cf-turnstile-response'), $request->ip());
+
+        if (! $captcha['success']) {
+            throw ValidationException::withMessages(['turnstile' => $captcha['message']]);
         }
 
         $data = $request->validate([
