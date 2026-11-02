@@ -113,6 +113,10 @@
                    class="admin-link {{ request()->routeIs('admin.sistem.index') ? 'is-active' : '' }}">
                     <i class="fa-solid fa-sliders" aria-hidden="true"></i> Perkakas Sistem
                 </a>
+                <a href="{{ route('admin.sistem.bot-protection.index') }}"
+                   class="admin-link {{ request()->routeIs('admin.sistem.bot-protection*') ? 'is-active' : '' }}">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Bot Protection
+                </a>
                 <a href="{{ route('admin.sistem.logs') }}"
                    class="admin-link {{ request()->routeIs('admin.sistem.logs*') ? 'is-active' : '' }}">
                     <i class="fa-solid fa-file-lines" aria-hidden="true"></i> Log Aplikasi

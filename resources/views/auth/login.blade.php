@@ -49,11 +49,8 @@
                 @enderror
             </div>
 
-            {{-- Cloudflare Turnstile: omit entirely when not configured --}}
-            @if (config('services.turnstile.site_key'))
-                <div class="mb-4" data-sitekey="{{ config('services.turnstile.site_key') }}"></div>
-                <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-            @endif
+            {{-- Cloudflare Turnstile Bot Protection --}}
+            @include('partials.turnstile')
 
             <button type="submit" class="btn btn-primary btn-lg btn-block">Masuk</button>
 
