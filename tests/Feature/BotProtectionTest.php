@@ -83,6 +83,7 @@ class BotProtectionTest extends TestCase
     #[Test]
     public function production_mode_requires_keys_when_enabled(): void
     {
+        Setting::set('turnstile.secret_key', '', 'security');
         $superadmin = $this->superAdmin();
 
         $response = $this->actingAs($superadmin)
