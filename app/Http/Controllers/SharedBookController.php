@@ -226,6 +226,13 @@ class SharedBookController extends Controller
             ->limit(8)
             ->get();
 
+        $personalAssets = Asset::query()
+            ->where('user_id', $user->id)
+            ->whereNull('shared_book_id')
+            ->orderBy('display_order')
+            ->orderBy('name')
+            ->get();
+
         return view('pages.shared.show', [
             'book' => $book,
             'dari' => $dari,
@@ -233,6 +240,7 @@ class SharedBookController extends Controller
             'labelPeriode' => $labelPeriode,
             'totalSaldo' => $totalSaldo,
             'assets' => $assets,
+            'personalAssets' => $personalAssets,
             'income' => $income,
             'expense' => $expense,
             'net' => $net,
@@ -276,12 +284,19 @@ class SharedBookController extends Controller
         $transaksi = $query->latest('date')->latest('created_at')->paginate(20)->withQueryString();
         $categories = $book->categories()->orderBy('name')->get();
         $assets = $book->assets()->orderBy('name')->get();
+        $personalAssets = Asset::query()
+            ->where('user_id', $user->id)
+            ->whereNull('shared_book_id')
+            ->orderBy('display_order')
+            ->orderBy('name')
+            ->get();
 
         return view('pages.shared.transactions', [
             'book' => $book,
             'transaksi' => $transaksi,
             'categories' => $categories,
             'assets' => $assets,
+            'personalAssets' => $personalAssets,
             'dari' => $dari,
             'sampai' => $sampai,
             'labelPeriode' => $labelPeriode,
@@ -319,17 +334,47 @@ class SharedBookController extends Controller
             'type' => ['required', 'in:income,expense'],
             'amount' => ['required', 'numeric', 'min:1'],
             'date' => ['required', 'date'],
-            'asset_id' => ['required', 'uuid'],
+            'asset_id' => ['required', 'string'],
             'category_id' => ['nullable', 'string'],
             'description' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $asset = $book->assets()->find($data['asset_id']);
-        if (!$asset) {
-            $asset = $book->assets()->first();
-            if (!$asset) {
-                $asset = Asset::create([
+        $rawAssetId = (string) $data['asset_id'];
+        $isPersonal = false;
+        $cleanAssetId = $rawAssetId;
+
+        if (str_starts_with($rawAssetId, 'personal:')) {
+            $isPersonal = true;
+            $cleanAssetId = substr($rawAssetId, 9);
+        } elseif (str_starts_with($rawAssetId, 'shared:')) {
+            $isPersonal = false;
+            $cleanAssetId = substr($rawAssetId, 7);
+        } else {
+            $isPersonal = Asset::query()
+                ->where('user_id', $user->id)
+                ->whereNull('shared_book_id')
+                ->where('id', $rawAssetId)
+                ->exists();
+            $cleanAssetId = $rawAssetId;
+        }
+
+        $personalAsset = null;
+        if ($isPersonal) {
+            $personalAsset = Asset::query()
+                ->where('user_id', $user->id)
+                ->whereNull('shared_book_id')
+                ->find($cleanAssetId);
+        }
+
+        $sharedAsset = null;
+        if (!$isPersonal) {
+            $sharedAsset = $book->assets()->find($cleanAssetId);
+        }
+        if (!$sharedAsset) {
+            $sharedAsset = $book->assets()->first();
+            if (!$sharedAsset) {
+                $sharedAsset = Asset::create([
                     'user_id' => $book->owner_id,
                     'shared_book_id' => $book->id,
                     'name' => 'Kas Bersama',
@@ -347,24 +392,51 @@ class SharedBookController extends Controller
             $categoryId = $cat?->id;
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $data, $asset, $categoryId) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $data, $sharedAsset, $personalAsset, $categoryId) {
+            // 1. Jika memilih aset pribadi: kurangi saldo aset pribadi & catat pengeluaran pribadi
+            if ($personalAsset) {
+                $personalAsset->decrement('balance', $data['amount']);
+
+                $personalCat = Category::firstOrCreate([
+                    'user_id' => $user->id,
+                    'name'    => 'Catat Bersama',
+                    'type'    => 'expense',
+                ], [
+                    'icon'  => 'fa-solid fa-users',
+                    'color' => '#f97316',
+                ]);
+
+                Transaction::create([
+                    'user_id'        => $user->id,
+                    'shared_book_id' => null, // Catatan pribadi
+                    'type'           => 'expense',
+                    'amount'         => $data['amount'],
+                    'date'           => $data['date'],
+                    'asset_id'       => $personalAsset->id,
+                    'category_id'    => $personalCat->id,
+                    'description'    => "[Catat Bersama - {$book->name}] " . ($data['description'] ?: ($data['type'] === 'income' ? 'Setoran kas bersama' : 'Pengeluaran bersama')),
+                    'notes'          => $data['notes'] ?? null,
+                ]);
+            }
+
+            // 2. Transaksi Catatan Bersama (masuk ke arus kas Catatan Bersama)
             Transaction::create([
-                'user_id' => $user->id,
+                'user_id'        => $user->id,
                 'shared_book_id' => $book->id,
-                'type' => $data['type'],
-                'amount' => $data['amount'],
-                'date' => $data['date'],
-                'asset_id' => $asset->id,
-                'category_id' => $categoryId,
-                'description' => $data['description'] ?? null,
-                'notes' => $data['notes'] ?? null,
+                'type'           => $data['type'],
+                'amount'         => $data['amount'],
+                'date'           => $data['date'],
+                'asset_id'       => $sharedAsset->id,
+                'category_id'    => $categoryId,
+                'description'    => $data['description'] ?? null,
+                'notes'          => $data['notes'] ?? null,
             ]);
 
-            // Adjust asset balance
+            // 3. Update saldo kas bersama
             if ($data['type'] === 'income') {
-                $asset->increment('balance', $data['amount']);
+                $sharedAsset->increment('balance', $data['amount']);
             } else {
-                $asset->decrement('balance', $data['amount']);
+                $sharedAsset->decrement('balance', $data['amount']);
             }
         });
 
