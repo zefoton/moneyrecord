@@ -48,6 +48,9 @@
                 </div>
             </div>
 
+            {{-- Cloudflare Turnstile Bot Protection --}}
+            @include('partials.turnstile')
+
             <button type="submit" class="btn btn-primary btn-lg btn-block mt-4">
                 <i class="fa-solid fa-lock" aria-hidden="true"></i> Simpan Password Baru
             </button>

@@ -199,4 +199,94 @@ class BotProtectionTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('type', 'api_ping');
     }
+
+    #[Test]
+    public function login_enforces_turnstile_in_production_mode(): void
+    {
+        Setting::set('turnstile.enabled', true, 'security');
+        Setting::set('turnstile.mode', 'production', 'security');
+        Setting::set('turnstile.secret_key', 'test_secret', 'security');
+        Setting::set('turnstile.site_key', 'test_site', 'security');
+
+        $response = $this->post(route('login.store'), [
+            'username' => 'testuser',
+            'password' => 'secret123',
+            'cf-turnstile-response' => '',
+        ]);
+
+        $response->assertSessionHasErrors(['turnstile']);
+    }
+
+    #[Test]
+    public function register_enforces_turnstile_in_production_mode(): void
+    {
+        Setting::set('turnstile.enabled', true, 'security');
+        Setting::set('turnstile.mode', 'production', 'security');
+        Setting::set('turnstile.secret_key', 'test_secret', 'security');
+        Setting::set('turnstile.site_key', 'test_site', 'security');
+
+        $response = $this->post(route('register.store'), [
+            'nama_lengkap' => 'Test User',
+            'username' => 'newuser',
+            'email' => 'newuser@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'agree_terms' => '1',
+            'cf-turnstile-response' => '',
+        ]);
+
+        $response->assertSessionHasErrors(['turnstile']);
+    }
+
+    #[Test]
+    public function register_otp_verification_enforces_turnstile_in_production_mode(): void
+    {
+        Setting::set('turnstile.enabled', true, 'security');
+        Setting::set('turnstile.mode', 'production', 'security');
+        Setting::set('turnstile.secret_key', 'test_secret', 'security');
+        Setting::set('turnstile.site_key', 'test_site', 'security');
+
+        $response = $this->withSession(['register_email' => 'pending@example.com'])
+            ->post(route('register.otp.verify'), [
+                'otp' => '123456',
+                'cf-turnstile-response' => '',
+            ]);
+
+        $response->assertSessionHasErrors(['turnstile']);
+    }
+
+    #[Test]
+    public function forgot_password_otp_request_enforces_turnstile_in_production_mode(): void
+    {
+        Setting::set('turnstile.enabled', true, 'security');
+        Setting::set('turnstile.mode', 'production', 'security');
+        Setting::set('turnstile.secret_key', 'test_secret', 'security');
+        Setting::set('turnstile.site_key', 'test_site', 'security');
+
+        $user = User::factory()->create();
+
+        $response = $this->post(route('password.email'), [
+            'email' => $user->email,
+            'cf-turnstile-response' => '',
+        ]);
+
+        $response->assertSessionHasErrors(['turnstile']);
+    }
+
+    #[Test]
+    public function forgot_password_otp_verification_enforces_turnstile_in_production_mode(): void
+    {
+        Setting::set('turnstile.enabled', true, 'security');
+        Setting::set('turnstile.mode', 'production', 'security');
+        Setting::set('turnstile.secret_key', 'test_secret', 'security');
+        Setting::set('turnstile.site_key', 'test_site', 'security');
+
+        $response = $this->withSession(['reset_password_email' => 'user@example.com'])
+            ->post(route('password.otp.verify'), [
+                'otp' => '123456',
+                'cf-turnstile-response' => '',
+            ]);
+
+        $response->assertSessionHasErrors(['turnstile']);
+    }
 }

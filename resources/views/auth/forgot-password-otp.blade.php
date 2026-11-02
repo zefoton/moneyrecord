@@ -33,6 +33,9 @@
                 <p class="field-hint text-xs mt-2">Kode berlaku selama 10 menit.</p>
             </div>
 
+            {{-- Cloudflare Turnstile Bot Protection --}}
+            @include('partials.turnstile')
+
             <button type="submit" class="btn btn-primary btn-lg btn-block mt-4">
                 <i class="fa-solid fa-check" aria-hidden="true"></i> Verifikasi OTP
             </button>

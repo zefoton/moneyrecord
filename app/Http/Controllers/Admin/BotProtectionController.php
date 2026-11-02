@@ -233,3 +233,4 @@ class BotProtectionController extends Controller
         return substr($key, 0, 4) . str_repeat('•', max(8, $len - 8)) . substr($key, -4);
     }
 }
+

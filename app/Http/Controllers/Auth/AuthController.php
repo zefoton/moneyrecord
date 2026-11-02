@@ -220,11 +220,17 @@ class AuthController extends Controller
         return view('auth.register-otp', ['email' => $email]);
     }
 
-    public function verifyRegisterOtp(Request $request, SecurityLogger $security, AttributionService $attribution): RedirectResponse
+    public function verifyRegisterOtp(Request $request, SecurityLogger $security, AttributionService $attribution, TurnstileService $turnstile): RedirectResponse
     {
         $email = $request->session()->get('register_email');
         if (! $email) {
             return redirect()->route('register');
+        }
+
+        $captcha = $turnstile->verify($request->input('cf-turnstile-response'), $request->ip());
+
+        if (! $captcha['success']) {
+            throw ValidationException::withMessages(['turnstile' => $captcha['message']]);
         }
 
         $data = $request->validate([
