@@ -1233,6 +1233,7 @@ class MobileApiController extends Controller
         $invitations = SharedBookInvitation::query()
             ->where('invitee_id', $user->id)
             ->where('status', 'pending')
+            ->whereHas('book')
             ->with(['book:id,name,description,currency', 'inviter:id,nama_lengkap,username'])
             ->latest()
             ->get()
@@ -1276,7 +1277,7 @@ class MobileApiController extends Controller
 
         $book = $invitation->book;
         if (!$book) {
-            $invitation->update(['status' => 'rejected']);
+            $invitation->delete();
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Catatan bersama ini sudah tidak tersedia atau telah dihapus.',
