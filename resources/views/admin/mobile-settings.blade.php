@@ -214,12 +214,10 @@
                         </div>
 
                         {{-- Indikator & Progress Bar Unggah APK --}}
-                        <div id="apk-upload-progress-container" class="mt-3" style="display: none; border-radius: 10px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.06); padding: 14px;">
+                        <div id="apk-upload-progress-container" class="mt-3 hidden" hidden style="display: none !important; border-radius: 10px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.06); padding: 14px;">
                             <div class="flex items-center justify-between mb-2">
                                 <div class="flex items-center gap-2">
-                                    <span id="apk-progress-spinner" class="inline-block">
-                                        <i class="fa-solid fa-spinner fa-spin" style="color: #10b981;"></i>
-                                    </span>
+                                    <span id="apk-progress-spinner" class="inline-block"></span>
                                     <span id="apk-progress-status" style="font-weight: 600; font-size: 13px; color: #065f46;">
                                         Mengunggah berkas APK...
                                     </span>
@@ -240,7 +238,7 @@
                         </div>
 
                         {{-- Alert Error Unggah APK --}}
-                        <div id="apk-upload-error-alert" class="mt-3" style="display: none; border: 1px solid #f87171; background: #fef2f2; color: #dc2626; border-radius: 8px; padding: 10px 14px; font-size: 13px;">
+                        <div id="apk-upload-error-alert" class="mt-3 hidden" hidden style="display: none !important; border: 1px solid #f87171; background: #fef2f2; color: #dc2626; border-radius: 8px; padding: 10px 14px; font-size: 13px;">
                             <i class="fa-solid fa-circle-exclamation mr-1"></i> <span id="apk-upload-error-text"></span>
                         </div>
 
@@ -378,6 +376,7 @@
             const fileInput = document.getElementById('apk_file');
             const submitBtn = document.getElementById('btn-submit-apk');
             const progressContainer = document.getElementById('apk-upload-progress-container');
+            const progressSpinner = document.getElementById('apk-progress-spinner');
             const progressBar = document.getElementById('apk-progress-bar');
             const progressPercent = document.getElementById('apk-progress-percent');
             const progressStatus = document.getElementById('apk-progress-status');
@@ -400,9 +399,20 @@
                     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
                 }
 
-                // Reset UI
-                if (errorAlert) errorAlert.style.display = 'none';
-                if (progressContainer) progressContainer.style.display = 'block';
+                // Reset UI & Activate Progress
+                if (errorAlert) {
+                    errorAlert.hidden = true;
+                    errorAlert.classList.add('hidden');
+                    errorAlert.style.setProperty('display', 'none', 'important');
+                }
+                if (progressContainer) {
+                    progressContainer.hidden = false;
+                    progressContainer.classList.remove('hidden');
+                    progressContainer.style.setProperty('display', 'block', 'important');
+                }
+                if (progressSpinner) {
+                    progressSpinner.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="color: #10b981;"></i>';
+                }
                 if (progressBar) progressBar.style.width = '0%';
                 if (progressPercent) progressPercent.textContent = '0%';
                 if (progressStatus) progressStatus.textContent = 'Mengunggah berkas APK...';
@@ -470,8 +480,17 @@
                             }
                         }
                         if (errorText) errorText.textContent = msg;
-                        if (errorAlert) errorAlert.style.display = 'block';
-                        if (progressContainer) progressContainer.style.display = 'none';
+                        if (errorAlert) {
+                            errorAlert.hidden = false;
+                            errorAlert.classList.remove('hidden');
+                            errorAlert.style.setProperty('display', 'block', 'important');
+                        }
+                        if (progressSpinner) progressSpinner.innerHTML = '';
+                        if (progressContainer) {
+                            progressContainer.hidden = true;
+                            progressContainer.classList.add('hidden');
+                            progressContainer.style.setProperty('display', 'none', 'important');
+                        }
                         if (submitBtn) {
                             submitBtn.disabled = false;
                             submitBtn.innerHTML = '<i class="fa-solid fa-upload mr-1"></i> Unggah Berkas APK';
@@ -481,8 +500,17 @@
 
                 xhr.onerror = function () {
                     if (errorText) errorText.textContent = 'Terjadi kesalahan jaringan atau koneksi terputus saat mengunggah.';
-                    if (errorAlert) errorAlert.style.display = 'block';
-                    if (progressContainer) progressContainer.style.display = 'none';
+                    if (errorAlert) {
+                        errorAlert.hidden = false;
+                        errorAlert.classList.remove('hidden');
+                        errorAlert.style.setProperty('display', 'block', 'important');
+                    }
+                    if (progressSpinner) progressSpinner.innerHTML = '';
+                    if (progressContainer) {
+                        progressContainer.hidden = true;
+                        progressContainer.classList.add('hidden');
+                        progressContainer.style.setProperty('display', 'none', 'important');
+                    }
                     if (submitBtn) {
                         submitBtn.disabled = false;
                         submitBtn.innerHTML = '<i class="fa-solid fa-upload mr-1"></i> Unggah Berkas APK';
