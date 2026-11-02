@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\MailController as AdminMailController;
 use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\BotProtectionController as AdminBotProtectionController;
 use App\Http\Controllers\Admin\SystemController as AdminSystemController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthController;
@@ -358,6 +359,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
                 ->name('cache.clear')->middleware('throttle:30,1');
             Route::post('pemeliharaan', [AdminSystemController::class, 'maintenance'])
                 ->name('maintenance')->middleware('throttle:30,1');
+
+            // ---- Bot Protection (Cloudflare Turnstile) ----
+            Route::prefix('bot-protection')->name('bot-protection.')->group(function () {
+                Route::get('/', [AdminBotProtectionController::class, 'index'])->name('index');
+                Route::put('/', [AdminBotProtectionController::class, 'update'])->name('update')->middleware('throttle:30,1');
+                Route::post('test', [AdminBotProtectionController::class, 'test'])->name('test')->middleware('throttle:30,1');
+            });
         });
 
         // ---- Pengaturan Aplikasi Mobile (Android) ----

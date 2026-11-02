@@ -35,10 +35,12 @@ return [
         ],
     ],
 
-'turnstile' => [
-        // Empty = captcha disabled (dev / self-hosted without Cloudflare).
-        'secret_key' => env('TURNSTILE_SECRET_KEY'),
-        'site_key'   => env('TURNSTILE_SITE_KEY'),
+    'turnstile' => [
+        'enabled'             => env('TURNSTILE_ENABLED', false),
+        'mode'                => env('TURNSTILE_MODE', 'develop'),
+        'secret_key'          => env('TURNSTILE_SECRET_KEY'),
+        'previous_secret_key' => env('TURNSTILE_PREVIOUS_SECRET_KEY'),
+        'site_key'            => env('TURNSTILE_SITE_KEY'),
     ],
 
     'telegram' => [

@@ -8,6 +8,7 @@ use App\Models\SecurityLog;
 use App\Models\User;
 use App\Services\MailService;
 use App\Services\SecurityLogger;
+use App\Services\TurnstileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -26,13 +27,19 @@ class PasswordResetOtpController extends Controller
         return view('auth.forgot-password');
     }
 
-    public function sendOtp(Request $request): RedirectResponse
+    public function sendOtp(Request $request, TurnstileService $turnstile): RedirectResponse
     {
         $data = $request->validate([
             'email' => ['required', 'string', app()->environment('testing') ? 'email:rfc' : 'email:rfc,dns', 'max:191'],
         ], [], [
             'email' => 'alamat email',
         ]);
+
+        $captcha = $turnstile->verify($request->input('cf-turnstile-response'), $request->ip());
+
+        if (! $captcha['success']) {
+            throw ValidationException::withMessages(['turnstile' => $captcha['message']]);
+        }
 
         $email = mb_strtolower(trim($data['email']));
         $user = User::query()->where('email', $email)->first();

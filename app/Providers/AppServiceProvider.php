@@ -18,7 +18,6 @@ class AppServiceProvider extends ServiceProvider
         // Turnstile needs the secret injected rather than read from config()
         // at construction, so config caching stays correct.
         $this->app->singleton(TurnstileService::class, fn () => new TurnstileService(
-            secret: (string) config('services.turnstile.secret_key'),
             timeout: 8,
         ));
     }
