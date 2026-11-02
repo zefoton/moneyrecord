@@ -1123,6 +1123,8 @@ class MobileApiController extends Controller
                 'id'                  => $book->id,
                 'name'                => $book->name,
                 'description'         => $book->description ?? '',
+                'icon'                => $book->icon ?? 'fa-solid fa-users-rectangle',
+                'color'               => $book->color ?? '#f97316',
                 'is_owner'            => $book->owner_id === $user->id,
                 'total_saldo'         => $totalSaldo,
                 'members'             => $book->members->map(fn ($m) => [
@@ -1258,30 +1260,46 @@ class MobileApiController extends Controller
     public function acceptInvitation(Request $request, SharedBookInvitation $invitation): JsonResponse
     {
         $user = $request->user();
-        if ($invitation->invitee_id !== $user->id || $invitation->status !== 'pending') {
+        if ($invitation->invitee_id !== $user->id) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Undangan tidak ditemukan atau sudah tidak berlaku.',
+                'message' => 'Anda tidak berhak mengakses undangan ini.',
+            ], 403);
+        }
+
+        if ($invitation->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Undangan tidak ditemukan atau sudah pernah ditanggapi.',
+            ], 404);
+        }
+
+        $book = $invitation->book;
+        if (!$book) {
+            $invitation->update(['status' => 'rejected']);
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Catatan bersama ini sudah tidak tersedia atau telah dihapus.',
             ], 404);
         }
 
         $invitation->update(['status' => 'accepted']);
-        $book = $invitation->book;
 
-        if ($book && !$book->hasMember($user)) {
+        if (!$book->hasMember($user)) {
             SharedBookMember::firstOrCreate([
                 'shared_book_id' => $book->id,
                 'user_id'        => $user->id,
+            ], [
                 'role'           => $invitation->role ?? 'member',
             ]);
         }
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Undangan berhasil disetujui! Anda sekarang tergabung dalam Catat Bersama "' . ($book?->name ?? '') . '".',
+            'message' => 'Undangan berhasil disetujui! Anda sekarang tergabung dalam Catat Bersama "' . ($book->name ?? '') . '".',
             'data'    => [
-                'book_id'   => $book?->id,
-                'book_name' => $book?->name,
+                'book_id'   => $book->id,
+                'book_name' => $book->name,
             ],
         ]);
     }
@@ -1292,10 +1310,17 @@ class MobileApiController extends Controller
     public function rejectInvitation(Request $request, SharedBookInvitation $invitation): JsonResponse
     {
         $user = $request->user();
-        if ($invitation->invitee_id !== $user->id || $invitation->status !== 'pending') {
+        if ($invitation->invitee_id !== $user->id) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Undangan tidak ditemukan atau sudah tidak berlaku.',
+                'message' => 'Anda tidak berhak mengakses undangan ini.',
+            ], 403);
+        }
+
+        if ($invitation->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Undangan tidak ditemukan atau sudah pernah ditanggapi.',
             ], 404);
         }
 
@@ -1304,6 +1329,101 @@ class MobileApiController extends Controller
         return response()->json([
             'status'  => 'success',
             'message' => 'Undangan berhasil ditolak.',
+        ]);
+    }
+
+    /**
+     * Update Pengaturan Catat Bersama (Nama, Deskripsi, Ikon, Warna)
+     */
+    public function updateSharedBook(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        if ($book->owner_id !== $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Hanya pemilik yang dapat mengubah pengaturan Catatan Bersama.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'name'        => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'icon'        => ['nullable', 'string', 'max:80'],
+            'color'       => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $book->update([
+            'name'        => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'icon'        => $validated['icon'] ?? $book->icon,
+            'color'       => $validated['color'] ?? $book->color,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Pengaturan Catat Bersama "' . $book->name . '" berhasil diperbarui.',
+            'data'    => [
+                'id'          => $book->id,
+                'name'        => $book->name,
+                'description' => $book->description ?? '',
+                'icon'        => $book->icon,
+                'color'       => $book->color,
+            ],
+        ]);
+    }
+
+    /**
+     * Hapus Catat Bersama (Danger Zone - Khusus Owner)
+     */
+    public function destroySharedBook(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        if ($book->owner_id !== $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Hanya pemilik yang dapat menghapus Catatan Bersama.',
+            ], 403);
+        }
+
+        $bookName = $book->name;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($book) {
+            $book->transactions()->delete();
+            $book->assets()->delete();
+            $book->categories()->delete();
+            $book->invitations()->delete();
+            $book->bookMembers()->delete();
+            $book->delete();
+        });
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Catat Bersama "' . $bookName . '" beserta seluruh riwayat transaksi & aset di dalamnya berhasil dihapus secara permanen.',
+        ]);
+    }
+
+    /**
+     * Keluar dari Catat Bersama (Member non-owner)
+     */
+    public function leaveSharedBook(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->hasMember($user), 403, 'Anda bukan anggota dari Catatan Bersama ini.');
+
+        if ($book->owner_id === $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Pemilik tidak dapat keluar dari Catatan Bersama. Gunakan opsi hapus jika buku tidak lagi digunakan.',
+            ], 422);
+        }
+
+        SharedBookMember::where('shared_book_id', $book->id)
+            ->where('user_id', $user->id)
+            ->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Anda telah berhasil keluar dari Catat Bersama "' . $book->name . '".',
         ]);
     }
 

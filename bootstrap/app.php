@@ -68,7 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->is('api/*') || $request->is('api') || $request->is('api-mobile*')) {
                 $response->headers->set('Access-Control-Allow-Origin', '*');
                 $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, HEAD');
-                $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin');
+                $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin, X-App-Version');
             }
             return $response;
         });
