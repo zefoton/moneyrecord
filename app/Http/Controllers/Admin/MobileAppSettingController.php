@@ -7,6 +7,7 @@ use App\Models\MobileAppRelease;
 use App\Models\Setting;
 use App\Services\AdminAudit;
 use App\Services\SecurityLogger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -94,12 +95,16 @@ class MobileAppSettingController extends Controller
             ->with('status', 'Pengaturan Aplikasi Mobile Android berhasil disimpan.');
     }
 
-    public function uploadApk(Request $request): RedirectResponse
+    public function uploadApk(Request $request): RedirectResponse|JsonResponse
     {
         $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($contentLength > 0 && empty($_POST) && empty($_FILES)) {
             $postLimit = ini_get('post_max_size');
-            return back()->with('error', "Ukuran berkas melampaui batas PHP post_max_size ({$postLimit}). Harap periksa limit server atau gunakan tombol Pindai Berkas APK di Server.")->withInput();
+            $msg = "Ukuran berkas melampaui batas PHP post_max_size ({$postLimit}). Harap periksa limit server atau gunakan tombol Pindai Berkas APK di Server.";
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['status' => 'error', 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg)->withInput();
         }
 
         if ($request->hasFile('apk_file')) {
@@ -116,6 +121,9 @@ class MobileAppSettingController extends Controller
                     UPLOAD_ERR_CANT_WRITE => "Gagal menulis berkas ke disk server (periksa permission atau sisa kuota disk).",
                     default               => "Berkas APK gagal diproses oleh server (kode error PHP: {$errCode}).",
                 };
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['status' => 'error', 'message' => "Gagal mengunggah berkas APK: {$reason}"], 422);
+                }
                 return back()->with('error', "Gagal mengunggah berkas APK: {$reason}")->withInput();
             }
         }
@@ -183,6 +191,14 @@ class MobileAppSettingController extends Controller
         Setting::set('mobile.apk_size', $sizeFormatted, 'mobile');
         Setting::set('mobile.apk_version', $version, 'mobile');
         Setting::set('mobile.apk_uploaded_at', now()->toDateTimeString(), 'mobile');
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'status'   => 'success',
+                'message'  => "Berkas APK {$cleanFilename} (v{$version}) berhasil diunggah dan diaktifkan.",
+                'redirect' => route('admin.mobile.index'),
+            ]);
+        }
 
         return redirect()->route('admin.mobile.index')
             ->with('status', "Berkas APK {$cleanFilename} (v{$version}) berhasil diunggah dan diaktifkan.");

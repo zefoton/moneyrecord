@@ -187,7 +187,7 @@
                         </a>
                     </div>
 
-                    <form action="{{ route('admin.mobile.upload-apk') }}" method="POST" enctype="multipart/form-data">
+                    <form id="form-upload-apk" action="{{ route('admin.mobile.upload-apk') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         <div class="field">
                             <label class="label" for="apk_file">Pilih Berkas APK (.apk) <span class="req">*</span></label>
@@ -213,8 +213,39 @@
                             </div>
                         </div>
 
+                        {{-- Indikator & Progress Bar Unggah APK --}}
+                        <div id="apk-upload-progress-container" class="mt-3" style="display: none; border-radius: 10px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.06); padding: 14px;">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <span id="apk-progress-spinner" class="inline-block">
+                                        <i class="fa-solid fa-spinner fa-spin" style="color: #10b981;"></i>
+                                    </span>
+                                    <span id="apk-progress-status" style="font-weight: 600; font-size: 13px; color: #065f46;">
+                                        Mengunggah berkas APK...
+                                    </span>
+                                </div>
+                                <span id="apk-progress-percent" style="font-weight: 700; font-size: 14px; color: #10b981;">
+                                    0%
+                                </span>
+                            </div>
+
+                            <div style="width: 100%; height: 10px; background: rgba(0, 0, 0, 0.08); border-radius: 999px; overflow: hidden; position: relative;">
+                                <div id="apk-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #10b981, #059669); border-radius: 999px; transition: width 0.15s ease-out;"></div>
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs text-muted mt-2" style="margin-top: 6px; font-size: 11px; color: #6b7280;">
+                                <span id="apk-progress-bytes">0 MB / 0 MB</span>
+                                <span id="apk-progress-speed">Kecepatan: 0 KB/s</span>
+                            </div>
+                        </div>
+
+                        {{-- Alert Error Unggah APK --}}
+                        <div id="apk-upload-error-alert" class="mt-3" style="display: none; border: 1px solid #f87171; background: #fef2f2; color: #dc2626; border-radius: 8px; padding: 10px 14px; font-size: 13px;">
+                            <i class="fa-solid fa-circle-exclamation mr-1"></i> <span id="apk-upload-error-text"></span>
+                        </div>
+
                         <div class="pt-2 flex justify-end">
-                            <button type="submit" class="btn btn-brand" style="background:#10b981;color:#fff;font-weight:600;">
+                            <button type="submit" id="btn-submit-apk" class="btn btn-brand" style="background:#10b981;color:#fff;font-weight:600;">
                                 <i class="fa-solid fa-upload mr-1"></i> Unggah Berkas APK
                             </button>
                         </div>
@@ -330,16 +361,137 @@
         const toggle = document.getElementById('toggle-playstore');
         const box = document.getElementById('playstore-url-box');
         const input = document.getElementById('playstore-url-input');
-        if (!toggle || !box) return;
+        if (toggle && box) {
+            toggle.addEventListener('change', function () {
+                if (this.checked) {
+                    box.classList.remove('hidden');
+                    if (input) input.focus();
+                } else {
+                    box.classList.add('hidden');
+                }
+            });
+        }
 
-        toggle.addEventListener('change', function () {
-            if (this.checked) {
-                box.classList.remove('hidden');
-                if (input) input.focus();
-            } else {
-                box.classList.add('hidden');
-            }
-        });
+        // Upload APK Progress Bar
+        const form = document.getElementById('form-upload-apk');
+        if (form) {
+            const fileInput = document.getElementById('apk_file');
+            const submitBtn = document.getElementById('btn-submit-apk');
+            const progressContainer = document.getElementById('apk-upload-progress-container');
+            const progressBar = document.getElementById('apk-progress-bar');
+            const progressPercent = document.getElementById('apk-progress-percent');
+            const progressStatus = document.getElementById('apk-progress-status');
+            const progressBytes = document.getElementById('apk-progress-bytes');
+            const progressSpeed = document.getElementById('apk-progress-speed');
+            const errorAlert = document.getElementById('apk-upload-error-alert');
+            const errorText = document.getElementById('apk-upload-error-text');
+
+            form.addEventListener('submit', function (e) {
+                if (!fileInput.files || fileInput.files.length === 0) return;
+
+                e.preventDefault();
+                const file = fileInput.files[0];
+
+                function formatBytes(bytes) {
+                    if (!bytes || bytes <= 0) return '0 B';
+                    const k = 1024;
+                    const sizes = ['B', 'KB', 'MB', 'GB'];
+                    const i = Math.floor(Math.log(bytes) / Math.log(k));
+                    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+                }
+
+                // Reset UI
+                if (errorAlert) errorAlert.style.display = 'none';
+                if (progressContainer) progressContainer.style.display = 'block';
+                if (progressBar) progressBar.style.width = '0%';
+                if (progressPercent) progressPercent.textContent = '0%';
+                if (progressStatus) progressStatus.textContent = 'Mengunggah berkas APK...';
+                if (progressBytes) progressBytes.textContent = `0 MB / ${formatBytes(file.size)}`;
+                if (progressSpeed) progressSpeed.textContent = 'Menghubungkan...';
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Mengunggah...';
+                }
+
+                const formData = new FormData(form);
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', form.action, true);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.setRequestHeader('Accept', 'application/json');
+
+                let lastLoaded = 0;
+                let lastTime = Date.now();
+
+                xhr.upload.onprogress = function (event) {
+                    if (event.lengthComputable) {
+                        const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+                        if (progressBar) progressBar.style.width = percent + '%';
+                        if (progressPercent) progressPercent.textContent = percent + '%';
+                        if (progressBytes) progressBytes.textContent = `${formatBytes(event.loaded)} / ${formatBytes(event.total)}`;
+
+                        const now = Date.now();
+                        const timeDiff = (now - lastTime) / 1000;
+                        if (timeDiff >= 0.5) {
+                            const bytesDiff = event.loaded - lastLoaded;
+                            const speed = bytesDiff / timeDiff;
+                            if (progressSpeed) progressSpeed.textContent = `Kecepatan: ${formatBytes(speed)}/s`;
+                            lastLoaded = event.loaded;
+                            lastTime = now;
+                        }
+
+                        if (percent >= 100) {
+                            if (progressStatus) progressStatus.textContent = 'Memverifikasi dan memproses rilis di server...';
+                            if (progressSpeed) progressSpeed.textContent = 'Menyimpan...';
+                        }
+                    }
+                };
+
+                xhr.onload = function () {
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        if (progressBar) progressBar.style.width = '100%';
+                        if (progressPercent) progressPercent.textContent = '100%';
+                        if (progressStatus) progressStatus.textContent = 'Berhasil diunggah! Memuat ulang halaman...';
+                        setTimeout(function () {
+                            window.location.reload();
+                        }, 800);
+                    } else {
+                        let msg = 'Gagal mengunggah berkas APK.';
+                        try {
+                            const resp = JSON.parse(xhr.responseText);
+                            if (resp.message) {
+                                msg = resp.message;
+                            } else if (resp.errors && resp.errors.apk_file) {
+                                msg = resp.errors.apk_file[0];
+                            }
+                        } catch (_) {
+                            if (xhr.status === 413) {
+                                msg = 'Ukuran berkas melebihi batas maksimum unggahan server (HTTP 413 Payload Too Large).';
+                            }
+                        }
+                        if (errorText) errorText.textContent = msg;
+                        if (errorAlert) errorAlert.style.display = 'block';
+                        if (progressContainer) progressContainer.style.display = 'none';
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = '<i class="fa-solid fa-upload mr-1"></i> Unggah Berkas APK';
+                        }
+                    }
+                };
+
+                xhr.onerror = function () {
+                    if (errorText) errorText.textContent = 'Terjadi kesalahan jaringan atau koneksi terputus saat mengunggah.';
+                    if (errorAlert) errorAlert.style.display = 'block';
+                    if (progressContainer) progressContainer.style.display = 'none';
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fa-solid fa-upload mr-1"></i> Unggah Berkas APK';
+                    }
+                };
+
+                xhr.send(formData);
+            });
+        }
     });
 </script>
 @endpush
