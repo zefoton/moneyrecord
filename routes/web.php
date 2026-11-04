@@ -217,6 +217,10 @@ Route::middleware(['auth', EnforceSessionSlug::class])->group(function () {
     Route::post('/catat-bersama/{book}/keluar', [SharedBookController::class, 'leave'])->name('shared.leave');
     Route::post('/catat-bersama/undangan/{invitation}/setujui', [SharedBookController::class, 'acceptInvitation'])->name('shared.invitation.accept');
     Route::post('/catat-bersama/undangan/{invitation}/tolak', [SharedBookController::class, 'rejectInvitation'])->name('shared.invitation.reject');
+    Route::post('/catat-bersama/{book}/permintaan-saldo', [SharedBookController::class, 'storeFundRequest'])->name('shared.fund-requests.store');
+    Route::post('/catat-bersama/{book}/permintaan-saldo/{fundRequest}/setujui', [SharedBookController::class, 'acceptFundRequest'])->name('shared.fund-requests.accept');
+    Route::post('/catat-bersama/{book}/permintaan-saldo/{fundRequest}/tolak', [SharedBookController::class, 'rejectFundRequest'])->name('shared.fund-requests.reject');
+    Route::delete('/catat-bersama/{book}/permintaan-saldo/{fundRequest}', [SharedBookController::class, 'cancelFundRequest'])->name('shared.fund-requests.cancel');
 
     // ---- Profile & settings ----
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile');
@@ -450,6 +454,10 @@ $mobileRoutes = function () {
         Route::post('/shared-books/{book}/members', [MobileApiController::class, 'addSharedBookMember'])->name('shared-books.members.store');
         Route::delete('/shared-books/{book}/members/{memberUser}', [MobileApiController::class, 'removeSharedBookMember'])->name('shared-books.members.destroy');
         Route::post('/shared-books/{book}/transactions', [MobileApiController::class, 'storeSharedBookTransaction'])->name('shared-books.transactions.store');
+        Route::post('/shared-books/{book}/fund-requests', [MobileApiController::class, 'storeFundRequest'])->name('shared-books.fund-requests.store');
+        Route::post('/shared-books/{book}/fund-requests/{fundRequest}/accept', [MobileApiController::class, 'acceptFundRequest'])->name('shared-books.fund-requests.accept');
+        Route::post('/shared-books/{book}/fund-requests/{fundRequest}/reject', [MobileApiController::class, 'rejectFundRequest'])->name('shared-books.fund-requests.reject');
+        Route::delete('/shared-books/{book}/fund-requests/{fundRequest}', [MobileApiController::class, 'cancelFundRequest'])->name('shared-books.fund-requests.cancel');
         Route::get('/invitations', [MobileApiController::class, 'invitations'])->name('invitations.index');
         Route::get('/notifications', [MobileApiController::class, 'notifications'])->name('notifications.index');
         Route::post('/notifications/read', [MobileApiController::class, 'markNotificationRead'])->name('notifications.read.mobile');

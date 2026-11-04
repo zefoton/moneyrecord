@@ -34,6 +34,8 @@
     </div>
 </div>
 
+@include('pages.shared.partials.fund-requests-banner')
+
 {{-- ---------- 4 Stat Tiles with Real Sparklines ---------- --}}
 <div class="stat-grid stat-grid-4 mb-4">
     <div class="stat stat-brand">
@@ -187,81 +189,6 @@
 </div>
 
 {{-- ---------- Modal: Tambah Transaksi Bersama ---------- --}}
-<div class="modal-backdrop" id="shared-trx-create" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shared-trx-title">
-        <div class="modal-head">
-            <h2 class="font-semibold" id="shared-trx-title">Catat Transaksi Bersama</h2>
-            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
-                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-            </button>
-        </div>
-        <form method="POST" action="{{ route('shared.transactions.store', $book) }}">
-            @csrf
-            <div class="modal-body">
-                <div class="grid-2 mb-3">
-                    <div class="field m-0">
-                        <label class="label" for="st_type">Jenis Transaksi</label>
-                        <select id="st_type" name="type" class="select" required>
-                            <option value="expense">Pengeluaran (Uang Keluar)</option>
-                            <option value="income">Pemasukan / Iuran (Uang Masuk)</option>
-                        </select>
-                    </div>
-                    <div class="field m-0">
-                        <label class="label" for="st_amount">Nominal (Rp) <span class="text-expense">*</span></label>
-                        <input type="number" id="st_amount" name="amount" class="input" min="1" step="any" required placeholder="0">
-                    </div>
-                </div>
-
-                <div class="grid-2 mb-3">
-                    <div class="field m-0">
-                        <label class="label" for="st_date">Tanggal</label>
-                        <input type="date" id="st_date" name="date" class="input" value="{{ now()->format('Y-m-d') }}" required>
-                    </div>
-                    <div class="field m-0">
-                        <label class="label" for="st_asset">Aset yang Digunakan / Sumber Dana <span class="text-expense">*</span></label>
-                        <select id="st_asset" name="asset_id" class="select" required>
-                            @if (isset($personalAssets) && $personalAssets->isNotEmpty())
-                                <optgroup label="Aset Pribadi Anda (Saldo berkurang & masuk pengeluaran pribadi)">
-                                    @foreach ($personalAssets as $pa)
-                                        <option value="personal:{{ $pa->id }}">[Pribadi] {{ $pa->name }} ({{ \App\Support\Money::rupiah($pa->balance) }})</option>
-                                    @endforeach
-                                </optgroup>
-                            @endif
-                            @if ($assets->isNotEmpty())
-                                <optgroup label="Kas Catatan Bersama (Menggunakan saldo kas bersama)">
-                                    @foreach ($assets as $a)
-                                        <option value="shared:{{ $a->id }}">[Kas Bersama] {{ $a->name }} ({{ \App\Support\Money::rupiah($a->balance) }})</option>
-                                    @endforeach
-                                </optgroup>
-                            @endif
-                        </select>
-                        <p class="text-xs text-muted mt-1">Pilih aset pribadi untuk mentransfer/menalangi dari dompet pribadi Anda.</p>
-                    </div>
-                </div>
-
-                <div class="field mb-3">
-                    <label class="label" for="st_category">Kategori</label>
-                    <select id="st_category" name="category_id" class="select">
-                        <option value="">Pilih Kategori (opsional)</option>
-                        @foreach ($book->categories as $c)
-                            <option value="{{ $c->id }}">{{ $c->name }} ({{ $c->type === 'income' ? 'Pemasukan' : 'Pengeluaran' }})</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="field">
-                    <label class="label" for="st_desc">Keterangan Transaksi</label>
-                    <input type="text" id="st_desc" name="description" class="input" placeholder="Contoh: Beli makan siang rapat, Iuran bulanan Budi">
-                </div>
-            </div>
-            <div class="modal-foot">
-                <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
-                <button type="submit" class="btn btn-primary">
-                    <i class="fa-solid fa-check" aria-hidden="true"></i> Simpan Transaksi
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
+@include('pages.shared.partials.transaction-modal')
 
 @endsection
