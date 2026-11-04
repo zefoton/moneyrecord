@@ -1,19 +1,21 @@
 {{-- ---------- Banner Permintaan Saldo Masuk & Keluar ---------- --}}
 @if (isset($incomingFundRequests) && $incomingFundRequests->isNotEmpty())
-    <div class="card card-pad mb-4 border-l-4" style="border-left: 4px solid #f97316; background: rgba(249, 115, 22, 0.04);">
+    <div class="card card-pad mb-4" style="border-left: 4px solid var(--warning-color, #f59e0b); background: rgba(245, 158, 11, 0.04);">
         <div class="flex items-center justify-between mb-3">
             <h3 class="font-bold flex items-center gap-2 text-warning" style="margin: 0; font-size: 15px;">
                 <i class="fa-solid fa-bell" aria-hidden="true"></i> Permintaan Saldo Masuk ({{ $incomingFundRequests->count() }})
             </h3>
-            <span class="badge badge-warning">Menunggu Tindakan Anda</span>
+            <span class="badge badge-warning">Menunggu Konfirmasi Anda</span>
         </div>
-        <p class="text-xs text-muted mb-3">Anggota berikut meminta Anda menyetorkan saldo/iuran ke kas bersama ini. Saldo aset pribadi Anda hanya akan terpotong setelah Anda menyetujuinya.</p>
+        <p class="text-xs text-muted mb-3">
+            Anggota berikut meminta Anda menyetorkan saldo/iuran ke kas bersama ini. Klik <strong>Terima</strong> untuk memilih aset pribadi Anda yang akan dikurangi.
+        </p>
 
         <div class="flex flex-col gap-2">
             @foreach ($incomingFundRequests as $req)
-                <div class="card card-pad flex items-center justify-between gap-3 flex-wrap" style="background: var(--surface-bg, #fff);">
+                <div class="card card-pad flex items-center justify-between gap-3 flex-wrap" style="background: var(--surface, #fff);">
                     <div class="flex items-center gap-3">
-                        <div class="avatar avatar-sm" style="background: rgba(249, 115, 22, 0.15); color: #f97316; font-weight: bold; border-radius: 999px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
+                        <div class="avatar avatar-sm" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; font-weight: bold; border-radius: 999px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;">
                             <i class="fa-solid fa-hand-holding-dollar"></i>
                         </div>
                         <div>
@@ -22,7 +24,7 @@
                                 <span class="text-xs text-muted font-normal">(@{{ $req->requester?->username }})</span>
                             </div>
                             <div class="text-xs text-muted mt-0.5">
-                                Meminta: <strong class="text-expense">{{ \App\Support\Money::rupiah($req->amount) }}</strong>
+                                Meminta Iuran: <strong class="text-brand font-bold">{{ \App\Support\Money::rupiah($req->amount) }}</strong>
                                 @if ($req->description)
                                     &bull; <em>"{{ $req->description }}"</em>
                                 @endif
@@ -32,8 +34,15 @@
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <button type="button" class="btn btn-primary btn-sm" data-open-modal="accept-fund-req-{{ $req->id }}">
-                            <i class="fa-solid fa-check" aria-hidden="true"></i> Terima & Setor
+                        <button type="button" class="btn btn-primary btn-sm"
+                                onclick="openAcceptFundRequestModal(
+                                    '{{ $req->id }}',
+                                    '{{ addslashes($req->requester?->nama_lengkap ?: $req->requester?->username ?: 'Anggota') }}',
+                                    '{{ \App\Support\Money::rupiah($req->amount) }}',
+                                    {{ (float) $req->amount }},
+                                    '{{ addslashes($req->description ?? '') }}'
+                                )">
+                            <i class="fa-solid fa-check" aria-hidden="true"></i> Terima
                         </button>
 
                         <form method="POST" action="{{ route('shared.fund-requests.reject', [$book, $req]) }}" onsubmit="return confirm('Apakah Anda yakin ingin menolak permintaan saldo ini?');">
@@ -44,61 +53,13 @@
                         </form>
                     </div>
                 </div>
-
-                {{-- Modal Terima Permintaan Saldo --}}
-                <div class="modal-backdrop" id="accept-fund-req-{{ $req->id }}" hidden>
-                    <div class="modal" role="dialog" aria-modal="true">
-                        <div class="modal-head">
-                            <h2 class="font-semibold">Terima Permintaan Saldo</h2>
-                            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
-                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                        <form method="POST" action="{{ route('shared.fund-requests.accept', [$book, $req]) }}">
-                            @csrf
-                            <div class="modal-body">
-                                <p class="text-sm mb-3">
-                                    Anda akan menyetorkan <strong>{{ \App\Support\Money::rupiah($req->amount) }}</strong> ke kas bersama <strong>{{ $book->name }}</strong> sesuai permintaan dari <strong>{{ $req->requester?->nama_lengkap ?: $req->requester?->username }}</strong>.
-                                </p>
-                                @if ($req->description)
-                                    <div class="alert alert-neutral mb-3 text-xs">
-                                        <strong>Keperluan:</strong> {{ $req->description }}
-                                    </div>
-                                @endif
-
-                                <div class="field mb-3">
-                                    <label class="label" for="accept_asset_{{ $req->id }}">Pilih Aset Pribadi untuk Pembayaran <span class="text-expense">*</span></label>
-                                    <select id="accept_asset_{{ $req->id }}" name="asset_id" class="select" required>
-                                        @if (isset($personalAssets) && $personalAssets->isNotEmpty())
-                                            @foreach ($personalAssets as $pa)
-                                                <option value="personal:{{ $pa->id }}" {{ $pa->balance < $req->amount ? 'disabled' : '' }}>
-                                                    {{ $pa->name }} (Saldo: {{ \App\Support\Money::rupiah($pa->balance) }})
-                                                    @if ($pa->balance < $req->amount) - [Saldo tidak mencukupi] @endif
-                                                </option>
-                                            @endforeach
-                                        @else
-                                            <option value="" disabled selected>Tidak ada aset pribadi</option>
-                                        @endif
-                                    </select>
-                                    <p class="text-xs text-muted mt-1">Saldo aset pribadi Anda akan berkurang dan otomatis tercatat di riwayat pengeluaran pribadi Anda.</p>
-                                </div>
-                            </div>
-                            <div class="modal-foot">
-                                <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fa-solid fa-check" aria-hidden="true"></i> Konfirmasi & Setor Saldo
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
             @endforeach
         </div>
     </div>
 @endif
 
 @if (isset($outgoingFundRequests) && $outgoingFundRequests->isNotEmpty())
-    <div class="card card-pad mb-4 border-l-4" style="border-left: 4px solid #3b82f6; background: rgba(59, 130, 246, 0.04);">
+    <div class="card card-pad mb-4" style="border-left: 4px solid var(--brand-color, #3b82f6); background: rgba(59, 130, 246, 0.04);">
         <div class="flex items-center justify-between mb-2">
             <h4 class="font-semibold text-sm flex items-center gap-2 text-brand" style="margin: 0;">
                 <i class="fa-solid fa-clock-rotate-left"></i> Permintaan Saldo Terkirim ({{ $outgoingFundRequests->count() }})
@@ -108,7 +69,7 @@
             @foreach ($outgoingFundRequests as $outReq)
                 <div class="flex items-center justify-between gap-3 text-xs py-1 flex-wrap">
                     <div>
-                        Menunggu persetujuan dari <strong>{{ $outReq->targetUser?->nama_lengkap ?: $outReq->targetUser?->username }}</strong> sebesar <strong>{{ \App\Support\Money::rupiah($outReq->amount) }}</strong>
+                        Menunggu persetujuan dari <strong>{{ $outReq->targetUser?->nama_lengkap ?: $outReq->targetUser?->username }}</strong> sebesar <strong class="text-brand">{{ \App\Support\Money::rupiah($outReq->amount) }}</strong>
                         @if ($outReq->description)
                             &bull; <em>"{{ $outReq->description }}"</em>
                         @endif
@@ -126,3 +87,141 @@
         </div>
     </div>
 @endif
+
+{{-- ---------- Modal Terima Permintaan Saldo (Root Level) ---------- --}}
+<div class="modal-backdrop" id="modal-accept-fund-request" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-accept-fund-req-title">
+        <div class="modal-head">
+            <div class="flex items-center gap-2">
+                <div class="avatar avatar-sm bg-brand-light text-brand">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                </div>
+                <div>
+                    <h2 class="font-semibold text-base leading-tight" id="modal-accept-fund-req-title">Terima Permintaan Saldo</h2>
+                    <p class="text-xs text-muted leading-tight mt-0.5">Pilih aset pribadi untuk pembayaran</p>
+                </div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal aria-label="Tutup">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="" id="form-accept-fund-request">
+            @csrf
+            <div class="modal-body">
+                {{-- Detail Permintaan Box --}}
+                <div class="p-3 rounded-xl border border-border mb-3" style="background: rgba(59, 130, 246, 0.05);">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-xs text-muted">Peminta Dana:</span>
+                        <strong id="accept_modal_requester_name" class="text-sm font-semibold text-foreground">-</strong>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-xs text-muted">Nominal Iuran:</span>
+                        <strong id="accept_modal_amount_formatted" class="text-base font-bold text-brand">-</strong>
+                    </div>
+                    <div id="accept_modal_desc_wrapper" class="text-xs text-muted pt-1 border-t border-border mt-1" style="display: none;">
+                        <span>Keperluan: </span><em id="accept_modal_desc" class="text-foreground font-medium">-</em>
+                    </div>
+                </div>
+
+                {{-- Pilih Aset Pribadi --}}
+                <div class="field mb-3">
+                    <label class="label font-semibold" for="accept_personal_asset_id">
+                        Pilih Aset Pribadi Anda (Yang Mau Dikurangi) <span class="text-expense">*</span>
+                    </label>
+                    <select id="accept_personal_asset_id" name="asset_id" class="select font-medium" required>
+                        @if (isset($personalAssets) && $personalAssets->isNotEmpty())
+                            @foreach ($personalAssets as $pa)
+                                <option value="personal:{{ $pa->id }}" data-balance="{{ (float) $pa->balance }}">
+                                    {{ $pa->name }} (Saldo: {{ \App\Support\Money::rupiah($pa->balance) }})
+                                </option>
+                            @endforeach
+                        @else
+                            <option value="" disabled selected>Belum ada aset pribadi terdaftar</option>
+                        @endif
+                    </select>
+                    <div id="accept_asset_warning" class="text-xs text-expense mt-1 font-medium" style="display: none;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Saldo aset ini tidak mencukupi untuk nominal permintaan.
+                    </div>
+                    <p class="text-xs text-muted mt-1.5 leading-relaxed">
+                        Saldo aset pribadi yang Anda pilih akan langsung berkurang dan otomatis masuk ke saldo <strong>Kas Bersama ({{ $book->name }})</strong>.
+                    </p>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+                <button type="submit" class="btn btn-primary" id="btn_submit_accept_fund">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Konfirmasi & Bayar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let acceptCurrentReqAmount = 0;
+
+function openAcceptFundRequestModal(requestId, requesterName, amountFormatted, amountNumeric, description) {
+    acceptCurrentReqAmount = amountNumeric || 0;
+
+    // Update Action URL
+    const form = document.getElementById('form-accept-fund-request');
+    form.action = "{{ url('shared/' . $book->id . '/fund-requests') }}/" + requestId + "/accept";
+
+    // Update Request Details in Modal
+    document.getElementById('accept_modal_requester_name').textContent = requesterName;
+    document.getElementById('accept_modal_amount_formatted').textContent = amountFormatted;
+
+    const descWrapper = document.getElementById('accept_modal_desc_wrapper');
+    const descText = document.getElementById('accept_modal_desc');
+    if (description && description.trim() !== '') {
+        descText.textContent = description;
+        descWrapper.style.display = 'block';
+    } else {
+        descWrapper.style.display = 'none';
+    }
+
+    // Validate Selected Asset Balance
+    checkAcceptAssetBalance();
+
+    // Open Modal via App
+    const modalEl = document.getElementById('modal-accept-fund-request');
+    if (window.App && typeof window.App.openModal === 'function') {
+        window.App.openModal(modalEl);
+    } else {
+        modalEl.hidden = false;
+        modalEl.classList.add('is-open');
+    }
+}
+
+function checkAcceptAssetBalance() {
+    const select = document.getElementById('accept_personal_asset_id');
+    const warning = document.getElementById('accept_asset_warning');
+    const submitBtn = document.getElementById('btn_submit_accept_fund');
+
+    if (!select || select.options.length === 0) return;
+
+    const selectedOption = select.options[select.selectedIndex];
+    if (!selectedOption) return;
+
+    const balance = parseFloat(selectedOption.getAttribute('data-balance') || '0');
+
+    if (balance < acceptCurrentReqAmount) {
+        warning.style.display = 'block';
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    } else {
+        warning.style.display = 'none';
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const select = document.getElementById('accept_personal_asset_id');
+    if (select) {
+        select.addEventListener('change', checkAcceptAssetBalance);
+    }
+});
+</script>
