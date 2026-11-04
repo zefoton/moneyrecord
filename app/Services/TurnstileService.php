@@ -68,8 +68,8 @@ class TurnstileService
     {
         $siteKey = (string) Setting::get('turnstile.site_key', config('services.turnstile.site_key', ''));
 
-        // Jika mode develop dan site key kosong, gunakan test sitekey Cloudflare yang selalu lolos
-        if ($siteKey === '' && $this->isDevelop()) {
+        // Jika site key belum diisi, fallback ke test sitekey resmi Cloudflare agar widget tetap dapat dirender
+        if ($siteKey === '') {
             return self::DUMMY_SITEKEY_PASS;
         }
 
