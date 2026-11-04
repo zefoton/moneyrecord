@@ -251,6 +251,18 @@ class SharedBookController extends Controller
             ->get();
 
         $otherMembers = $book->members()->where('users.id', '!=', $user->id)->get();
+        if ($book->owner_id !== $user->id && $book->owner) {
+            if (!$otherMembers->contains('id', $book->owner_id)) {
+                $otherMembers->push($book->owner);
+            }
+        }
+        $existingMemberIds = $otherMembers->pluck('id')->push($user->id)->all();
+        $otherUsers = User::query()
+            ->whereNotIn('id', $existingMemberIds)
+            ->orderBy('nama_lengkap')
+            ->orderBy('username')
+            ->limit(50)
+            ->get();
 
         return view('pages.shared.show', [
             'book' => $book,
@@ -263,6 +275,7 @@ class SharedBookController extends Controller
             'incomingFundRequests' => $incomingFundRequests,
             'outgoingFundRequests' => $outgoingFundRequests,
             'otherMembers' => $otherMembers,
+            'otherUsers' => $otherUsers,
             'income' => $income,
             'expense' => $expense,
             'net' => $net,
@@ -330,6 +343,18 @@ class SharedBookController extends Controller
             ->get();
 
         $otherMembers = $book->members()->where('users.id', '!=', $user->id)->get();
+        if ($book->owner_id !== $user->id && $book->owner) {
+            if (!$otherMembers->contains('id', $book->owner_id)) {
+                $otherMembers->push($book->owner);
+            }
+        }
+        $existingMemberIds = $otherMembers->pluck('id')->push($user->id)->all();
+        $otherUsers = User::query()
+            ->whereNotIn('id', $existingMemberIds)
+            ->orderBy('nama_lengkap')
+            ->orderBy('username')
+            ->limit(50)
+            ->get();
 
         return view('pages.shared.transactions', [
             'book' => $book,
@@ -340,6 +365,7 @@ class SharedBookController extends Controller
             'incomingFundRequests' => $incomingFundRequests,
             'outgoingFundRequests' => $outgoingFundRequests,
             'otherMembers' => $otherMembers,
+            'otherUsers' => $otherUsers,
             'dari' => $dari,
             'sampai' => $sampai,
             'labelPeriode' => $labelPeriode,
@@ -439,12 +465,21 @@ class SharedBookController extends Controller
                 'description'    => ['nullable', 'string', 'max:255'],
             ]);
 
-            $targetUser = $book->members()->where('users.id', $data['target_user_id'])->first();
+            $targetUser = User::find($data['target_user_id']);
             if (!$targetUser) {
-                return back()->with('error', 'Anggota yang dipilih tidak ditemukan.');
+                return back()->with('error', 'Pengguna yang dipilih tidak ditemukan.');
             }
             if ($targetUser->id === $user->id) {
                 return back()->with('error', 'Tidak dapat meminta saldo ke akun sendiri.');
+            }
+
+            if (!$book->hasMember($targetUser)) {
+                SharedBookMember::firstOrCreate([
+                    'shared_book_id' => $book->id,
+                    'user_id'        => $targetUser->id,
+                ], [
+                    'role' => 'member',
+                ]);
             }
 
             SharedBookFundRequest::create([
@@ -583,12 +618,21 @@ class SharedBookController extends Controller
             'description'    => ['nullable', 'string', 'max:255'],
         ]);
 
-        $targetUser = $book->members()->where('users.id', $data['target_user_id'])->first();
+        $targetUser = User::find($data['target_user_id']);
         if (!$targetUser) {
-            return back()->with('error', 'Anggota yang dipilih tidak ditemukan dalam buku kas ini.');
+            return back()->with('error', 'Pengguna yang dipilih tidak ditemukan.');
         }
         if ($targetUser->id === $user->id) {
             return back()->with('error', 'Tidak dapat meminta saldo ke diri sendiri.');
+        }
+
+        if (!$book->hasMember($targetUser)) {
+            SharedBookMember::firstOrCreate([
+                'shared_book_id' => $book->id,
+                'user_id'        => $targetUser->id,
+            ], [
+                'role' => 'member',
+            ]);
         }
 
         SharedBookFundRequest::create([
