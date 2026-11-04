@@ -34,6 +34,16 @@
         <p class="help-lead">Perjalanan evolusi Money Record dari generasi awal hingga era pencatatan modern berbasis AI.</p>
     </div>
 
+    {{-- Switcher Tab Platform: Web vs Mobile --}}
+    <div class="flex items-center gap-2 mb-4 p-1 bg-surface-muted rounded-xl border border-border" style="max-width: 360px;">
+        <a href="{{ route('changelog') }}" class="flex-1 text-center py-2 px-3 rounded-lg text-xs font-semibold bg-surface text-brand shadow-sm border border-border transition-all">
+            <i class="fa-solid fa-globe mr-1"></i> Changelog Web
+        </a>
+        <a href="{{ route('mobile.changelog') }}" class="flex-1 text-center py-2 px-3 rounded-lg text-xs font-medium text-muted hover:text-foreground transition-all">
+            <i class="fa-solid fa-mobile-screen mr-1"></i> Changelog Mobile
+        </a>
+    </div>
+
     @forelse ($changelogs as $log)
         <article class="card card-pad mb-4">
             <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
@@ -66,7 +76,8 @@
 
 <footer class="help-footer">
     <a href="{{ route('help.index') }}">Bantuan</a> ·
-    <a href="{{ route('changelog') }}">Changelog</a> ·
+    <a href="{{ route('changelog') }}">Changelog Web</a> ·
+    <a href="{{ route('mobile.changelog') }}">Changelog Mobile</a> ·
     <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> ·
     <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a> ·
     <a href="{{ route('legal.contact') }}">Kontak</a>

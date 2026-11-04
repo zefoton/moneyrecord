@@ -1,0 +1,109 @@
+@extends('layouts.admin')
+
+@section('title', 'Kelola Catatan Rilis Mobile (Changelog)')
+@section('page-title', 'Catatan Rilis Mobile (Changelog)')
+
+@section('content')
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+        <div>
+            <p class="text-muted m-0">
+                Kelola riwayat versi pembaruan aplikasi mobile Android &amp; iOS yang tampil di halaman publik <code>/mobile/changelog</code>.
+            </p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('admin.changelog.index') }}" class="btn btn-ghost btn-sm">
+                <i class="fa-solid fa-globe" aria-hidden="true"></i> Changelog Web
+            </a>
+            <a href="{{ route('admin.mobile-changelog.create') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Rilis Mobile
+            </a>
+        </div>
+    </div>
+
+    {{-- Switcher Tab Platform --}}
+    <div class="flex items-center gap-2 mb-4 p-1 bg-surface-muted rounded-xl border border-border" style="max-width: 360px;">
+        <a href="{{ route('admin.changelog.index') }}" class="flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-medium text-muted hover:text-foreground transition-all">
+            <i class="fa-solid fa-globe mr-1"></i> Rilis Web
+        </a>
+        <a href="{{ route('admin.mobile-changelog.index') }}" class="flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold bg-surface text-brand shadow-sm border border-border transition-all">
+            <i class="fa-solid fa-mobile-screen mr-1"></i> Rilis Mobile
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Versi &amp; Judul</th>
+                        <th>Badge</th>
+                        <th>Tanggal Rilis</th>
+                        <th>Status</th>
+                        <th class="sys-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($changelogs as $item)
+                        <tr>
+                            <td>
+                                <div class="font-semibold">{{ $item->version }} - {{ $item->title }}</div>
+                                @if ($item->summary)
+                                    <div class="text-xs text-muted truncate max-400">{{ $item->summary }}</div>
+                                @endif
+                                <div class="text-xs text-muted mt-1">
+                                    {{ count($item->items ?: []) }} poin pembaruan
+                                </div>
+                            </td>
+                            <td>
+                                @if ($item->badge_label)
+                                    <span class="badge {{ $item->badge_class ?: 'badge-brand' }}">{{ $item->badge_label }}</span>
+                                @else
+                                    <span class="text-muted text-xs">-</span>
+                                @endif
+                            </td>
+                            <td class="text-xs text-muted sys-nowrap-cell">
+                                {{ $item->release_date ? $item->release_date->format('d M Y') : '-' }}
+                            </td>
+                            <td>
+                                @if ($item->is_published)
+                                    <span class="badge badge-income">Terbit</span>
+                                @else
+                                    <span class="badge badge-neutral">Draf</span>
+                                @endif
+                            </td>
+                            <td class="sys-right">
+                                <div class="flex sys-tight sys-justify-end">
+                                    <a href="{{ route('admin.mobile-changelog.edit', $item) }}"
+                                       class="btn btn-ghost btn-icon btn-sm" title="Edit">
+                                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                                    </a>
+                                    <form method="POST" action="{{ route('admin.mobile-changelog.destroy', $item) }}"
+                                          data-confirm="Hapus catatan rilis mobile versi {{ $item->version }} ini?">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-ghost btn-icon btn-sm text-danger" title="Hapus">
+                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-6">
+                                Belum ada catatan rilis mobile. Klik tombol "Tambah Rilis Mobile" untuk membuat baru.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if ($changelogs->hasPages())
+            <div class="card-foot">
+                {{ $changelogs->links() }}
+            </div>
+        @endif
+    </div>
+@endsection
+

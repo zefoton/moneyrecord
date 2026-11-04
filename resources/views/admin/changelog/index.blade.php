@@ -8,8 +8,23 @@
         <p class="text-muted m-0">
             Kelola riwayat versi pembaruan aplikasi yang tampil di halaman publik <code>/changelog</code>.
         </p>
-        <a href="{{ route('admin.changelog.create') }}" class="btn btn-primary btn-sm">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Catatan Rilis
+        <div class="flex items-center gap-2">
+            <a href="{{ route('admin.mobile-changelog.index') }}" class="btn btn-ghost btn-sm">
+                <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Changelog Mobile
+            </a>
+            <a href="{{ route('admin.changelog.create') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Catatan Rilis Web
+            </a>
+        </div>
+    </div>
+
+    {{-- Switcher Tab Platform --}}
+    <div class="flex items-center gap-2 mb-4 p-1 bg-surface-muted rounded-xl border border-border" style="max-width: 360px;">
+        <a href="{{ route('admin.changelog.index') }}" class="flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold bg-surface text-brand shadow-sm border border-border transition-all">
+            <i class="fa-solid fa-globe mr-1"></i> Rilis Web
+        </a>
+        <a href="{{ route('admin.mobile-changelog.index') }}" class="flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-medium text-muted hover:text-foreground transition-all">
+            <i class="fa-solid fa-mobile-screen mr-1"></i> Rilis Mobile
         </a>
     </div>
 

@@ -31,6 +31,15 @@
         </div>
     </div>
 
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <a href="{{ route('mobile.changelog') }}" target="_blank" class="btn btn-ghost btn-sm">
+            <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Buka Halaman Publik /mobile/changelog
+        </a>
+        <a href="{{ route('admin.mobile-changelog.index') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Kelola Catatan Rilis Mobile (Changelog)
+        </a>
+    </div>
+
     @if (session('status'))
         <div class="alert alert-success mb-4" role="alert">
             <i class="fa-solid fa-circle-check alert-icon" aria-hidden="true"></i>

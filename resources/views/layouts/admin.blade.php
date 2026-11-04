@@ -70,7 +70,11 @@
             </a>
             <a href="{{ route('admin.changelog.index') }}"
                 class="admin-link {{ request()->routeIs('admin.changelog.*') ? 'is-active' : '' }}">
-                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Catatan Rilis (Changelog)
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Catatan Rilis Web
+            </a>
+            <a href="{{ route('admin.mobile-changelog.index') }}"
+                class="admin-link {{ request()->routeIs('admin.mobile-changelog.*') ? 'is-active' : '' }}">
+                <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Catatan Rilis Mobile
             </a>
             <a href="{{ route('admin.donasi.index') }}"
                 class="admin-link {{ request()->routeIs('admin.donasi.*') ? 'is-active' : '' }}">

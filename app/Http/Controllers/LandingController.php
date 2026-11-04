@@ -37,4 +37,15 @@ class LandingController extends Controller
 
         return view('pages.changelog', ['changelogs' => $changelogs]);
     }
+
+    public function mobileChangelog(): View
+    {
+        $changelogs = \App\Models\MobileChangelog::query()
+            ->where('is_published', true)
+            ->orderBy('display_order')
+            ->orderByDesc('release_date')
+            ->get();
+
+        return view('pages.mobile-changelog', ['changelogs' => $changelogs]);
+    }
 }

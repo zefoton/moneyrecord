@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
 use App\Http\Controllers\Admin\AdminLogsController;
 use App\Http\Controllers\Admin\ArticleController as AdminArticleController;
 use App\Http\Controllers\Admin\ChangelogController as AdminChangelogController;
+use App\Http\Controllers\Admin\MobileChangelogController as AdminMobileChangelogController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
@@ -107,6 +108,7 @@ Route::get('/syarat-ketentuan', [LandingController::class, 'terms'])->name('lega
 Route::get('/kebijakan-privasi', [LandingController::class, 'privacy'])->name('legal.privacy');
 Route::get('/hubungi-kontak', [LandingController::class, 'contact'])->name('legal.contact');
 Route::get('/changelog', [LandingController::class, 'changelog'])->name('changelog');
+Route::get('/mobile/changelog', [LandingController::class, 'mobileChangelog'])->name('mobile.changelog');
 
 /*
 |--------------------------------------------------------------------------
@@ -263,6 +265,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
         Route::get('changelog/{changelog}/edit', [AdminChangelogController::class, 'edit'])->name('changelog.edit');
         Route::put('changelog/{changelog}', [AdminChangelogController::class, 'update'])->name('changelog.update')->middleware('throttle:60,1');
         Route::delete('changelog/{changelog}', [AdminChangelogController::class, 'destroy'])->name('changelog.destroy')->middleware('throttle:60,1');
+
+        Route::get('mobile-changelog', [AdminMobileChangelogController::class, 'index'])->name('mobile-changelog.index');
+        Route::get('mobile-changelog/tambah', [AdminMobileChangelogController::class, 'create'])->name('mobile-changelog.create');
+        Route::post('mobile-changelog', [AdminMobileChangelogController::class, 'store'])->name('mobile-changelog.store')->middleware('throttle:60,1');
+        Route::get('mobile-changelog/{mobileChangelog}/edit', [AdminMobileChangelogController::class, 'edit'])->name('mobile-changelog.edit');
+        Route::put('mobile-changelog/{mobileChangelog}', [AdminMobileChangelogController::class, 'update'])->name('mobile-changelog.update')->middleware('throttle:60,1');
+        Route::delete('mobile-changelog/{mobileChangelog}', [AdminMobileChangelogController::class, 'destroy'])->name('mobile-changelog.destroy')->middleware('throttle:60,1');
 
         Route::get('pengumuman', [AdminAnnouncementController::class, 'index'])->name('announcements.index');
         Route::get('pengumuman/tambah', [AdminAnnouncementController::class, 'create'])->name('announcements.create');
