@@ -17,6 +17,7 @@ use App\Models\Debt;
 use App\Models\DebtPayment;
 use App\Models\Setting;
 use App\Models\SharedBook;
+use App\Models\SharedBookFundRequest;
 use App\Models\SharedBookInvitation;
 use App\Models\SharedBookMember;
 use App\Models\Transaction;
@@ -1146,6 +1147,38 @@ class MobileApiController extends Controller
                         'role'       => $inv->role ?? 'member',
                         'created_at' => $inv->created_at?->toIso8601String(),
                     ]),
+                'incoming_fund_requests' => SharedBookFundRequest::where('shared_book_id', $book->id)
+                    ->where('target_user_id', $user->id)
+                    ->where('status', 'pending')
+                    ->with('requester:id,nama_lengkap,username')
+                    ->latest()
+                    ->get()
+                    ->map(fn ($r) => [
+                        'id'                 => $r->id,
+                        'requester_id'       => $r->requester_id,
+                        'requester_name'     => $r->requester?->nama_lengkap ?? $r->requester?->username ?? 'Anggota',
+                        'requester_username' => $r->requester?->username ?? '',
+                        'amount'             => (int) $r->amount,
+                        'description'        => $r->description ?? '',
+                        'status'             => $r->status,
+                        'created_at'         => $r->created_at?->toIso8601String(),
+                    ]),
+                'outgoing_fund_requests' => SharedBookFundRequest::where('shared_book_id', $book->id)
+                    ->where('requester_id', $user->id)
+                    ->where('status', 'pending')
+                    ->with('targetUser:id,nama_lengkap,username')
+                    ->latest()
+                    ->get()
+                    ->map(fn ($r) => [
+                        'id'                   => $r->id,
+                        'target_user_id'       => $r->target_user_id,
+                        'target_user_name'     => $r->targetUser?->nama_lengkap ?? $r->targetUser?->username ?? 'Anggota',
+                        'target_user_username' => $r->targetUser?->username ?? '',
+                        'amount'               => (int) $r->amount,
+                        'description'          => $r->description ?? '',
+                        'status'               => $r->status,
+                        'created_at'           => $r->created_at?->toIso8601String(),
+                    ]),
                 'assets'              => $assets,
                 'personal_assets'     => Asset::query()->where('user_id', $user->id)->whereNull('shared_book_id')->orderBy('display_order')->orderBy('name')->get(['id', 'name', 'type', 'balance']),
                 'categories'          => $categories,
@@ -1571,39 +1604,23 @@ class MobileApiController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $amount = (int) $validated['amount'];
         $rawAssetId = (string) $validated['asset_id'];
-        $isPersonal = false;
-        $cleanAssetId = $rawAssetId;
 
-        if (str_starts_with($rawAssetId, 'personal:')) {
-            $isPersonal = true;
-            $cleanAssetId = substr($rawAssetId, 9);
-        } elseif (str_starts_with($rawAssetId, 'shared:')) {
-            $isPersonal = false;
-            $cleanAssetId = substr($rawAssetId, 7);
-        } else {
-            $isPersonal = Asset::query()
-                ->where('user_id', $user->id)
-                ->whereNull('shared_book_id')
-                ->where('id', $rawAssetId)
-                ->exists();
-            $cleanAssetId = $rawAssetId;
+        $categoryId = null;
+        if (!empty($validated['category_id'])) {
+            $cat = $book->categories()->find($validated['category_id'])
+                ?? Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->first();
+            $categoryId = $cat?->id;
         }
 
-        $personalAsset = null;
-        if ($isPersonal) {
-            $personalAsset = Asset::query()
-                ->where('user_id', $user->id)
-                ->whereNull('shared_book_id')
-                ->find($cleanAssetId);
-        }
+        $trx = null;
 
-        $sharedAsset = null;
-        if (!$isPersonal) {
-            $sharedAsset = $book->assets()->find($cleanAssetId);
-        }
-        if (!$sharedAsset) {
-            $sharedAsset = $book->assets()->first();
+        if ($validated['type'] === 'expense') {
+            // PENGELUARAN: Hanya memotong saldo kas bersama, TIDAK memotong aset pribadi
+            $cleanAssetId = str_starts_with($rawAssetId, 'shared:') ? substr($rawAssetId, 7) : $rawAssetId;
+            $sharedAsset = $book->assets()->find($cleanAssetId) ?? $book->assets()->first();
+
             if (!$sharedAsset) {
                 $sharedAsset = Asset::create([
                     'user_id'        => $book->owner_id,
@@ -1614,70 +1631,328 @@ class MobileApiController extends Controller
                     'display_order'  => 1,
                 ]);
             }
-        }
 
-        $categoryId = null;
-        if (!empty($validated['category_id'])) {
-            $cat = $book->categories()->find($validated['category_id'])
-                ?? Category::query()->where('user_id', $user->id)->where('id', $validated['category_id'])->first();
-            $categoryId = $cat?->id;
-        }
+            \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $validated, $sharedAsset, $categoryId, $amount, &$trx) {
+                // 1. Kurangi saldo kas bersama
+                $sharedAsset->decrement('balance', $amount);
 
-        $trx = null;
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $validated, $sharedAsset, $personalAsset, $categoryId, &$trx) {
-            $amount = (int) $validated['amount'];
-
-            // 1. Jika aset pribadi dipilih: kurangi saldo aset pribadi & catat pengeluaran pribadi (kategori: Catat Bersama)
-            if ($personalAsset) {
-                $personalAsset->decrement('balance', $amount);
-
-                $personalCat = Category::firstOrCreate([
-                    'user_id' => $user->id,
-                    'name'    => 'Catat Bersama',
-                    'type'    => 'expense',
-                ], [
-                    'icon'  => 'fa-solid fa-users',
-                    'color' => '#f97316',
-                ]);
-
-                // Transaksi pengeluaran pribadi (shared_book_id = null -> masuk ke arus kas & riwayat pribadi)
-                Transaction::create([
+                // 2. Catat transaksi pengeluaran buku bersama
+                $trx = Transaction::create([
                     'user_id'        => $user->id,
-                    'shared_book_id' => null,
+                    'shared_book_id' => $book->id,
                     'type'           => 'expense',
                     'amount'         => $amount,
+                    'asset_id'       => $sharedAsset->id,
+                    'category_id'    => $categoryId,
                     'date'           => $validated['date'],
-                    'asset_id'       => $personalAsset->id,
-                    'category_id'    => $personalCat->id,
-                    'description'    => "[Catat Bersama - {$book->name}] " . ($validated['description'] ?: ($validated['type'] === 'income' ? 'Setoran kas bersama' : 'Pengeluaran bersama')),
+                    'description'    => $validated['description'] ?? '',
                 ]);
-            }
+            });
 
-            // 2. Transaksi Catatan Bersama (shared_book_id = $book->id -> masuk ke arus kas Catatan Bersama)
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Pengeluaran kas bersama berhasil dicatat.',
+                'data'    => $trx,
+            ], 201);
+        }
+
+        // PEMASUKAN: Ambil dari aset pribadi untuk disetorkan ke kas bersama
+        $cleanAssetId = str_starts_with($rawAssetId, 'personal:') ? substr($rawAssetId, 9) : $rawAssetId;
+        $personalAsset = Asset::query()
+            ->where('user_id', $user->id)
+            ->whereNull('shared_book_id')
+            ->find($cleanAssetId);
+
+        if (!$personalAsset) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Aset pribadi sumber dana tidak ditemukan.',
+            ], 422);
+        }
+
+        $sharedAsset = $book->assets()->first();
+        if (!$sharedAsset) {
+            $sharedAsset = Asset::create([
+                'user_id'        => $book->owner_id,
+                'shared_book_id' => $book->id,
+                'name'           => 'Kas Bersama',
+                'type'           => 'cash',
+                'balance'        => 0,
+                'display_order'  => 1,
+            ]);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $validated, $sharedAsset, $personalAsset, $categoryId, $amount, &$trx) {
+            // 1. Potong saldo aset pribadi
+            $personalAsset->decrement('balance', $amount);
+
+            $personalCat = Category::firstOrCreate([
+                'user_id' => $user->id,
+                'name'    => 'Catat Bersama',
+                'type'    => 'expense',
+            ], [
+                'icon'  => 'fa-solid fa-users',
+                'color' => '#f97316',
+            ]);
+
+            // 2. Transaksi pengeluaran pribadi
+            Transaction::create([
+                'user_id'        => $user->id,
+                'shared_book_id' => null,
+                'type'           => 'expense',
+                'amount'         => $amount,
+                'date'           => $validated['date'],
+                'asset_id'       => $personalAsset->id,
+                'category_id'    => $personalCat->id,
+                'description'    => "[Catat Bersama - {$book->name}] " . ($validated['description'] ?: 'Setoran kas bersama'),
+            ]);
+
+            // 3. Tambah saldo kas bersama
+            $sharedAsset->increment('balance', $amount);
+
+            // 4. Transaksi pemasukan kas bersama
             $trx = Transaction::create([
                 'user_id'        => $user->id,
                 'shared_book_id' => $book->id,
-                'type'           => $validated['type'],
+                'type'           => 'income',
                 'amount'         => $amount,
                 'asset_id'       => $sharedAsset->id,
                 'category_id'    => $categoryId,
                 'date'           => $validated['date'],
-                'description'    => $validated['description'] ?? '',
+                'description'    => $validated['description'] ?: ('Setoran kas dari ' . ($user->nama_lengkap ?: $user->username)),
             ]);
-
-            // 3. Update saldo kas bersama
-            if ($validated['type'] === 'income') {
-                $sharedAsset->increment('balance', $amount);
-            } else {
-                $sharedAsset->decrement('balance', $amount);
-            }
         });
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Transaksi buku kas bersama berhasil dicatat.',
+            'message' => 'Setoran ke kas bersama berhasil dicatat.',
             'data'    => $trx,
         ], 201);
+    }
+
+    /**
+     * Buat Permintaan Saldo ke Anggota Lain (Mobile API)
+     */
+    public function storeFundRequest(Request $request, SharedBook $book): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        $validated = $request->validate([
+            'target_user_id' => ['required', 'string'],
+            'amount'         => ['required', 'numeric', 'min:1'],
+            'description'    => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $targetUser = $book->members()->where('users.id', $validated['target_user_id'])->first();
+        if (!$targetUser) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anggota yang dipilih tidak ditemukan dalam buku kas ini.',
+            ], 422);
+        }
+
+        if ($targetUser->id === $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anda tidak dapat meminta saldo ke akun sendiri.',
+            ], 422);
+        }
+
+        $fundRequest = SharedBookFundRequest::create([
+            'shared_book_id' => $book->id,
+            'requester_id'   => $user->id,
+            'target_user_id' => $targetUser->id,
+            'amount'         => (int) $validated['amount'],
+            'description'    => $validated['description'] ?? null,
+            'status'         => 'pending',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Permintaan saldo berhasil dikirim ke ' . ($targetUser->nama_lengkap ?: $targetUser->username) . '.',
+            'data'    => $fundRequest,
+        ], 201);
+    }
+
+    /**
+     * Setujui Permintaan Saldo (Mobile API)
+     */
+    public function acceptFundRequest(Request $request, SharedBook $book, SharedBookFundRequest $fundRequest): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        if ($fundRequest->shared_book_id !== $book->id || $fundRequest->target_user_id !== $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anda tidak berhak menyetujui permintaan ini.',
+            ], 403);
+        }
+
+        if ($fundRequest->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Permintaan ini sudah tidak pending.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'asset_id' => ['required', 'string'],
+        ]);
+
+        $rawAssetId = (string) $validated['asset_id'];
+        $cleanAssetId = str_starts_with($rawAssetId, 'personal:') ? substr($rawAssetId, 9) : $rawAssetId;
+
+        $personalAsset = Asset::query()
+            ->where('user_id', $user->id)
+            ->whereNull('shared_book_id')
+            ->find($cleanAssetId);
+
+        if (!$personalAsset) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Aset pribadi sumber pembayaran tidak ditemukan.',
+            ], 422);
+        }
+
+        $sharedAsset = $book->assets()->first();
+        if (!$sharedAsset) {
+            $sharedAsset = Asset::create([
+                'user_id'        => $book->owner_id,
+                'shared_book_id' => $book->id,
+                'name'           => 'Kas Bersama',
+                'type'           => 'cash',
+                'balance'        => 0,
+                'display_order'  => 1,
+            ]);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $book, $fundRequest, $personalAsset, $sharedAsset) {
+            $amount = (int) $fundRequest->amount;
+
+            // 1. Potong saldo aset pribadi anggota yang menyetujui
+            $personalAsset->decrement('balance', $amount);
+
+            $personalCat = Category::firstOrCreate([
+                'user_id' => $user->id,
+                'name'    => 'Catat Bersama',
+                'type'    => 'expense',
+            ], [
+                'icon'  => 'fa-solid fa-users',
+                'color' => '#f97316',
+            ]);
+
+            $requesterName = $fundRequest->requester?->nama_lengkap ?: $fundRequest->requester?->username ?: 'Anggota';
+
+            // Catat pengeluaran pribadi
+            Transaction::create([
+                'user_id'        => $user->id,
+                'shared_book_id' => null,
+                'type'           => 'expense',
+                'amount'         => $amount,
+                'date'           => now()->toDateString(),
+                'asset_id'       => $personalAsset->id,
+                'category_id'    => $personalCat->id,
+                'description'    => "[Catat Bersama - {$book->name}] Iuran/Permintaan dana dari {$requesterName}" . ($fundRequest->description ? " ({$fundRequest->description})" : ""),
+            ]);
+
+            // 2. Tambah saldo kas bersama
+            $sharedAsset->increment('balance', $amount);
+
+            // 3. Catat pemasukan di catatan bersama
+            $sharedTrx = Transaction::create([
+                'user_id'        => $user->id,
+                'shared_book_id' => $book->id,
+                'type'           => 'income',
+                'amount'         => $amount,
+                'date'           => now()->toDateString(),
+                'asset_id'       => $sharedAsset->id,
+                'description'    => "Setoran kas dari " . ($user->nama_lengkap ?: $user->username) . ($fundRequest->description ? " - {$fundRequest->description}" : ""),
+            ]);
+
+            // 4. Update status permintaan
+            $fundRequest->update([
+                'status'          => 'accepted',
+                'source_asset_id' => $personalAsset->id,
+                'transaction_id'  => $sharedTrx->id,
+                'responded_at'    => now(),
+            ]);
+        });
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Permintaan saldo berhasil disetujui dan saldo Anda telah disetorkan.',
+            'data'    => $fundRequest->fresh(),
+        ]);
+    }
+
+    /**
+     * Tolak Permintaan Saldo (Mobile API)
+     */
+    public function rejectFundRequest(Request $request, SharedBook $book, SharedBookFundRequest $fundRequest): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        if ($fundRequest->shared_book_id !== $book->id || $fundRequest->target_user_id !== $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anda tidak berhak menolak permintaan ini.',
+            ], 403);
+        }
+
+        if ($fundRequest->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Permintaan ini sudah tidak pending.',
+            ], 422);
+        }
+
+        $fundRequest->update([
+            'status'       => 'rejected',
+            'responded_at' => now(),
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Permintaan saldo ditolak.',
+            'data'    => $fundRequest->fresh(),
+        ]);
+    }
+
+    /**
+     * Batalkan Permintaan Saldo Sendiri (Mobile API)
+     */
+    public function cancelFundRequest(Request $request, SharedBook $book, SharedBookFundRequest $fundRequest): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($book->isMember($user), 403);
+
+        if ($fundRequest->shared_book_id !== $book->id || $fundRequest->requester_id !== $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anda tidak berhak membatalkan permintaan ini.',
+            ], 403);
+        }
+
+        if ($fundRequest->status !== 'pending') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Permintaan ini sudah tidak pending.',
+            ], 422);
+        }
+
+        $fundRequest->update([
+            'status'       => 'cancelled',
+            'responded_at' => now(),
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Permintaan saldo dibatalkan.',
+            'data'    => $fundRequest->fresh(),
+        ]);
     }
 
     /**

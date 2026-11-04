@@ -82,4 +82,14 @@ class SharedBook extends Model
     {
         return $this->hasMany(SharedBookInvitation::class, 'shared_book_id')->where('status', 'pending');
     }
+
+    public function fundRequests(): HasMany
+    {
+        return $this->hasMany(SharedBookFundRequest::class, 'shared_book_id');
+    }
+
+    public function pendingFundRequests(): HasMany
+    {
+        return $this->hasMany(SharedBookFundRequest::class, 'shared_book_id')->where('status', 'pending');
+    }
 }
