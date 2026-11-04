@@ -16,10 +16,11 @@ class DownloadController extends Controller
      */
     public function index(): View
     {
-        $version = Setting::get('mobile.apk_version', '1.3.0');
-        $size = Setting::get('mobile.apk_size', '2.68 MB');
-        $filename = Setting::get('mobile.apk_filename', 'moneyrecord_1.3.0_24.10.26.apk');
-        $uploadedAt = Setting::get('mobile.apk_uploaded_at');
+        $activeRelease = \App\Models\MobileAppRelease::where('is_active', true)->first();
+        $version = $activeRelease?->version ?: Setting::get('mobile.apk_version', '1.5.6');
+        $size = $activeRelease?->size ?: Setting::get('mobile.apk_size', '24.5 MB');
+        $filename = $activeRelease?->filename ?: Setting::get('mobile.apk_filename', 'moneyrecord-v1.5.6.apk');
+        $uploadedAt = $activeRelease?->created_at?->toDateTimeString() ?: Setting::get('mobile.apk_uploaded_at');
         $enablePlaystore = (bool) Setting::get('mobile.enable_playstore', false);
         $playstoreUrl = Setting::get('mobile.playstore_url');
 
@@ -39,8 +40,9 @@ class DownloadController extends Controller
      */
     public function downloadApk(): BinaryFileResponse|StreamedResponse|\Illuminate\Http\RedirectResponse
     {
-        $apkPath = Setting::get('mobile.apk_path');
-        $filename = Setting::get('mobile.apk_filename', 'moneyrecord_1.3.0_24.10.26.apk');
+        $activeRelease = \App\Models\MobileAppRelease::where('is_active', true)->first();
+        $apkPath = $activeRelease?->file_path ?: Setting::get('mobile.apk_path');
+        $filename = $activeRelease?->filename ?: Setting::get('mobile.apk_filename', 'moneyrecord-v1.5.6.apk');
 
         if ($apkPath && Storage::disk('local')->exists($apkPath)) {
             return Storage::disk('local')->download($apkPath, $filename, [
@@ -63,13 +65,13 @@ class DownloadController extends Controller
         }
         $defaultPath = $defaultDir.'/'.$filename;
         if (! file_exists($defaultPath)) {
-            file_put_contents($defaultPath, "Money Record Mobile Android Release Package v1.3.0\nBuilt for Android 8.0+\n");
+            file_put_contents($defaultPath, "Money Record Mobile Android Release Package v1.5.6\nBuilt for Android 8.0+\n");
         }
 
         Setting::set('mobile.apk_path', 'apk/'.$filename, 'mobile');
         Setting::set('mobile.apk_filename', $filename, 'mobile');
         Setting::set('mobile.apk_size', '24.5 MB', 'mobile');
-        Setting::set('mobile.apk_version', '1.3.0', 'mobile');
+        Setting::set('mobile.apk_version', '1.5.6', 'mobile');
         Setting::set('mobile.apk_uploaded_at', now()->toDateTimeString(), 'mobile');
 
         return Storage::disk('local')->download('apk/'.$filename, $filename, [

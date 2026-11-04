@@ -119,8 +119,11 @@ class MobileApiController extends Controller
 
         $seoConfig = \App\Support\Seo::config();
         $logoUrl = $seoConfig['organization_logo'] ?: asset('logo/logo-512.png');
-        $apkPath = Setting::get('mobile.apk_path');
-        $apkDownloadUrl = $apkPath ? url('/download/apk') : null;
+        
+        $activeRelease = \App\Models\MobileAppRelease::where('is_active', true)->first();
+        $latestVersion = $activeRelease?->version ?: Setting::get('mobile.apk_version', '1.5.6');
+        $apkSize = $activeRelease?->size ?: Setting::get('mobile.apk_size', '24.5 MB');
+        $apkDownloadUrl = url('/download/apk');
 
         return response()->json([
             'success' => true,
@@ -134,10 +137,11 @@ class MobileApiController extends Controller
                 'app_name'           => config('app.name', 'Money Record'),
                 'logo_url'           => $logoUrl,
                 'favicon_url'        => $seoConfig['favicon'] ?: asset('logo/logo-192.png'),
-                'min_app_version'    => Setting::get('mobile.min_version', '1.3.0'),
-                'latest_app_version' => Setting::get('mobile.apk_version', '1.3.0'),
+                'min_app_version'    => Setting::get('mobile.min_version', '1.0.0'),
+                'latest_app_version' => $latestVersion,
+                'latest_version'     => $latestVersion,
                 'apk_download_url'   => $apkDownloadUrl,
-                'apk_size'           => Setting::get('mobile.apk_size', '24.5 MB'),
+                'apk_size'           => $apkSize,
                 'force_update'       => (bool) Setting::get('mobile.force_update', false),
                 'update_message'     => Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
                 'maintenance'        => [
@@ -159,19 +163,28 @@ class MobileApiController extends Controller
         $seoConfig = \App\Support\Seo::config();
         $logoUrl = $seoConfig['organization_logo'] ?: asset('logo/logo-512.png');
 
+        $activeRelease = \App\Models\MobileAppRelease::where('is_active', true)->first();
+        $latestVersion = $activeRelease?->version ?: Setting::get('mobile.apk_version', '1.5.6');
+        $apkSize = $activeRelease?->size ?: Setting::get('mobile.apk_size', '24.5 MB');
+        $apkDownloadUrl = url('/download/apk');
+
         return response()->json([
-            'status'        => 'ok',
-            'api_version'   => 'mobile-v1',
-            'server_time'   => now()->toIso8601String(),
-            'app_name'      => config('app.name', 'Money Record'),
-            'logo_url'      => $logoUrl,
-            'favicon_url'   => $seoConfig['favicon'] ?: asset('logo/logo-192.png'),
-            'terms_url'     => route('legal.terms'),
-            'privacy_url'   => route('legal.privacy'),
-            'min_version'   => Setting::get('mobile.min_version', '1.0.0'),
-            'force_update'  => Setting::get('mobile.force_update', false),
-            'update_message'=> Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
-            'playstore_url' => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile'),
+            'status'             => 'ok',
+            'api_version'        => 'mobile-v1',
+            'server_time'        => now()->toIso8601String(),
+            'app_name'           => config('app.name', 'Money Record'),
+            'logo_url'           => $logoUrl,
+            'favicon_url'        => $seoConfig['favicon'] ?: asset('logo/logo-192.png'),
+            'terms_url'          => route('legal.terms'),
+            'privacy_url'        => route('legal.privacy'),
+            'min_version'        => Setting::get('mobile.min_version', '1.0.0'),
+            'latest_version'     => $latestVersion,
+            'latest_app_version' => $latestVersion,
+            'apk_download_url'   => $apkDownloadUrl,
+            'apk_size'           => $apkSize,
+            'force_update'       => (bool) Setting::get('mobile.force_update', false),
+            'update_message'     => Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
+            'playstore_url'      => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile'),
         ]);
     }
 

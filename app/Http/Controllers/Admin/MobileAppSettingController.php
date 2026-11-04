@@ -33,9 +33,9 @@ class MobileAppSettingController extends Controller
             'playstore_url'    => Setting::get('mobile.playstore_url', ''),
             'maintenance_mode' => (bool) Setting::get('mobile.maintenance_mode', false),
             'apk_path'         => Setting::get('mobile.apk_path'),
-            'apk_filename'     => Setting::get('mobile.apk_filename', 'moneyrecord-v1.3.0.apk'),
-            'apk_size'         => Setting::get('mobile.apk_size', '2.68 MB'),
-            'apk_version'      => Setting::get('mobile.apk_version', '1.3.0'),
+            'apk_filename'     => Setting::get('mobile.apk_filename', 'moneyrecord-v1.5.6.apk'),
+            'apk_size'         => Setting::get('mobile.apk_size', '24.5 MB'),
+            'apk_version'      => Setting::get('mobile.apk_version', '1.5.6'),
             'apk_uploaded_at'  => Setting::get('mobile.apk_uploaded_at'),
         ];
 
