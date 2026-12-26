@@ -143,17 +143,17 @@ class User extends Authenticatable
         if ($this->isBanned() || $this->banned_reason) {
             $reason = $this->banned_reason ? ": {$this->banned_reason}" : '';
 
-            return "Akun kamu telah diblokir secara permanen{$reason}. Silakan ajukan banding via email ke support@beznproject.com.";
+            return "Akun kamu telah diblokir secara permanen{$reason}. Silakan ajukan banding via email ke support@zefoton.com.";
         }
 
         if ($this->is_suspended || $this->suspension_reason) {
             $reason = $this->suspension_reason ? " (Alasan: {$this->suspension_reason})" : '';
             $until = $this->suspended_until ? ' sampai ' . \App\Support\Tanggal::lengkap($this->suspended_until) : '';
 
-            return "Akun kamu sedang disuspend sementara{$until}{$reason}. Silakan ajukan banding via email ke support@beznproject.com.";
+            return "Akun kamu sedang disuspend sementara{$until}{$reason}. Silakan ajukan banding via email ke support@zefoton.com.";
         }
 
-        return 'Akun kamu sedang dinonaktifkan. Silakan hubungi support@beznproject.com untuk bantuan.';
+        return 'Akun kamu sedang dinonaktifkan. Silakan hubungi support@zefoton.com untuk bantuan.';
     }
 
     /**

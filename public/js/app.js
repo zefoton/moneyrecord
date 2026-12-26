@@ -324,7 +324,7 @@
         const colorScheme = document.querySelector('meta[name="color-scheme"]');
         if (colorScheme) colorScheme.setAttribute('content', current);
         const themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute('content', current === 'light' ? '#ffffff' : '#000000');
+        if (themeColor) themeColor.setAttribute('content', current === 'light' ? '#F5F7FB' : '#101113');
 
         // Update segmented pill buttons
         document.querySelectorAll('[data-theme-set]').forEach((btn) => {
@@ -351,10 +351,10 @@
             }
             const toggle = e.target.closest('[data-theme-toggle]');
             if (!toggle) return;
-            const current = document.documentElement.dataset.theme || 'light';
+            const current = document.documentElement.dataset.theme || 'dark';
             applyTheme(current === 'dark' ? 'light' : 'dark');
         });
-        const savedTheme = (() => { try { return localStorage.getItem('mr-theme'); } catch (_) { return null; } })(); applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+        const savedTheme = (() => { try { return localStorage.getItem('mr-theme'); } catch (_) { return null; } })(); applyTheme(savedTheme === 'light' ? 'light' : 'dark');
     }
 
     // ----------------------------------------------------------- user menu

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +25,7 @@
             <img src="{{ asset('logo/logo1.png') }}" alt="" width="30" height="30">
             <span>Money Record</span>
         </a>
+        @include('partials.zf-nav-actions')
     </div>
 </header>
 
@@ -35,14 +36,15 @@
     <section class="help-section">
         <h2>Kontak</h2>
         <ul>
-            <li>Email: <a href="mailto:support@beznproject.com">support@beznproject.com</a></li>
+            <li>Email: <a href="mailto:support@zefoton.com">support@zefoton.com</a></li>
+            <li>Pengembang: Zefoton Technologies</li>
         </ul>
     </section>
 
     <section class="help-section">
         <h2>Pertanyaan umum</h2>
         <ul>
-            <li>Cek dulu <a href="{{ route('help.index') }}">halaman bantuan</a> — sebagian besar pertanyaan sudah terjawab di sana.</li>
+            <li>Cek dulu <a href="{{ route('help.index') }}">halaman bantuan</a> - sebagian besar pertanyaan sudah terjawab di sana.</li>
             <li>Untuk laporan bug, siapkan langkah-langkah reproduksi dan pesan error (jika ada) agar kami lebih cepat memperbaikinya.</li>
         </ul>
     </section>

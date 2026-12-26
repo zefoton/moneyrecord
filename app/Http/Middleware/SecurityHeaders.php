@@ -43,12 +43,12 @@ class SecurityHeaders
             config('security.csp_connect', [])
         );
 
-        $csp = implode('; ', [
+        $directives = [
             "default-src 'self'",
             // Turnstile injects its own script, so its origin must be allowed.
             "script-src 'self' 'nonce-{$nonce}' https://challenges.cloudflare.com",
             // No 'unsafe-inline': per CSP3 a nonce makes browsers ignore it
-            // entirely, so listing it is misleading — it looks like inline CSS
+            // entirely, so listing it is misleading - it looks like inline CSS
             // is allowed when in fact every style="" attribute is blocked.
             // Everything dynamic is a class or a server-rendered attribute
             // selector (see app.css [data-width]) instead.
@@ -63,8 +63,15 @@ class SecurityHeaders
             "frame-ancestors 'self'",
             "manifest-src 'self'",
             "worker-src 'self' blob:",
-            "upgrade-insecure-requests",
-        ]);
+        ];
+
+        // Only force HTTPS upgrades when the request itself is over HTTPS;
+        // otherwise plain HTTP access (e.g. IP:9797 / 0.0.0.0:9797) breaks CSS/JS.
+        if ($request->isSecure()) {
+            $directives[] = "upgrade-insecure-requests";
+        }
+
+        $csp = implode('; ', $directives);
 
         $response = $next($request);
 

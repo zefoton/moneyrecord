@@ -273,7 +273,7 @@
         </tr>
         <tr>
             <td class="label">Penguji / QA Lead</td>
-            <td class="value"><strong>Nafiurohman</strong> (Owner/Founder Bezn Project)</td>
+            <td class="value"><strong>Nafiurohman</strong> (Owner/Founder Zefoton Technologies)</td>
         </tr>
         <tr>
             <td class="label">Teknologi Inti</td>
@@ -359,7 +359,7 @@
             <td><strong>TC-ADM-06</strong></td>
             <td>Modul 13: Panel Admin</td>
             <td>Keterangan akun diblokir/disuspend hanya menampilkan <em>"username/password salah"</em>.</td>
-            <td><span class="badge-pass">Lolos / Selesai</span> Ditampilkan pesan informatif jelas status suspend/ban, alasan penindakan, dan arahan banding email ke support@beznproject.com.</td>
+            <td><span class="badge-pass">Lolos / Selesai</span> Ditampilkan pesan informatif jelas status suspend/ban, alasan penindakan, dan arahan banding email ke support@zefoton.com.</td>
         </tr>
         <tr>
             <td><strong>TC-ADM-04</strong></td>
@@ -766,7 +766,7 @@
         <tr><td>TC-ADM03</td><td>Grafik Analitik &amp; Toolbar Rapi</td><td>Toolbar rentang waktu (7-90 hari) dan tipe grafik terintegrasi rapi di /admin/analitik.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM04</td><td>Manajemen Pengguna (/admin/users)</td><td>Pencarian user, filter status, reset password, dan audit modal transaksi instan.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM05</td><td>Impersonasi Pengguna (Login As)</td><td>Superadmin dapat masuk sebagai user untuk audit dengan slug sesi terisolasi.</td><td><span class="badge-pass">Lolos</span></td></tr>
-        <tr><td>TC-ADM06</td><td>Suspend &amp; Ban Akun</td><td>Pesan blokir akun menampilkan alasan jelas dan tautan banding ke support@beznproject.com.</td><td><span class="badge-pass">Lolos</span></td></tr>
+        <tr><td>TC-ADM06</td><td>Suspend &amp; Ban Akun</td><td>Pesan blokir akun menampilkan alasan jelas dan tautan banding ke support@zefoton.com.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM07</td><td>Penghapusan Akun Dua Tahap</td><td>Penghapusan user mewajibkan pengetikan username konfirmasi tepat; data dibersihkan tuntas.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM08</td><td>Proteksi Akun Pemilik (Owner)</td><td>Akun superadmin pemilik dilindungi dari hapus, suspend, dan demosi di antarmuka.</td><td><span class="badge-pass">Lolos</span></td></tr>
         <tr><td>TC-ADM09</td><td>Log Audit &amp; Keamanan (/admin/logs)</td><td>Halaman audit log merekam seluruh aktivitas sensitif admin dan kegagalan login.</td><td><span class="badge-pass">Lolos</span></td></tr>
@@ -927,14 +927,14 @@
         <td>
             <div class="sign-title">Disetujui untuk Produksi Oleh:</div>
             <div class="sign-space"></div>
-            <div class="sign-name">Bezn Project Management</div>
+            <div class="sign-name">Zefoton Technologies Management</div>
             <div class="sign-title">Executive Release Sponsor</div>
         </td>
     </tr>
 </table>
 
 <div class="footer">
-    Money Record Modern v3.0.0 &bull; Production Readiness Audit Report &bull; Hak Cipta &copy; 2026 Bezn Project. Seluruh Hak Dilindungi.
+    Money Record Modern v3.0.0 &bull; Production Readiness Audit Report &bull; Hak Cipta &copy; 2026 Zefoton Technologies. Seluruh Hak Dilindungi.
 </div>
 
 </body>

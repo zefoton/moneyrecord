@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,21 +8,21 @@
 
     <title>@yield('title', 'Admin') · {{ config('app.name', 'Money Record') }}</title>
     @include('partials.theme-head')
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#101113">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/app.css') }}">
     {{-- Loaded right after app.css: every layout opts into the dark theme by
          setting data-theme="light" on <html>, and this file remaps the tokens
          plus corrects the few components app.css hardcodes. Never "fix" a dark
-         bug in app.css — add an override here instead. --}}
+         bug in app.css - add an override here instead. --}}
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/shadcn.css') }}">
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/layout.css') }}">
     <link rel="stylesheet" href="{{ App\Support\AssetUrl::of('css/admin.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap">
 </head>
 <body>
 
@@ -107,6 +107,10 @@
             </a>
 
             <p class="admin-nav-title">Sistem</p>
+            <a href="{{ route('admin.opensource.index') }}"
+               class="admin-link {{ request()->routeIs('admin.opensource.*') ? 'is-active' : '' }}">
+                <i class="fa-brands fa-github" aria-hidden="true"></i> Open Source &amp; GitHub
+            </a>
             <a href="{{ route('admin.mobile.index') }}"
                class="admin-link {{ request()->routeIs('admin.mobile.*') ? 'is-active' : '' }}">
                 <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Aplikasi Mobile
@@ -153,6 +157,7 @@
                 <h1 class="admin-title truncate">@yield('page-title', 'Ringkasan')</h1>
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
+                @include('partials.zf-nav-actions')
                 <button type="button" class="btn btn-ghost btn-icon theme-toggle-btn" data-theme-toggle
                         aria-label="Ganti tema terang/gelap" title="Ganti tema terang/gelap">
                     <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>

@@ -14,6 +14,7 @@
     </div>
 
     <div class="header-right">
+        @include('partials.zf-nav-actions')
         <form method="GET" action="{{ route('transactions.index') }}" class="header-search" role="search">
             <label class="sr-only" for="header-search">Cari transaksi</label>
             <i class="fa-solid fa-magnifying-glass header-search-icon" aria-hidden="true"></i>

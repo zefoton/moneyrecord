@@ -24,6 +24,7 @@
             <img src="{{ asset('logo/logo1.png') }}" alt="" width="30" height="30">
             <span>Money Record</span>
         </a>
+        @include('partials.zf-nav-actions')
     </div>
 </header>
 

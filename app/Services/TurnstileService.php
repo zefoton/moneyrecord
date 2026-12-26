@@ -38,8 +38,7 @@ class TurnstileService
             return (bool) $setting;
         }
 
-        return (bool) config('services.turnstile.enabled', false)
-            || (! empty(config('services.turnstile.secret_key')) && ! empty(config('services.turnstile.site_key')));
+        return (bool) config('services.turnstile.enabled', false);
     }
 
     /**

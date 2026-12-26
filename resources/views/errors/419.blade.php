@@ -12,7 +12,7 @@
 
         <p class="guest-subtitle">
             Halaman ini terbuka cukup lama sehingga token keamanannya kedaluwarsa.
-            Ini bukan error — cukup muat ulang halaman dan ulangi aksimu.
+            Ini bukan error - cukup muat ulang halaman dan ulangi aksimu.
         </p>
 
         <div class="flex gap-2 justify-center mt-6">

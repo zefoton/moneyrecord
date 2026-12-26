@@ -37,6 +37,7 @@ use App\Http\Controllers\SafemodeController;
 use App\Http\Middleware\EnforceSessionSlug;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\Admin\MobileAppSettingController;
+use App\Http\Controllers\Admin\OpenSourceController as AdminOpenSourceController;
 use App\Http\Controllers\Api\MobileApiController;
 use App\Http\Controllers\MobileWebSessionController;
 use App\Http\Controllers\DownloadController;
@@ -379,6 +380,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
                 Route::put('/', [AdminBotProtectionController::class, 'update'])->name('update')->middleware('throttle:30,1');
                 Route::post('test', [AdminBotProtectionController::class, 'test'])->name('test')->middleware('throttle:30,1');
             });
+        });
+
+        // ---- Pengaturan Open Source & GitHub ----
+        Route::prefix('opensource')->name('opensource.')->group(function () {
+            Route::get('/', [AdminOpenSourceController::class, 'index'])->name('index');
+            Route::put('/', [AdminOpenSourceController::class, 'update'])->name('update')->middleware('throttle:30,1');
         });
 
         // ---- Pengaturan Aplikasi Mobile (Android) ----

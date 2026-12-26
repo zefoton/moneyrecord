@@ -570,3 +570,21 @@
         display: none;
     }
 }
+
+/* Disable smooth/inertial scroll effects and scroll distractions in Admin Console */
+html:has(.admin-shell),
+body:has(.admin-shell),
+.admin-shell,
+.admin-main,
+.admin-side {
+    scroll-behavior: auto !important;
+}
+.admin-shell .zf-scroll-progress {
+    display: none !important;
+}
+.admin-shell .zf-bento-card:hover {
+    transform: none !important;
+}
+.admin-shell .admin-main {
+    overflow-x: clip;
+}

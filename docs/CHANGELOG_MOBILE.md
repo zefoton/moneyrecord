@@ -11,7 +11,7 @@ Fitur In-App Auto Update otomatis dari server web, Notifikasi Pengingat Rutin Ha
 ### Rincian Pembaruan:
 - 🟢 **Baru - In-App Auto Update**: Aplikasi otomatis mendeteksi rilis APK versi terbaru saat admin mengunggahnya di web, menampilkan lencana panah pembaruan (↑), peringatan ukuran berkas, dan dialog progres bar unduhan real-time.
 - 🟢 **Baru - Pengingat Rutin Harian (07.30 & 19.30)**:
-  - Pagi (07.30): *"Selamat Pagi! ☀️ Jangan lupa mengingat transaksimu hari ini dan catat di Money Record by Bezn."*
+  - Pagi (07.30): *"Selamat Pagi! ☀️ Jangan lupa mengingat transaksimu hari ini dan catat di Money Record by Zefoton Technologies."*
   - Malam (19.30): *"Selamat Malam! 🌙 Jangan lupa untuk mencatat pengeluaran atau pemasukanmu hari ini agar semua tersimpan rapi dan bisa kamu analisis kapan saja di Money Record."*
   - Mengikuti zona waktu lokal perangkat pengguna secara presisi (mendukung format jam 12-jam dan 24-jam).
 - 🟢 **Baru - Sakelar Pengingat di Profil**: Pengguna bebas mengaktifkan atau menonaktifkan notifikasi pengingat harian kapan saja melalui sakelar di halaman Profil.

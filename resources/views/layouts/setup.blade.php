@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Setup Akun') — Money Record</title>
+    <title>@yield('title', 'Setup Akun') - Money Record</title>
     <meta name="robots" content="noindex">
     @include('partials.theme-head')
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#101113">
     <meta name="color-scheme" content="light">
 
     <link rel="icon" type="image/png" href="{{ asset('logo/logo1.png') }}">

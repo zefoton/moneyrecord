@@ -34,6 +34,7 @@
             <a href="#fitur-mobile" class="btn btn-ghost btn-sm">Fitur Mobile</a>
             <a href="#cara-pasang" class="btn btn-ghost btn-sm">Cara Pasang</a>
             <a href="{{ route('help.index') }}" class="btn btn-ghost btn-sm">Bantuan</a>
+            @include('partials.zf-nav-actions')
             <button type="button" class="btn btn-ghost btn-icon btn-sm" data-theme-toggle aria-label="Ganti tema terang/gelap" title="Ganti tema">
                 <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
             </button>
@@ -42,6 +43,7 @@
         </nav>
 
         <div class="lp-links lp-nav-links-mobile">
+            @include('partials.zf-nav-actions')
             <button type="button" class="btn btn-ghost btn-icon btn-sm" data-theme-toggle aria-label="Ganti tema terang/gelap">
                 <i class="fa-solid fa-sun" data-theme-icon aria-hidden="true"></i>
             </button>

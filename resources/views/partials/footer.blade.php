@@ -9,6 +9,8 @@
         <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a>
         <span aria-hidden="true">·</span>
         <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://zefoton.com/donate-id" target="_blank" rel="noopener noreferrer">Donasi</a>
     </div>
-    <p class="footer-copy">© {{ now()->year }} Money Record — Aplikasi pencatat keuangan pribadi.</p>
+    <p class="footer-copy">&copy; {{ now()->year }} Money Record by Zefoton Technologies - Open Source Financial Manager.</p>
 </footer>

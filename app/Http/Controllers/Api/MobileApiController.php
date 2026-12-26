@@ -184,7 +184,7 @@ class MobileApiController extends Controller
             'apk_size'           => $apkSize,
             'force_update'       => (bool) Setting::get('mobile.force_update', false),
             'update_message'     => Setting::get('mobile.update_message', 'Tersedia pembaruan aplikasi.'),
-            'playstore_url'      => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.beznproject.moneyrecord.mobile'),
+            'playstore_url'      => Setting::get('mobile.playstore_url', 'https://play.google.com/store/apps/details?id=com.zefoton.moneyrecord.mobile'),
         ]);
     }
 
