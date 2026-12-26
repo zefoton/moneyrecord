@@ -35,52 +35,15 @@ class SecurityHeaders
         $nonce = base64_encode(random_bytes(16));
 
         // Registered BEFORE $next() runs so Blade views rendered downstream
-        // (including error pages rendered by the exception handler) can read it.
+        // keep working with nonce="{{ ... }}" without throwing errors.
         $request->attributes->set('csp_nonce', $nonce);
-
-        $connect = array_merge(
-            ["'self'"],
-            config('security.csp_connect', [])
-        );
-
-        $directives = [
-            "default-src 'self'",
-            // Turnstile injects its own script, so its origin must be allowed.
-            "script-src 'self' 'nonce-{$nonce}' https://challenges.cloudflare.com",
-            // No 'unsafe-inline': per CSP3 a nonce makes browsers ignore it
-            // entirely, so listing it is misleading - it looks like inline CSS
-            // is allowed when in fact every style="" attribute is blocked.
-            // Everything dynamic is a class or a server-rendered attribute
-            // selector (see app.css [data-width]) instead.
-            "style-src 'self' 'nonce-{$nonce}' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
-            "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
-            "img-src 'self' data: blob: https:",
-            "connect-src ".implode(' ', $connect),
-            "frame-src https://challenges.cloudflare.com",
-            "object-src 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-            "frame-ancestors 'self'",
-            "manifest-src 'self'",
-            "worker-src 'self' blob:",
-        ];
-
-        // Only force HTTPS upgrades when the request itself is over HTTPS;
-        // otherwise plain HTTP access (e.g. IP:9797 / 0.0.0.0:9797) breaks CSS/JS.
-        if ($request->isSecure()) {
-            $directives[] = "upgrade-insecure-requests";
-        }
-
-        $csp = implode('; ', $directives);
 
         $response = $next($request);
 
-        // The sitemap is machine-read XML, not a page: a CSP on it only makes
-        // Chrome's XML viewer log spurious "Applying inline style" violations.
-        // Every other response keeps the policy.
-        if ($request->path() !== 'sitemap.xml') {
-            $response->headers->set('Content-Security-Policy', $csp);
-        }
+        // Relaxed mode: do not emit restrictive Content-Security-Policy header
+        // (prevents form-action / mixed-content / inline style & script blocks
+        // across reverse proxies, Cloudflare, and self-hosted setups).
+        $response->headers->remove('Content-Security-Policy');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
