@@ -41,6 +41,9 @@ class HistoryController extends Controller
 
         $rows = $this->baseQuery($user, $filter)
             ->betweenDates($from->toDateString(), $to->toDateString())
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate($perPage)
             ->withQueryString();
 
