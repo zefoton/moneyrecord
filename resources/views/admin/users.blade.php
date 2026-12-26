@@ -88,7 +88,7 @@
                                         <i class="fa-solid fa-lock" aria-hidden="true"></i> terkunci
                                     </div>
                                 @else
-                                    <form class="inline" method="POST" action="{{ route('admin.users.role', $u) }}">
+                                    <form class="inline" method="POST" action="{{ route('admin.users.role', $u, false) }}">
                                         @csrf @method('PUT')
                                         <select name="role" class="select badge-chip"
                                                 data-on-change="submit"
@@ -128,7 +128,7 @@
                             <td class="text-sm text-muted nowrap" title="transaksi · aset · utang-piutang">
                                 <button type="button" class="btn-link text-xs text-brand font-semibold cursor-pointer"
                                         data-view-transactions
-                                        data-trx-url="{{ route('admin.users.transactions', $u) }}"
+                                        data-trx-url="{{ route('admin.users.transactions', $u, false) }}"
                                         data-user-username="{{ $u->username }}"
                                         title="Klik untuk lihat transaksi {{ $u->username }}">
                                     <i class="fa-solid fa-receipt" aria-hidden="true"></i> {{ number_format($u->transactions_count) }} trx
@@ -145,7 +145,7 @@
                                        aria-label="Akun terkunci"></i>
                                 @else
                                     <button type="button" class="btn btn-ghost btn-icon btn-sm"
-                                            data-edit-user data-user-url="{{ route('admin.users.update', $u) }}"
+                                            data-edit-user data-user-url="{{ route('admin.users.update', $u, false) }}"
                                             data-user-nama="{{ $u->nama_lengkap }}"
                                             data-user-username="{{ $u->username }}"
                                             data-user-email="{{ $u->email }}"
@@ -156,7 +156,7 @@
                                     </button>
 
                                     @if ($u->isBanned())
-                                        <form method="POST" action="{{ route('admin.users.unban', $u) }}"
+                                        <form method="POST" action="{{ route('admin.users.unban', $u, false) }}"
                                               data-confirm="Cabut blokir permanen untuk &quot;{{ $u->username }}&quot;?"
                                               data-confirm-title="Cabut blokir"
                                               data-confirm-text="Ya, cabut blokir">
@@ -167,7 +167,7 @@
                                             </button>
                                         </form>
                                     @elseif ($u->isSuspended())
-                                        <form method="POST" action="{{ route('admin.users.unsuspend', $u) }}"
+                                        <form method="POST" action="{{ route('admin.users.unsuspend', $u, false) }}"
                                               data-confirm="Aktifkan kembali &quot;{{ $u->username }}&quot;?"
                                               data-confirm-title="Cabut suspen"
                                               data-confirm-text="Ya, aktifkan">
@@ -179,14 +179,14 @@
                                         </form>
                                     @else
                                         <button type="button" class="btn btn-ghost btn-icon btn-sm"
-                                                data-open-suspend data-user-url="{{ route('admin.users.suspend', $u) }}"
+                                                data-open-suspend data-user-url="{{ route('admin.users.suspend', $u, false) }}"
                                                 data-user-username="{{ $u->username }}"
                                                 aria-label="Suspen {{ $u->username }}" title="Suspen sementara">
                                             <i class="fa-solid fa-pause" aria-hidden="true"></i>
                                         </button>
                                         @if (auth()->user()->isSuperAdmin())
                                             <button type="button" class="btn btn-ghost btn-icon btn-sm"
-                                                    data-open-ban data-user-url="{{ route('admin.users.ban', $u) }}"
+                                                    data-open-ban data-user-url="{{ route('admin.users.ban', $u, false) }}"
                                                     data-user-username="{{ $u->username }}"
                                                     aria-label="Blokir {{ $u->username }}" title="Blokir permanen">
                                                 <i class="fa-solid fa-ban text-expense" aria-hidden="true"></i>
@@ -194,7 +194,7 @@
                                         @endif
                                     @endif
 
-                                    <form method="POST" action="{{ route('admin.users.logout', $u) }}"
+                                    <form method="POST" action="{{ route('admin.users.logout', $u, false) }}"
                                           data-confirm="Akhiri semua sesi aktif &quot;{{ $u->username }}&quot;? User akan diminta masuk lagi."
                                           data-confirm-title="Akhiri sesi"
                                           data-confirm-text="Ya, akhiri sesi">
@@ -207,26 +207,26 @@
 
                                     @if (auth()->user()->isSuperAdmin())
                                         <button type="button" class="btn btn-ghost btn-icon btn-sm"
-                                                data-open-reset data-user-url="{{ route('admin.users.reset-password', $u) }}"
+                                                data-open-reset data-user-url="{{ route('admin.users.reset-password', $u, false) }}"
                                                 data-user-username="{{ $u->username }}"
                                                 aria-label="Reset password {{ $u->username }}" title="Reset password">
                                             <i class="fa-solid fa-key" aria-hidden="true"></i>
                                         </button>
                                         <button type="button" class="btn btn-ghost btn-icon btn-sm"
                                                 data-view-transactions
-                                                data-trx-url="{{ route('admin.users.transactions', $u) }}"
+                                                data-trx-url="{{ route('admin.users.transactions', $u, false) }}"
                                                 data-user-username="{{ $u->username }}"
                                                 aria-label="Lihat transaksi {{ $u->username }}" title="Lihat transaksi {{ $u->username }}">
                                             <i class="fa-solid fa-receipt" aria-hidden="true"></i>
                                         </button>
                                         <button type="button" class="btn btn-ghost btn-icon btn-sm"
-                                                data-open-impersonate data-user-url="{{ route('admin.users.impersonate', $u) }}"
+                                                data-open-impersonate data-user-url="{{ route('admin.users.impersonate', $u, false) }}"
                                                 data-user-username="{{ $u->username }}"
                                                 aria-label="Masuk sebagai {{ $u->username }}" title="Periksa sebagai user ini">
                                             <i class="fa-solid fa-user-secret" aria-hidden="true"></i>
                                         </button>
                                         <button type="button" class="btn btn-ghost btn-icon btn-sm text-expense"
-                                                data-open-delete data-user-url="{{ route('admin.users.destroy', $u) }}"
+                                                data-open-delete data-user-url="{{ route('admin.users.destroy', $u, false) }}"
                                                 data-user-username="{{ $u->username }}"
                                                 data-user-nama="{{ $u->nama_lengkap }}"
                                                 aria-label="Hapus {{ $u->username }}" title="Hapus permanen">
@@ -259,7 +259,7 @@
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
-            <form method="POST" action="{{ route('admin.users.store') }}">
+            <form method="POST" action="{{ route('admin.users.store', [], false) }}">
                 @csrf
                 <div class="modal-body">
                     <div class="field">
@@ -580,6 +580,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function setFormAction(formId, url) {
+        if (window.location.protocol === 'https:' && url && url.indexOf('http://') === 0) {
+            url = 'https://' + url.slice(7);
+        }
         document.getElementById(formId).action = url;
     }
 
