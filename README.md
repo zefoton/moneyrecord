@@ -1,7 +1,6 @@
 # Money Record
 
-Aplikasi pencatat keuangan pribadi (SaaS) — Laravel 12, Blade, MySQL, Redis,
-Docker.
+Aplikasi pencatat keuangan pribadi (Open Source by Zefoton Technologies) - Laravel 12, Blade, PostgreSQL 16, Redis, Docker.
 
 ## Menjalankan
 
@@ -24,8 +23,13 @@ Pemilik (superadmin) dibuat lewat perintah berikut — jalankan sekali, lalu
 simpan password-nya di password manager:
 
 ```bash
+# Dengan Docker:
 ./start.sh
 docker compose exec -T php php artisan moneyrecord:make-superadmin \
+    email@domain.com --name="Nama Kamu" --password='PASSWORD-KUAT'
+
+# Tanpa Docker (langsung di root proyek):
+php artisan moneyrecord:make-superadmin \
     email@domain.com --name="Nama Kamu" --password='PASSWORD-KUAT'
 ```
 
