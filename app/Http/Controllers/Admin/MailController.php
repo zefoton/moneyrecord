@@ -47,6 +47,7 @@ class MailController extends Controller
             'presets'   => MailConfig::PRESETS,
             'configured' => MailConfig::isConfigured(),
             'recentLogs' => EmailLog::query()->orderByDesc('created_at')->limit(8)->get(),
+            'requireEmailVerification' => (bool) Setting::get('auth.require_email_verification', false),
         ]);
     }
 
@@ -85,6 +86,7 @@ class MailController extends Controller
         Setting::set('mail.username', $data['mail_username'] ?? '', 'mail');
         Setting::set('mail.from_name', $data['mail_from_name'], 'mail');
         Setting::set('mail.from_address', $data['mail_from_address'], 'mail');
+        Setting::set('auth.require_email_verification', $request->boolean('require_email_verification'), 'auth');
 
         $row = Setting::query()->firstOrNew(['key' => 'mail.password']);
         $row->group = 'mail';

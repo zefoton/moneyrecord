@@ -94,6 +94,17 @@
                         Mailgun = smtp.mailgun.org:587, Resend = smtp.resend.com:587,
                         Postmark = smtp.postmarkapp.com:587.
                     </div>
+
+                    <div class="field mt-4 pt-3 border-t">
+                        <label class="check-line" for="require_email_verification">
+                            <input type="checkbox" id="require_email_verification" name="require_email_verification" value="1"
+                                   @checked(old('require_email_verification', $requireEmailVerification ?? false))>
+                            <span>Wajibkan Konfirmasi / Verifikasi Email (OTP) saat Pendaftaran</span>
+                        </label>
+                        <p class="field-hint">
+                            Default: <strong>Nonaktif</strong>. Jika nonaktif, pengguna baru yang mendaftar dapat langsung masuk ke aplikasi tanpa verifikasi OTP email.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="modal-foot">

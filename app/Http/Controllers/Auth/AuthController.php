@@ -147,7 +147,7 @@ class AuthController extends Controller
             : view('auth.register');
     }
 
-    public function register(Request $request, TurnstileService $turnstile): RedirectResponse
+    public function register(Request $request, TurnstileService $turnstile, SecurityLogger $security, AttributionService $attribution): RedirectResponse
     {
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'min:3', 'max:50'],
@@ -186,6 +186,45 @@ class AuthController extends Controller
             'password'     => \Illuminate\Support\Facades\Hash::make($data['password']),
             'utm'          => Utm::fromRequest($request),
         ];
+
+        $requireEmailVerification = (bool) \App\Models\Setting::get('auth.require_email_verification', false);
+
+        if (! $requireEmailVerification) {
+            $user = DB::transaction(function () use ($payload) {
+                $user = User::create([
+                    'nama_lengkap'      => $payload['nama_lengkap'],
+                    'username'          => $payload['username'],
+                    'email'             => $payload['email'],
+                    'no_tlpn'           => $payload['no_tlpn'] ?? null,
+                    'password'          => $payload['password'],
+                    'email_verified_at' => now(),
+                ]);
+
+                $this->seedDefaults($user);
+
+                return $user;
+            });
+
+            Auth::login($user);
+            $request->session()->regenerate();
+            $request->session()->put('selected_assets', []);
+
+            $sessSlug = 'mrsess_'.\Illuminate\Support\Str::random(12);
+            $request->session()->put('mrsess', $sessSlug);
+            \Illuminate\Support\Facades\URL::defaults(['sess' => $sessSlug]);
+
+            $user->forceFill(['last_login_at' => now()])->save();
+
+            $security->record(SecurityLog::LOGIN_SUCCEEDED, $user, 'success', 'register');
+            if (! empty($payload['utm'])) {
+                $attribution->touch($user, $payload['utm']);
+            }
+
+            $request->session()->flash('just_logged_in', true);
+
+            return redirect()->route('dashboard')
+                ->with('success', 'Akun berhasil dibuat! Selamat datang di Money Record.');
+        }
 
         $code = \App\Models\EmailOtp::generate($email, \App\Models\EmailOtp::ACTION_REGISTER, $payload);
 
