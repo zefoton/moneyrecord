@@ -21,7 +21,7 @@ class OpenSourceController extends Controller
     public function index(): View
     {
         $config = [
-            'github_url'   => (string) Setting::get('opensource.github_url', 'https://github.com/zefoton-technologies/moneyrecord'),
+            'github_url'   => (string) Setting::get('opensource.github_url', 'https://github.com/zefoton/moneyrecord'),
             'show_navbar'  => (bool) Setting::get('opensource.show_navbar', true),
             'repo_label'   => (string) Setting::get('opensource.repo_label', 'GitHub'),
             'license'      => (string) Setting::get('opensource.license', 'MIT License'),

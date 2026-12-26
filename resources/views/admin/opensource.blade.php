@@ -50,7 +50,7 @@
                         class="input"
                         required
                         value="{{ old('github_url', $config['github_url']) }}"
-                        placeholder="https://github.com/zefoton-technologies/moneyrecord"
+                        placeholder="https://github.com/zefoton/moneyrecord"
                     >
                     <p class="field-hint">Tautan ini digunakan pada tombol GitHub di navbar dan bagian Open Source pada halaman landing.</p>
                     @error('github_url')

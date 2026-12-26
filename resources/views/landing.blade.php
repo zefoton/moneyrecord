@@ -1,5 +1,5 @@
 @php
-    $githubUrl = (string) \App\Models\Setting::get('opensource.github_url', 'https://github.com/zefoton-technologies/moneyrecord');
+    $githubUrl = (string) \App\Models\Setting::get('opensource.github_url', 'https://github.com/zefoton/moneyrecord');
     $showGithubNav = (bool) \App\Models\Setting::get('opensource.show_navbar', true);
     $repoLabel = (string) \App\Models\Setting::get('opensource.repo_label', 'GitHub');
     $osLicense = (string) \App\Models\Setting::get('opensource.license', 'MIT License');
