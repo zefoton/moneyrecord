@@ -27,6 +27,21 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Global HTTPS enforcement: applies to every route(), url(), asset(),
+        // and form action whenever APP_URL uses https:// or the request arrives
+        // via an HTTPS reverse proxy (e.g. Caddy, Nginx, Cloudflare), while
+        // keeping plain HTTP working on local/self-hosted IP setups.
+        if (
+            str_starts_with((string) config('app.url'), 'https://')
+            || (! $this->app->runningInConsole() && (
+                request()->isSecure()
+                || str_contains((string) request()->header('X-Forwarded-Proto', ''), 'https')
+                || str_contains((string) request()->header('CF-Visitor', ''), 'https')
+            ))
+        ) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
+
         // Every view gets the AI availability state so the assistant panel can
         // show an accurate reason when the feature is not usable.
         View::composer('*', AiChatComposer::class);
